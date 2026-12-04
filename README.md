@@ -1,0 +1,113 @@
+# Pobre Conejo
+
+Recreación fan, en pixel art, de **Poor Bunny!** (Jussi Simpanen · Adventure Islands). Un conejo, muchas zanahorias y demasiadas trampas. Se juega solo, a dos en el mismo ordenador o **online, cada jugador en su casa**.
+
+![Partida cooperativa](docs/screenshot.png)
+
+- Sin dependencias: el juego son archivos estáticos (HTML, CSS y JavaScript) y el servidor usa solo módulos de Node.js.
+- Todos los gráficos y sonidos se generan en código; no hay imágenes ni audio del juego original.
+- Nació como un artefacto de Claude y sigue pudiendo publicarse como tal (ver [Publicarlo como artefacto de Claude](#publicarlo-como-artefacto-de-claude)).
+
+## Requisitos
+
+- [Node.js](https://nodejs.org/) 18.17 o superior (22 recomendado; los tests del servidor necesitan Node 22 para el cliente WebSocket integrado).
+- Un navegador moderno (Chrome, Edge, Firefox o Safari).
+
+No hace falta `npm install`: el proyecto no tiene dependencias.
+
+## Subirlo a GitHub
+
+Descomprime el ZIP, crea un repositorio vacío en GitHub y, dentro de la carpeta:
+
+```bash
+git init -b main
+git add .
+git commit -m "Pobre Conejo: primera versión"
+git remote add origin https://github.com/<usuario>/pobre-conejo.git
+git push -u origin main
+```
+
+## Arrancar
+
+```bash
+git clone <url-del-repositorio> pobre-conejo
+cd pobre-conejo
+npm start
+```
+
+Abre **http://localhost:8080**. En la consola aparecen también las direcciones de tu red local (por ejemplo `http://192.168.1.40:8080`) para jugar desde otro ordenador de la misma red.
+
+Variables de entorno opcionales: `PORT` (8080 por defecto), `HOST` (0.0.0.0) y `QUIET=1` para no registrar entradas y salidas de sala.
+
+Durante el desarrollo, `npm run dev` reinicia el servidor al cambiar sus archivos (los del juego se recargan con F5).
+
+## Controles
+
+| | Un jugador / online | Jugador 1 (mismo ordenador) | Jugador 2 (mismo ordenador) |
+|---|---|---|---|
+| Moverse | ← → o A D | A D | ← → |
+| Saltar | ↑, W o Espacio | W | ↑ |
+| Bajar de una plataforma | ↓ o S | S | ↓ |
+| Guiar la burbuja (cooperativo) | flechas / WASD | WASD | flechas |
+| Quitar / poner la música | M | M | M |
+
+En pantallas táctiles aparecen botones debajo del juego. Arriba a la derecha hay botones para activar o desactivar la música y los efectos por separado.
+
+## Banco común de zanahorias y seguir partida
+
+Todas las zanahorias que cogéis, las de los dos jugadores, van a un **banco común**. Cuando os pillan, podéis pagar **100 zanahorias del banco para seguir esa misma partida** con la puntuación que llevabais, empezar de nuevo o volver al menú. Online puede pulsar cualquiera de los dos.
+
+Cada ordenador guarda una copia del banco. Al jugar online juntos, las dos copias se unen (sumando lo que cada uno haya ganado o gastado jugando por su cuenta, sin contar nada dos veces) y desde ese momento las dos pantallas muestran la misma cifra.
+
+## Jugar online
+
+1. Uno pulsa **Jugar online → Crear sala** y recibe un código de 4 letras.
+2. El otro abre la **misma dirección**, entra en **Jugar online**, escribe el código y pulsa **Unirse**.
+3. Quien creó la sala elige **Cooperativo** o **Versus** y pulsa **Empezar**.
+
+Quien crea la sala es el anfitrión y la partida corre en su navegador: debe mantener la pestaña visible (si el navegador la manda a segundo plano, la partida se congela).
+
+Para jugar desde casas distintas, el servidor tiene que ser accesible desde internet. Opciones:
+
+- **Desplegarlo** en cualquier servicio que ejecute Node.js y admita WebSockets (un VPS, Render, Railway, Fly.io…). Comando de arranque: `npm start`; el servicio debe pasar la variable `PORT`. Con HTTPS, el juego usa `wss://` automáticamente.
+- **Un túnel temporal** desde tu ordenador, por ejemplo `cloudflared tunnel --url http://localhost:8080` o `ngrok http 8080`, y compartir la URL que te den.
+- **Páginas estáticas** (GitHub Pages, Netlify…) para la carpeta `public/` y el servidor en otro sitio: abre el juego con `?server=wss://tu-servidor` en la dirección (o define `window.PC_SERVER` antes de cargar `js/net.js`). El modo solo y el de dos en un ordenador funcionan sin servidor.
+
+Para probar el online en un solo navegador sin servidor: abre dos pestañas con `?net=local`.
+
+## Scripts
+
+| Comando | Qué hace |
+|---|---|
+| `npm start` | Sirve `public/` y el relé de partidas online en `/ws`. |
+| `npm run dev` | Igual, reiniciando el servidor al cambiar sus archivos. |
+| `npm run check` | Comprueba la sintaxis de todos los scripts. |
+| `npm test` | Tests del servidor (archivos estáticos y relé WebSocket). |
+| `npm run test:e2e` | Dos navegadores reales juegan online contra el servidor. Necesita Playwright: `npm i -D playwright && npx playwright install chromium`. |
+| `npm run build:single` | Genera `dist/pobre-conejo.html`, todo el juego en un único archivo. |
+
+## Estructura
+
+```
+public/            el juego (se sirve tal cual)
+  index.html       marcado de la página
+  styles.css       estilos
+  js/net.js        transportes de red (artefacto de Claude, WebSocket propio, local)
+  js/game.js       motor, dibujo, interfaz y sincronización online
+  favicon.svg
+server/
+  server.js        servidor de archivos estáticos + relé de salas
+  ws.js            implementación mínima de WebSocket (sin dependencias)
+tests/             tests del servidor y test de extremo a extremo
+tools/             build-single.mjs
+docs/              captura de pantalla
+AGENTS.md          guía técnica para personas y agentes (Claude Code, Codex)
+```
+
+## Publicarlo como artefacto de Claude
+
+`npm run build:single` crea `dist/pobre-conejo.html`. Al publicarlo como artefacto hay que declarar la capacidad `room` (`{"room": {}}`); el juego detecta que está dentro de Claude y usa su sala en lugar del servidor.
+
+## Créditos
+
+Pobre Conejo es un proyecto de fans sin ánimo de lucro, inspirado en el funcionamiento de *Poor Bunny!* de Jussi Simpanen (Adventure Islands). El código, los gráficos y los sonidos son propios. Las fuentes Silkscreen y Rubik (licencia SIL Open Font) se cargan desde Google Fonts; sin conexión se usan las del sistema.

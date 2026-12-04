@@ -1,0 +1,162 @@
+# AGENTS.md — Pobre Conejo
+
+Guía para agentes de código (Claude Code, OpenAI Codex) y personas que trabajen en el repositorio. Léela entera antes del primer cambio. Las personas del equipo son Alejandro y Paula; la interfaz del juego está en **español** y debe seguir así.
+
+## 1. Qué es
+
+Recreación fan de *Poor Bunny!* (Jussi Simpanen · Adventure Islands): un conejo en una arena de una sola pantalla come zanahorias mientras esquiva obstáculos que **se acumulan y no desaparecen**. Modos: un jugador, dos en el mismo ordenador (cooperativo / versus) y online para dos (cooperativo / versus). Empezó como un artefacto de Claude de un solo archivo y se migró a este repositorio.
+
+## 2. Cómo ejecutar y comprobar
+
+```bash
+npm start            # http://localhost:8080 (estáticos + relé online en /ws)
+npm run check        # sintaxis de todos los scripts
+npm test             # tests del servidor (node:test, sin dependencias)
+npm run test:e2e     # dos navegadores juegan online (requiere playwright)
+npm run build:single # dist/pobre-conejo.html, todo en un archivo
+```
+
+Antes de dar un cambio por terminado: `npm run check && npm test`, y `npm run test:e2e` si tocas red, burbuja, fin de partida, salas o `applyW`/`packW`. Añade `?debug=1` a la URL para exponer `window.__PC` (`G`, `B`, `die`, `addHz`, `restart`, `NET`), que usan los tests.
+
+## 3. Arquitectura
+
+Sin paso de compilación y sin dependencias. El navegador carga dos scripts clásicos:
+
+| Archivo | Contenido |
+|---|---|
+| `public/js/net.js` | `window.PCNet`: elige transporte y expone una API de "sala". |
+| `public/js/game.js` | Todo el juego dentro de un único bloque `{ … }` (ámbito léxico compartido, sin globales salvo `window.__PC` en depuración). |
+| `public/index.html` / `styles.css` | Marcado (cabecera, mueble de la máquina, canvas, superposiciones, ayuda) y estilos. |
+| `server/server.js` | Servidor HTTP de `public/` + relé de presencia por WebSocket. |
+| `server/ws.js` | WebSocket mínimo (RFC 6455, solo texto) sin dependencias. |
+| `tools/build-single.mjs` | Inserta CSS y JS en un solo HTML (para publicarlo como artefacto de Claude). |
+
+### 3.1 `game.js` por secciones (en este orden)
+
+1. **Constantes**: lienzo lógico `W×H = 320×180`; arena entre troncos `AL=24`…`AR=296`; suelo `GY=152`; física `GR=1150` (gravedad), `JV=-345` (salto), `RUN=118`; maza `MX,MY,MR`. `PL` = plataformas (índice 0 = suelo; luego disposición fija 3-2-3 en y = 118, 83, 48).
+2. **Sprites**: todo es pixel art generado en código. `spr()` pinta en un canvas y añade contorno oscuro (`OUT`) dilatando la silueta; `pixmap()` convierte filas de texto en sprites; `ballSpr()` cachea bolas sombreadas (con o sin pinchos). Conejos: `BUN_HEAD` + `BUN_BODY` (3 fotogramas: quieto, correr, salto), `BS[i].r` derecha / `.l` izquierda; colores en `COL`.
+3. **Escenario**: se pre-renderiza una vez en dos capas: `BK` (cielo, nubes, montañas, árboles de fondo, arbustos) y `FG` (copa, troncos, suelo, plataformas). Las sierras y flechas se dibujan **entre** ambas capas para que entren en troncos y suelo.
+4. **Sonido y música**: `tone()`/`sfx()` efectos con WebAudio; `music()` (llamada cada fotograma) programa por adelantado una música chiptune tensa en La menor (Am–F–G–E, 64 semicorcheas): bajo y batería desde el principio, arpegios desde 5 zanahorias, melodía desde 14, bombo doble desde 24 y charles a semicorcheas desde 34 o cuando hay un conejo caído; el tempo sube de 148 a 184 ppm. `sting()` al acabar. Botones Música/Efectos (y tecla M) guardados en `localStorage` (`pc-music`, `pc-sfx`). Sin archivos de audio.
+5. **Entrada**: `keys` por `KeyboardEvent.code` + botones táctiles (`TL/TR/TJ/TD`); conjuntos `KS.wasd`, `KS.arr`, `KS.all`.
+6. **Estado**: `G` (partida) y `B` (dos conejos). Campos clave de `G`: `ph` (`menu|lobby|play|over`), `kind` (`solo|coop|vs`), `gt` (tiempo de juego), `q` (número de partida), `hz` (obstáculos), `lv` (índice en `SCHED`), `sc` ([zanahorias P1, P2]), `car`/`gd` (zanahoria / dorada), `endAt`. Conejo: `x,y` (pies), `mode` (0 vivo, 1 golpeado cayendo, 2 en burbuja), `loc` (lo controla este ordenador), `act` (participa), `inv` (invulnerable, s).
+7. **Obstáculos** (ver §4.3): `hzPos(h, t)` es una **función pura** del tiempo; `hits()` colisiones círculo/rectángulo; `addHz(k)` crea uno; `spot()` busca un hueco libre.
+8. **Flujo**: `start`, `restart`, `gameOver`, `die`, `stepB` (física y lógica de un conejo local), `tick(dt, now)` (bucle lógico).
+9. **Dibujo**: `draw()` y ayudantes; `drawScr()` actualiza el reloj/contador HTML sobre la pantalla.
+10. **HUD y menús**: `drawHud()` (barra superior), `screens` (HTML de cada pantalla superpuesta), `act()` (acciones de botones).
+11. **Online**: `netCreate`, `netJoin`, `netIn` (leer al otro), `netOut` (publicar lo mío), `packB/applyB`, `packW/applyW`.
+12. **Bucle**: `requestAnimationFrame`; `dt` se limita a 33 ms.
+
+### 3.2 Modelo de red
+
+- **Todo viaja como "presencia"**: cada pestaña publica un objeto con su estado completo (~30 veces/s, solo si cambió o cada segundo). No hay eventos sueltos; así una pérdida de mensajes o una reconexión no rompe nada.
+- **Anfitrión autoritativo del mundo** (obstáculos, zanahorias, puntuación, fases, fin de partida). **Cada cliente es autoritativo de su propio conejo** (física, colisiones, muerte, burbuja). El invitado reclama zanahorias y el anfitrión las concede.
+- **Obstáculos deterministas**: solo se envían sus parámetros y su `t0`; cada lado calcula la posición con `hzPos(h, G.gt)`. El invitado estima el reloj del anfitrión: `G.gt = now + NET.off` (suavizado, se reajusta si se desvía más de 0,35 s).
+- Rescate de la burbuja (radio `RESCUE = 26`): lo detectan los dos lados. El atrapado se libera si ve al compañero dentro del radio; el rescatador, si la toca en su pantalla, la revienta al momento y sube el contador `sv` de su presencia; al ver cambiar `sv`, el atrapado se libera (`freeB`). Durante 1,5 s se ignora el `mode 2` que aún llegue del otro (`saveT`), para que no parpadee.
+
+Formatos (cambiar uno obliga a cambiar `pack*` y `apply*` a la vez y a actualizar esta tabla):
+
+| Quién | Presencia |
+|---|---|
+| Anfitrión | `{r:'h', nm, b, sv, w:{bk, mg, ph, k, q, cn, cp, gt, s:[s0,s1], c:[id,x,y]\|0, g:[id,x,y,u]\|0, h:[[id,k,t0,a,b,c,d],…]}}` |
+| Invitado | `{r:'g', nm, b, cl:[idZanahoria, idDorada], rq, q, sv, ct, cn, bk, pd, tk}` (`rq` sube al pedir revancha; `q` = partida que cree estar jugando; `sv` sube cada vez que revienta la burbuja del otro; `ct` sube al pagar para seguir; `cn` = continuación que cree estar jugando; `bk`/`pd` su copia del banco y su cambio pendiente, `tk` identificador de esta sesión para la fusión) |
+| Conejo `b` | `[x, y, dir, fotograma, mode, invulnerable?1:0]` |
+
+### 3.3 Transportes (`net.js`)
+
+Todos ofrecen la misma API que la capacidad `room` de los artefactos de Claude: `getRoom() → join(name) → {presence(obj), peers(), connected(), leave()}`. `peers()` incluye a uno mismo con `sameTab:true` y **sustituye** (no muta) el objeto de presencia de un par cuando cambia, porque `game.js` detecta cambios con `===`.
+
+- `claude`: `window.claude.use('room')` (si la página está dentro de un artefacto).
+- `ws`: el relé de `server/server.js` en `/ws` del mismo origen, o `?server=wss://…` / `window.PC_SERVER`. Reconecta y vuelve a entrar en la sala si se corta.
+- `local`: `BroadcastChannel` entre pestañas de un mismo navegador (`?net=local`), solo para desarrollo.
+
+Protocolo del relé (JSON): cliente `join{room}`, `presence{p}`, `leave`; servidor `welcome{peer, peers:[{peer,p}]}`, `presence{peer,p}`, `left{peer}`, `error{code,message}`. Límites: nombre `^[a-z0-9][a-z0-9_.-]{0,47}$`, presencia ≤ 8 KB, 8 pares por sala, 80 mensajes/s por conexión, ping cada 25 s. El servidor no interpreta datos del juego.
+
+## 4. Mecánicas actuales
+
+### 4.1 Conejo
+Aceleración horizontal 2200 en suelo y 1500 en el aire; *coyote time* 0,08 s; *buffer* de salto 0,12 s; salto variable (soltar recorta la subida a −150); plataformas atravesables desde abajo y ↓ para dejarse caer (no en el suelo); caja de colisión 7×9 sobre los pies. Invulnerable 1,2 s al empezar y 1,6 s tras un rescate.
+
+### 4.2 Zanahorias
+Una zanahoria normal (+1) siempre presente, en el aire o junto a plataformas, lejos de los conejos y de los obstáculos. Dorada (+3): la primera aparece entre los 10 y 16 s, luego cada 12–20 s; dura 4,5 s y parpadea al final.
+
+### 4.3 Obstáculos (`k`, parámetros `a,b,c,d`)
+Todos avisan antes: flechas con un triángulo rojo arriba (0,6 s), el resto con un triángulo amarillo ⚠ (1 s).
+
+| k | Obstáculo | Parámetros | Notas |
+|---|---|---|---|
+| 0 | Flecha | `a` x, `b` velocidad inicial | Cae con aceleración 55: `y = −14 + b·t + 27,5·t²` (unos 2 s hasta el suelo). `b = min(36, 18 + 0,12·n)`. Atraviesa todo y sale por abajo. Intervalo `max(0,9; 2,2·0,98ⁿ)·[0,85–1,15]` s y como mucho `min(4, 2 + ⌊n/30⌋)` flechas a la vez; el 55 % apunta a un conejo. |
+| 1 | Sierra del borde | `a` inicio, `b` sentido, `c` velocidad | Recorre el perímetro de la arena (paredes, techo, suelo) medio incrustada. |
+| 2 | Mina de pinchos | `a,b` inicio, `c,d` velocidad | Rebota en los límites de la arena. |
+| 3 | Maza giratoria | `a` ángulo, `b` vel. angular, `c,d` ancla | Bola de radio 12 en una cadena de radio 50. Anclas: centro, (96,64), (224,64). |
+| 4 | Cañón | `a` lado (−1/1), `b` altura, `c` periodo, `d` velocidad | En un tronco; dispara bolas horizontales cada 2,6 s; destella antes de disparar. |
+
+`n` = zanahorias (las del jugador en solitario; la suma de ambos en dos jugadores). Calendario `SCHED` de obstáculos permanentes por zanahorias: 5 sierra · 14 mina · 24 maza · 34 mina · 44 cañón · 54 sierra (sentido contrario) · 64 cañón · 74 mina · 86 maza · 98 cañón · 110 mina · 122 cañón · 134 mina; después, uno más cada 12 (mina y cañón alternos). Estas cifras son estimaciones a partir de vídeos, no las del original.
+
+### 4.4 Modos y fin de partida
+- **Solo**: un golpe y fin.
+- **Cooperativo**: el conejo golpeado sale despedido; a los 5 s reaparece dentro de una **burbuja** que flota (su dueño puede guiarla despacio) y vuelve al juego cuando el compañero la toca. Si los dos están fuera (cayendo o en burbuja) a la vez, se acaba.
+- **Versus**: un golpe elimina; gana quien tenga más zanahorias cuando caen los dos.
+- La partida termina 1,3 s después de que no quede nadie vivo (para ver la caída). Récords por modo en `localStorage` (`pc-best-solo|coop|vs`).
+- **Banco común de zanahorias y seguir pagando** (idea de los jugadores, como el "ver un anuncio para seguir" de otros juegos):
+  - Hay **un solo banco para los dos jugadores**: suman las zanahorias de ambos (`total()`), no las de cada uno. Cada ordenador guarda una copia en `localStorage` (`pc-bank`) y en `pc-pend` el cambio hecho desde la última sesión online (zanahorias ganadas o gastadas jugando sin el otro).
+  - Fuera de línea (solo o dos en un ordenador), `bankSync()` añade al banco las zanahorias de la partida (de todos los conejos) y `bankAdd()` anota el cambio en `PEND`.
+  - Online, el **anfitrión es el dueño del banco**. Al ver por primera vez al invitado (`tk` de su presencia) lo fusiona con `bankMerge(bancoInvitado, pendInvitado)`: `max(miBanco − miPend, suBanco − suPend) + miPend + suPend`, es decir, la última cifra común más lo que cada uno ganó o gastó por su cuenta, sin contar nada dos veces. Después publica `bk` (banco) y `mg` (el `tk` fusionado); el invitado copia `bk` y deja de sumar por su cuenta.
+  - En la pantalla final, **Seguir esta partida** cuesta `CONT_COST = 100` del banco común: se mantienen puntuación, tiempo y obstáculos permanentes, se borran las flechas en el aire, los conejos vuelven a su sitio con 3 s de invulnerabilidad y `G.cn` sube. Sin límite de continuaciones. También **Empezar de nuevo** o **Menú**.
+  - Online cualquiera puede pulsar: el invitado sube `ct` en su presencia y el anfitrión llama a `doContinue(1)`; el cobro siempre lo hace el anfitrión. El anfitrión trata al invitado como vivo hasta que su presencia trae el mismo `q` y `cn`.
+
+## 5. Decisiones tomadas (y por qué)
+
+1. **Obstáculos que se acumulan y flechas lentas que aceleran**: así lo hace el juego real según vídeos de partidas (vídeo oficial cooperativo, un récord mundial en solitario y una partida en Poki). Las flechas se ralentizaron tres veces y se limitó cuántas caen a la vez, a petición de los jugadores: no volver a acelerarlas ni a aumentar su número sin que lo pidan.
+2. **Rescate con burbuja a los 5 s** en vez de reaparecer por tiempo: comportamiento del original.
+3. **Estilo visual parecido al original, pero con dibujos propios**: paleta saturada, contorno oscuro, copa de árbol arriba, nubes, montañas lilas nevadas, plataformas con flecos, tierra a rayas onduladas, reloj y contador en pantalla. **No** se copian sprites, logotipos ni el nombre del juego; todo el arte se genera en código.
+4. **Lienzo lógico 320×180** escalado con `image-rendering: pixelated`.
+5. **Sin dependencias ni compilación**: cualquiera (o cualquier agente) puede abrir y ejecutar el proyecto con solo Node.js. Si una funcionalidad necesita una librería, consultarlo antes.
+6. **Sincronización solo por presencia + obstáculos deterministas**: robusta a pérdidas, poco tráfico y compatible con la sala de los artefactos de Claude.
+7. **API de transporte idéntica a la de Claude**: el mismo `game.js` funciona en el repositorio y como artefacto (`npm run build:single`).
+8. **Confianza entre amigos**: cada cliente decide sus propias colisiones; no hay antitrampas.
+
+## 6. Normas para cambiar el código
+
+- Mantén la interfaz en español y el tono actual.
+- Datos de otros jugadores (nombres, presencia) son **no confiables**: valida y limita números (`num`, `clamp`), limpia nombres (`cleanName`) y escapa con `esc()` todo lo que vaya a `innerHTML`.
+- No rompas el determinismo: todo lo que afecte a la posición de un obstáculo debe depender solo de sus parámetros y de `G.gt`, nunca de `Math.random()` ni del fotograma.
+- Si añades un tipo de obstáculo: `hzPos`, `hzWarnAt`, `hits` (si aplica), `addHz`, `drawHz`, el filtro de tipos válidos en `applyW` y la tabla de §4.3.
+- Si cambias la presencia: `packB/applyB` o `packW/applyW` a la vez, y la tabla de §3.2. Comprueba con `npm run test:e2e`.
+- Lo nuevo en el estado de un conejo que el otro deba ver tiene que viajar en `b`.
+- Respeta `prefers-reduced-motion` y los objetivos táctiles de 44 px de la interfaz HTML.
+- No añadas recursos de terceros con licencia dudosa. Para imágenes o audio, mejor generarlos en código o crearlos nosotros.
+
+## 7. Errores y limitaciones conocidos (pendientes)
+
+1. **Pestaña del anfitrión en segundo plano**: el navegador para `requestAnimationFrame`, el mundo se congela y el invitado sigue viendo moverse los obstáculos con su reloj estimado; al volver, hay un salto. Idea: simular con `setInterval` cuando `document.hidden`, o avisar al invitado.
+2. `netIn` cuenta la ausencia del otro sumando 1/60 por fotograma en vez de usar `dt`: con pocos FPS tarda más en detectar una desconexión.
+3. Con menos de 30 FPS el juego va a cámara lenta (el `dt` se limita a 33 ms).
+4. Un **tercer jugador** que entre en la sala no se gestiona: el anfitrión solo atiende al primer invitado y el tercero ve un estado confuso. Tampoco se comprueba si ya hay otro anfitrión con el mismo código (colisión improbable: 23⁴ códigos).
+5. La zanahoria que coge el invitado se muestra al instante (+1); si el anfitrión la cogió a la vez, el invitado ve el +1 pero no suma.
+6. Sin antitrampas (ver §5.8).
+7. Las fuentes Silkscreen y Rubik se cargan de Google Fonts; sin conexión se ve con fuentes del sistema. Pendiente: incluirlas en `public/fonts/` (licencia OFL).
+8. La etiqueta "P1/P2" tapa la punta de las orejas.
+9. No hay pausa; en solitario el juego sigue si cambias de ventana (aunque las teclas se sueltan).
+10. Móvil: falta probar en dispositivos reales; en horizontal pequeño los menús pueden necesitar desplazamiento.
+11. El servidor no tiene TLS propio (ponerlo detrás de un proxy o servicio con HTTPS), ni autenticación, ni límite de salas; las conexiones que nunca entran en una sala no reciben ping.
+12. `game.js` es un archivo grande y denso; no hay tests unitarios del motor (solo del servidor y de extremo a extremo).
+
+## 8. Funcionalidades que queremos implementar
+
+Propuestas surgidas del desarrollo y del juego original. **Confirmar prioridades con Alejandro y Paula antes de empezar una grande.**
+
+- [ ] **Más mundos del original**: Fábrica (llaves inglesas que caen, electricidad), Nieve (carámbanos, copos gigantes) y Luna (gravedad baja, asteroides, alienígenas), con récord por mundo y selector.
+- [ ] **Enemigo grande azul con dientes** que aparece en partidas largas del original (falta estudiar cómo se mueve).
+- [ ] **Conejos desbloqueables** comprándolos con las zanahorias guardadas (el banco común ya existe).
+- [ ] Decidir si el precio de seguir debe subir en cada continuación de una misma partida (ahora siempre 100).
+- [ ] **Pantalla de resultados como la del original**: zanahorias y tiempo, con insignia de récord nuevo.
+- [ ] **Enlace de invitación** (`?sala=ABCD`) que entre directamente en la sala.
+- [ ] **Reconexión a mitad de partida** y aviso claro cuando el anfitrión se congela.
+- [ ] **Pausa y ajustes**: volumen de música y efectos por separado, reasignar teclas, mando (Gamepad API).
+- [ ] **Clasificación online** (requiere guardar datos en el servidor).
+- [ ] **Despliegue fácil**: `Dockerfile` y guía para un servicio concreto.
+- [ ] **Refactor** de `game.js` en módulos ES (`physics`, `hazards`, `render`, `net-sync`, `ui`) con tests unitarios de `hzPos`, `hits` y `stepB`, sin cambiar el comportamiento.
+
+## 9. Glosario rápido
+
+`G` estado de la partida (`cn` continuaciones, `banked` zanahorias ya guardadas) · `BANK` banco común (copia de este ordenador) · `PEND` cambio del banco desde la última sesión online · `B` conejos · `hz` obstáculos · `gt` tiempo de juego · `q` número de partida (cambia en cada revancha) · `NET` estado de red (`role` `h` anfitrión / `g` invitado, `off` desfase de reloj, `cl` reclamaciones, `rq` peticiones de revancha) · `SCHED` calendario de obstáculos · `spot()` hueco libre · `PCNet` capa de transporte.

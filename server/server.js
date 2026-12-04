@@ -1,0 +1,143 @@
+'use strict';
+/* Pobre Conejo — static file server + presence relay for online play. Zero dependencies.
+ *
+ *   npm start                 -> http://localhost:8080
+ *   PORT=3000 HOST=127.0.0.1  -> change where it listens
+ *
+ * Relay protocol (JSON text frames on /ws), one room per connection:
+ *   client -> {t:'join', room}            room: /^[a-z0-9][a-z0-9_.-]{0,47}$/
+ *   client -> {t:'presence', p}           p: the sender's whole presence object (<= 8 KB as JSON)
+ *   client -> {t:'leave'}
+ *   server -> {t:'welcome', peer, peers:[{peer, p}]}   peers already in the room
+ *   server -> {t:'presence', peer, p}     another peer changed its presence
+ *   server -> {t:'left', peer}
+ *   server -> {t:'error', code, message}
+ * The server never interprets game data: it relays presence objects between peers of a room. */
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const crypto = require('node:crypto');
+const { upgrade } = require('./ws');
+
+const PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
+const ROOM_RE = /^[a-z0-9][a-z0-9_.-]{0,47}$/;
+const MAX_PRESENCE = 8 * 1024;
+const MAX_PEERS = 8;
+const MAX_MSGS_PER_SEC = 80;
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.txt': 'text/plain; charset=utf-8',
+};
+
+function serveStatic(req, res) {
+  let urlPath;
+  try { urlPath = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
+  if (urlPath === '/health') { res.writeHead(200, { 'Content-Type': 'text/plain' }).end('ok'); return; }
+  if (urlPath.endsWith('/')) urlPath += 'index.html';
+  const file = path.resolve(PUBLIC_DIR, '.' + urlPath);
+  if (file !== PUBLIC_DIR && !file.startsWith(PUBLIC_DIR + path.sep)) { res.writeHead(403).end('Forbidden'); return; }
+  fs.stat(file, (e, st) => {
+    if (e || !st.isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Not found'); return; }
+    res.writeHead(200, {
+      'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream',
+      'Content-Length': st.size,
+      'Cache-Control': 'no-cache',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    if (req.method === 'HEAD') { res.end(); return; }
+    fs.createReadStream(file).pipe(res);
+  });
+}
+
+function createServer({ log = () => {} } = {}) {
+  const rooms = new Map(); // name -> Map(peer -> conn)
+
+  const server = http.createServer((req, res) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
+    serveStatic(req, res);
+  });
+
+  const broadcast = (room, from, msg) => {
+    const peers = rooms.get(room);
+    if (!peers) return;
+    const text = JSON.stringify(msg);
+    for (const [peer, c] of peers) if (peer !== from) c.send(text);
+  };
+  const leaveRoom = conn => {
+    if (!conn.room) return;
+    const peers = rooms.get(conn.room);
+    if (peers) {
+      peers.delete(conn.peer);
+      if (!peers.size) rooms.delete(conn.room);
+      broadcast(conn.room, conn.peer, { t: 'left', peer: conn.peer });
+    }
+    log(`- ${conn.peer} left ${conn.room}`);
+    conn.room = null;
+  };
+
+  server.on('upgrade', (req, socket) => {
+    if (new URL(req.url, 'http://x').pathname !== '/ws') { socket.end('HTTP/1.1 404 Not Found\r\n\r\n'); return; }
+    const conn = upgrade(req, socket, { maxPayload: 64 * 1024 });
+    if (!conn) return;
+    conn.peer = crypto.randomBytes(6).toString('hex');
+    conn.room = null;
+    conn.presence = {};
+    let windowStart = Date.now(), count = 0;
+    const err = (code, message) => conn.send(JSON.stringify({ t: 'error', code, message }));
+
+    conn.on('message', text => {
+      const now = Date.now();
+      if (now - windowStart > 1000) { windowStart = now; count = 0; }
+      if (++count > MAX_MSGS_PER_SEC) return; // drop floods silently
+      let m;
+      try { m = JSON.parse(text); } catch { return err('invalid_argument', 'not JSON'); }
+      if (!m || typeof m !== 'object') return;
+      if (m.t === 'join') {
+        if (typeof m.room !== 'string' || !ROOM_RE.test(m.room)) return err('invalid_argument', 'bad room name');
+        if (conn.room) leaveRoom(conn);
+        const peers = rooms.get(m.room) || new Map();
+        if (peers.size >= MAX_PEERS) return err('limit_reached', 'room is full');
+        conn.send(JSON.stringify({ t: 'welcome', peer: conn.peer, peers: [...peers.values()].map(c => ({ peer: c.peer, p: c.presence })) }));
+        conn.room = m.room;
+        conn.presence = {};
+        peers.set(conn.peer, conn);
+        rooms.set(m.room, peers);
+        log(`+ ${conn.peer} joined ${m.room} (${peers.size})`);
+      } else if (m.t === 'presence') {
+        if (!conn.room) return err('invalid_argument', 'join a room first');
+        if (!m.p || typeof m.p !== 'object' || Array.isArray(m.p)) return err('invalid_argument', 'presence must be an object');
+        if (Buffer.byteLength(JSON.stringify(m.p)) > MAX_PRESENCE) return err('invalid_argument', 'presence too big');
+        conn.presence = m.p;
+        broadcast(conn.room, conn.peer, { t: 'presence', peer: conn.peer, p: m.p });
+      } else if (m.t === 'leave') {
+        leaveRoom(conn);
+      }
+    });
+    conn.on('close', () => leaveRoom(conn));
+  });
+
+  // Drop connections that stop answering pings.
+  const keepAlive = setInterval(() => {
+    for (const peers of rooms.values()) for (const c of peers.values()) { if (!c.alive) c.close(1001, 'timeout'); else c.ping(); }
+  }, 25000);
+  keepAlive.unref();
+  server.on('close', () => clearInterval(keepAlive));
+  server.rooms = rooms;
+  return server;
+}
+
+module.exports = { createServer };
+
+if (require.main === module) {
+  const port = Number(process.env.PORT) || 8080;
+  const host = process.env.HOST || '0.0.0.0';
+  const server = createServer({ log: process.env.QUIET ? () => {} : m => console.log(new Date().toISOString().slice(11, 19), m) });
+  server.listen(port, host, () => {
+    console.log(`Pobre Conejo listo en http://localhost:${port}`);
+    for (const list of Object.values(os.networkInterfaces())) for (const a of list || [])
+      if (a.family === 'IPv4' && !a.internal) console.log(`  en tu red local: http://${a.address}:${port}`);
+  });
+}
