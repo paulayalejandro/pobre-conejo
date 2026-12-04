@@ -174,3 +174,45 @@ button,input{font:inherit}
 
 .story-clue{flex-basis:100%;margin:0;padding:7px 10px;border-left:3px solid #d5bd79;border-radius:4px;
   background:#473424;color:#fff4d8;font:500 clamp(13px,1.8vw,16px)/1.35 Rubik,system-ui,sans-serif}
+
+/* Arcade wardrobe */
+.arcade-back{justify-self:center}
+.scr:has(.arcade-shop){width:calc(100% - 8px);min-height:290px}
+.cab:has(.arcade-shop) #pad{display:none}
+.ov:has(.arcade-shop) .card{width:min(700px,100%)}
+.arcade-shop{
+  display:grid;gap:12px;padding:clamp(10px,2.4cqw,26px);
+  border:1px solid #76957a;border-radius:14px;background:#102b20;text-align:left;
+}
+.shop-header,.shop-profiles{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.card .shop-header h2{flex:1;margin:0;font-size:clamp(17px,4.6cqw,34px)}
+.shop-profiles{justify-content:flex-start}
+.shop-profiles button{flex:1}
+.ov .shop-profiles button[aria-pressed=true],.ov .skin-grid button[aria-pressed=true]{
+  background:#ffe0a2;color:#36230f;box-shadow:0 3px #8f5a2c;
+}
+.shop-offer{
+  display:grid;grid-template-columns:clamp(44px,14cqw,138px) minmax(0,1fr);
+  align-items:center;gap:clamp(8px,2.5cqw,24px);padding:clamp(8px,2cqw,20px);
+  background:#1a3b2b;border:1px solid #50785d;border-radius:12px;
+}
+.shop-offer strong{font-size:clamp(17px,3cqw,27px);color:#fff3cb}
+.card .shop-balance{margin:3px 0;color:#ffe0a2}
+.shop-preview{
+  width:100%;height:auto;image-rendering:pixelated;
+  background:radial-gradient(#517f59,#173528);border-radius:8px;
+}
+.shop-collection{border-top:1px solid #50785d}
+.shop-collection summary{min-height:44px;padding:10px 0;color:#e3eedb;font-weight:600;cursor:pointer}
+.shop-collection summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.skin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(104px,100%),1fr));gap:8px}
+.ov .skin-grid button{display:grid;justify-items:center;align-content:space-between;gap:4px;padding:8px;font-size:13px;line-height:1.2}
+.skin-grid img{width:44px;height:auto;image-rendering:pixelated}
+.card .arcade-shop > p{margin:0}
+.arcade-rewards{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin:6px 0}
+.arcade-rewards span{padding:3px 9px;border-radius:6px;background:#1a3b2b}
+.arcade-rewards b{color:#ffe0a2}
+@media (max-width:550px) and (orientation:portrait){
+  .scr:has(.arcade-shop){min-height:clamp(290px,calc(100dvh - 148px),440px)}
+  .scr:has(.arcade-shop) #cv{object-fit:cover}
+}
