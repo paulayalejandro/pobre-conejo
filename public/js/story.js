@@ -86,11 +86,21 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
         held: host() && i === 1 ? online.input.j : down(set, 'j')
       });
     });
-    if (host()) { attempt++; online.input = idle; online.tap = false; }
-    const plates = [...get('q').map(p => ({ ...top(p), latch: true })), ...get('p').map(top)]
+    if (host()) { attempt++; online.input = idle; online.tap = false; online.useTap = false; }
+    const plates = [
+      ...get('q').map(p => ({ ...top(p), latch: true })),
+      ...get('p').map(top),
+      ...get('P').map(p => ({ ...top(p), memory: true }))
+    ]
       .sort((a, b) => a.x - b.x || a.y - b.y);
     const gates = get('D').sort((a, b) => a.x - b.x || a.y - b.y).map((p, i) =>
       ({ x: p.x, y: 0, w: tile, h: p.y + tile, plate: plates[i] }));
+    const puzzle = level.puzzle && {
+      ...level.puzzle, mask: 0, wrongUntil: 0, fullMask: (1 << level.puzzle.order.length) - 1,
+      pieces: [...level.puzzle.order].map(symbol => ({ ...top(get(symbol)[0]), name: level.puzzle.names[symbol] })),
+      signs: get('?').map((p, i) => ({ ...top(p), text: level.puzzle.clues[i] })),
+      gate: get('G').map(p => ({ x: p.x, y: 0, w: tile, h: p.y + tile }))[0]
+    };
     const boss = get('T').map(p => ({
       ...top(p), health: 3, active: false, time: 0, slab: null, xHome: p.x + tile / 2,
       buttons: ['1', '2', '3'].map(symbol => top(get(symbol)[0]))
@@ -98,9 +108,9 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
     const ground = get('#');
     const groundPositions = new Set(ground.map(p => p.y * width + p.x));
     run = {
-      level, index, width, height, players, rabbit: players[0], boss, gates, plates, time: 0, carrots: 0, found: false,
+      level, index, width, height, players, rabbit: players[0], boss, gates, plates, puzzle, time: 0, carrots: 0, found: false,
       collected: retry ? run.collected : new Set(), coins: get('c').map(top),
-      x: 0, y: clamp(spawn.y - H * .68, 0, Math.max(0, height - H)),
+      x: clamp(spawn.x - W * .42, 0, Math.max(0, width - W)), y: clamp(spawn.y - H * .68, 0, Math.max(0, height - H)),
       ground: ground.map(p => ({
         ...p, w: tile, h: tile,
         grass: !groundPositions.has((p.y - tile) * width + p.x),
@@ -199,7 +209,7 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
       mapStop = null;
       run = null;
       attempt = 0;
-      online = { wallet: bankRead(), merged: false, input: idle, jump: 0, jumpHeld: false,
+      online = { wallet: bankRead(), merged: false, input: idle, jump: 0, jumpHeld: false, uses: 0, useHeld: false,
         completed: new Set(), seeds: new Set() };
       room = PCStoryRoom(named, creating ? 'h' : 'g', code);
       screen(creating ? 'map' : 'waiting');
@@ -221,7 +231,7 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
       bank: bankRead()[0], merged: online.merged, completed: [...online.completed], seeds: [...online.seeds]
     };
     if (scene === 'map') return data;
-    const { boss } = run;
+    const { boss, puzzle } = run;
     return {
       ...data,
       phase: scene, attempt, level: run.index, time: run.time, found: run.found,
@@ -229,6 +239,7 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
       coins: run.coins.flatMap((c, i) => c.taken ? [i] : []),
       plates: run.plates.map(p => !!p.active),
       boxes: run.boxes.map(b => [round(b.x), round(b.y)]),
+      puzzle: puzzle && [puzzle.mask, puzzle.wrongUntil],
       boss: boss && [boss.health, boss.time, boss.slab && [round(boss.slab.x), boss.slab.age]]
     };
   }
@@ -283,6 +294,11 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
       box.x = bounded(p[0], -tile, run.width);
       box.y = bounded(p[1], 0, run.height + tile);
     }
+    if (run.puzzle && Array.isArray(data.puzzle)) {
+      const [mask, wrongUntil] = data.puzzle;
+      run.puzzle.mask = Math.floor(bounded(mask, 0, run.puzzle.fullMask));
+      run.puzzle.wrongUntil = bounded(wrongUntil, 0, run.time + 3);
+    }
     if (run.boss && Array.isArray(data.boss)) {
       const [health, time, slab] = data.boss;
       run.boss.health = Math.floor(bounded(health, 0, 3));
@@ -307,7 +323,7 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
     if (data && typeof data === 'object') {
       if (guest()) applyWorld(data);
       else {
-        const { wallet, input, jump } = data;
+        const { wallet, input, jump, uses } = data;
         if (!online.merged && Array.isArray(wallet) && money(wallet[0]) && wallet[0] >= 0 && money(wallet[1])) {
           bankMerge(wallet[0], wallet[1]);
           online.merged = true;
@@ -320,10 +336,16 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
             online.tap = true;
             online.jump = jump;
           }
+          if (Number.isSafeInteger(uses) && uses > online.uses) {
+            online.useTap = true;
+            online.uses = uses;
+          }
         } else {
           online.input = idle;
           online.tap = false;
+          online.useTap = false;
           if (Number.isSafeInteger(jump)) online.jump = Math.max(online.jump, jump);
+          if (Number.isSafeInteger(uses)) online.uses = Math.max(online.uses, uses);
         }
       }
     }
@@ -333,7 +355,10 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
       const input = scene === 'play' ? readInput() : idle;
       if (input.j && !online.jumpHeld) online.jump++;
       online.jumpHeld = input.j;
-      room.send(now, { attempt, input, jump: online.jump, wallet: online.merged ? null : online.wallet });
+      const using = input.d && run?.puzzle?.kind === 'sequence';
+      if (using && !online.useHeld) online.uses++;
+      online.useHeld = using;
+      room.send(now, { attempt, input, jump: online.jump, uses: online.uses, wallet: online.merged ? null : online.wallet });
     }
   }
 
@@ -428,7 +453,7 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
     const next = levels[run.index + 1];
     return `<h2>${next ? 'Nivel completado' : '¡Bosque completado!'}</h2>
       <p>${fmtT(run.time)} · ${run.carrots} zanahorias · ${run.found ? 'Semilla encontrada' : 'Semilla sin encontrar'}</p>
-      ${next ? '' : '<p><b>Miga</b> · El Barón llevó la cesta a la Fábrica. ¡Las chimeneas echan humo dorado!</p><p><b>Conejo</b> · Y yo que pensé que olía a tostadas.</p>'}
+      ${next ? '' : '<p>La señal del observatorio se pierde entre las chimeneas de la Fábrica. Allí sigue la aventura.</p>'}
       <div class="story-actions">${next && !guest() ? button(next.id, 'Siguiente nivel', { hot: true, disabled: host() && !connected }) : ''}
       ${guest() ? button('modes', 'Salir de la sala') : button('map', 'Mapa del bosque')}</div>`;
   }
@@ -597,16 +622,55 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
     setScene(scene, run.carrots, mode === 'local');
   }
 
+  const puzzleSolved = p => p.mask === p.fullMask;
+  const pieceActive = (p, index) => !!(p.mask & (1 << index));
+
+  function stepPuzzle(p) {
+    if (puzzleSolved(p)) return;
+    if (p.kind === 'collect') {
+      for (const [i, piece] of p.pieces.entries()) {
+        if (pieceActive(p, i) || !teamNear(piece, 12)) continue;
+        p.mask |= 1 << i;
+        burst(piece.x, piece.y - 7, '#cfe89e', 8);
+        sfx('car');
+      }
+    } else {
+      for (const b of run.players) {
+        const remote = host() && b.i === 1;
+        const held = remote ? online.input.d : down(b.set, 'd');
+        const pressed = remote ? online.useTap : held && !b.puzzleHeld;
+        if (remote) online.useTap = false;
+        b.puzzleHeld = held;
+        if (!pressed || puzzleSolved(p)) continue;
+        const index = p.pieces.findIndex(piece => near(b, piece, 13));
+        if (index < 0 || pieceActive(p, index)) continue;
+        const expected = p.pieces.findIndex((_, i) => !pieceActive(p, i));
+        if (index === expected) {
+          p.mask |= 1 << index;
+          p.wrongUntil = 0;
+          sfx('rev');
+        } else {
+          p.mask = 0;
+          p.wrongUntil = run.time + 2.4;
+          sfx('warn');
+        }
+      }
+    }
+    if (puzzleSolved(p)) sfx('gold');
+  }
+
   function simulate(dt) {
     run.time += dt;
     movePlatforms();
     for (const plate of run.plates) {
+      if (plate.memory && plate.active) continue;
       plate.active = plate.latch
         ? plate.active || teamNear(plate, 8)
         : run.boxes.some(box => Math.abs(box.x + box.w / 2 - plate.x) < 10 && Math.abs(box.y + box.h - plate.y) < 1);
     }
     const solids = [...run.ground, ...run.gates.filter(g => !g.plate.active)];
     if (run.boss?.health) solids.push(run.bossGate);
+    if (run.puzzle && !puzzleSolved(run.puzzle)) solids.push(run.puzzle.gate);
     for (const box of run.boxes) {
       box.vy = Math.min(box.vy + gravity * dt, 350);
       if (moveBox(box, 0, box.vy * dt, solids)) box.vy = 0;
@@ -644,8 +708,9 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
       burst(run.seed.x, run.seed.y - 7, '#ffd23f', 14);
       sfx('gold');
     }
+    if (run.puzzle) stepPuzzle(run.puzzle);
     const atExit = b => near(b, run.bubble, run.players.length === 2 ? 28 : 18);
-    if (!run.boss?.health && run.players.every(atExit)) rescue();
+    if (!run.boss?.health && (!run.puzzle || puzzleSolved(run.puzzle)) && run.players.every(atExit)) rescue();
   }
 
   function movePlatforms() {
@@ -783,6 +848,47 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
     }
   }
 
+  function drawPuzzle(p, visible) {
+    if (visible(p.gate)) drawGate(p.gate, !puzzleSolved(p));
+    for (const sign of p.signs.filter(visible)) {
+      rect('#664337', sign.x - 1, sign.y - 12, 3, 12);
+      rect('#433536', sign.x - 6, sign.y - 19, 13, 10);
+      rect('#a97249', sign.x - 5, sign.y - 18, 11, 8);
+      label('?', sign.x - 3, sign.y - 11);
+    }
+    for (const [i, piece] of p.pieces.entries()) {
+      if (!visible(piece) || (p.kind === 'collect' && pieceActive(p, i))) continue;
+      const x = piece.x;
+      const y = piece.y;
+      if (p.kind === 'collect') {
+        rect('#2f4d43', x - 5, y - 15, 11, 12);
+        rect('#b9df98', x - 4, y - 14, 9, 10);
+        blit(seed, x, y - 9);
+      } else {
+        rect('#3a3b3e', x - 7, y - 15, 14, 15);
+        rect('#b5b4a1', x - 6, y - 14, 12, 2);
+        rect(pieceActive(p, i) ? '#bded91' : '#f2be69', x - 3, y - 10, 7, 5);
+      }
+      label(piece.name, x - Math.round(piece.name.length * 2.4), y - 21);
+    }
+  }
+
+  function puzzleCue(p) {
+    const localPlayers = mode === 'local' ? run.players : [run.players[guest() ? 1 : 0]];
+    const nearby = (items, radius) => items.find(point => localPlayers.some(b => near(b, point, radius)));
+    if (puzzleSolved(p)) return '¡Reja abierta! Volved a la burbuja, a la izquierda.';
+    if (p.wrongUntil > run.time) return 'Ese paso está fuera de orden. La secuencia vuelve a empezar.';
+    const sign = nearby(p.signs, 32);
+    if (sign) return sign.text;
+    const piece = p.kind === 'sequence' && nearby(p.pieces, 24);
+    if (piece) {
+      const downKey = mode === 'local' ? 'S (J1) o ↓ (J2)' : '↓ o S';
+      return pieceActive(p, p.pieces.indexOf(piece)) ? piece.name + ' · activado'
+        : piece.name + ' · pulsa ' + downKey + ' para activar';
+    }
+    return p.aim;
+  }
+
   function draw() {
     cx.imageSmoothingEnabled = false;
     const showRun = scene === 'play' || scene === 'rescue' || scene === 'results';
@@ -850,6 +956,7 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
       }
     }
     if (run.boss) drawBoss(run.boss);
+    if (run.puzzle) drawPuzzle(run.puzzle, visible);
     for (const [column, text] of hints[run.index] ?? []) {
       if (visible({ x: column * tile, w: 220 })) label(text, column * tile, run.exit.y - 74);
     }
@@ -864,7 +971,8 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
       drawB(b);
       if (run.players.length === 2) label('J' + (b.i + 1), b.x - 5, b.y - 20);
     }
-    if (run.players.length === 2 && teamNear(run.bubble, 110) && !run.boss?.health && scene === 'play') {
+    if (run.players.length === 2 && teamNear(run.bubble, 110) && !run.boss?.health
+      && (!run.puzzle || puzzleSolved(run.puzzle)) && scene === 'play') {
       label('Reuníos junto a la burbuja', run.bubble.x - 120, run.bubble.y - 30);
     }
     drawEffects();
@@ -876,12 +984,16 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
       ? `${run.level.id} · ${fmtT(run.time)} · ${run.carrots} zanahorias`
       : 'Modo historia';
     const waiting = room && scene === 'play' && !connected ? ' · Esperando conexión…' : '';
-    const status = text + ' · Banco: ' + bank + waiting;
-    if (hudText === status) return;
-    hudText = status;
+    const puzzle = scene === 'play' && run.puzzle;
+    const count = puzzle && puzzle.pieces.filter((_, i) => pieceActive(puzzle, i)).length;
+    const status = text + ' · Banco: ' + bank + (puzzle ? ' · ' + count + '/' + puzzle.pieces.length : '') + waiting;
+    const cue = puzzle ? puzzleCue(puzzle) : '';
+    const display = status + '\n' + cue;
+    if (hudText === display) return;
+    hudText = display;
     let info = hud.querySelector('.story-status');
     if (!info) {
-      hud.innerHTML = '<span class="story-status"></span><button type="button" class="mute story-back">Mapa</button>';
+      hud.innerHTML = '<span class="story-status"></span><button type="button" class="mute story-back">Mapa</button><p class="story-clue" role="status" hidden></p>';
       hud.querySelector('.story-back').addEventListener('click', () => action(guest() ? 'modes' : 'map'));
       info = hud.querySelector('.story-status');
     }
@@ -889,6 +1001,9 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
     const back = hud.querySelector('.story-back');
     back.textContent = guest() ? 'Salir' : 'Mapa';
     back.hidden = scene !== 'play';
+    const clue = hud.querySelector('.story-clue');
+    if (clue.textContent !== cue) clue.textContent = cue;
+    clue.hidden = !cue;
   }
 
   return {

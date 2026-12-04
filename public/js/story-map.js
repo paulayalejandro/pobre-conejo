@@ -4,10 +4,8 @@ const PCStoryMap = (() => {
   const height = 180;
 
   function stops(count) {
-    return Array.from({ length: count }, (_, i) => ({
-      x: 45 + i * 230 / Math.max(1, count - 1),
-      y: [113, 73, 110, 67][i % 4]
-    }));
+    const route = [[39, 78], [115, 66], [202, 77], [279, 65], [245, 116], [150, 114], [53, 114]];
+    return route.slice(0, count).map(([x, y]) => ({ x, y }));
   }
 
   function paint(canvas, points) {
@@ -21,7 +19,7 @@ const PCStoryMap = (() => {
     const random = () => (randomSeed = (randomSeed * 16807) % 2147483647) / 2147483647;
     const river = y => 165 + 13 * Math.sin((y - 19) / 22) - y * .08;
     const curves = points.map((point, i) => {
-      const prev = i === 0 ? { x: -9, y: 145 } : points[i - 1];
+      const prev = i === 0 ? { x: -9, y: 100 } : points[i - 1];
       return Array.from({ length: 49 }, (_, j) => {
         const t = j / 48;
         return {

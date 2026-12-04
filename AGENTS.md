@@ -181,7 +181,7 @@ La física mantiene la aceleración, el salto variable, el búfer y el margen al
 - **Local**: J1 usa W A S D y J2 las flechas. En pantallas táctiles hay un mando por jugador. La cámara se centra entre los dos conejos y limita su separación horizontal.
 - **Online**: el anfitrión elige nivel y simula ambos conejos y el mundo. Cada navegador sigue con su cámara al conejo que controla. Una desconexión pausa la simulación hasta que la misma sesión vuelva.
 - `story-room.js` usa salas `pobre-historia-<código>`. Intercambia `{story:{role,id,to,serial,data}}` con el compañero de la sesión a un máximo de 30 Hz. Las presencias del arcade siguen el formato de §3.2.
-- El invitado envía el intento, el estado de cada control y un contador de pulsaciones de salto. El anfitrión devuelve fase, nivel, intento, tiempo, posiciones y animaciones en `b`, objetos recogidos, puertas, cajas y estado del jefe. El invitado valida y aplica esos datos y guarda los rescates y las semillas obtenidos en la sala.
+- El invitado envía el intento, el estado de cada control y un contador de pulsaciones de salto. El anfitrión devuelve fase, nivel, intento, tiempo, posiciones y animaciones en `b`, objetos recogidos, puertas, cajas, estado del jefe y máscara del puzle. El invitado envía además un contador de activaciones con ↓ en niveles con secuencia. El invitado valida y aplica esos datos y guarda los rescates y las semillas obtenidos en la sala.
 - El banco se fusiona al enlazar la pareja con las mismas reglas del arcade. El anfitrión abona las zanahorias del equipo y el invitado copia el saldo.
 
 ### Leyenda de los mapas
@@ -195,7 +195,9 @@ Cada carácter ocupa 16 × 16 píxeles. Los puntos representan aire y los espaci
 | `c`, `*` | Zanahoria y semilla dorada |
 | `^`, `J` | Pinchos y muelle |
 | `v`, `O`, `o`, `@` | Flecha periódica, sierra deslizante, mina que rebota y maza oscilante |
-| `B`, `q`, `p`, `D` | Caja, interruptor permanente, placa que necesita una caja y puerta |
+| `B`, `q`, `p`, `P`, `D` | Caja, interruptor permanente, placa que necesita una caja, placa con memoria y puerta |
 | `T`, `1`, `2`, `3`, `K` | Jefe, tres pulsadores para soltar troncos y salida del jefe |
+| `a`, `b`, `d`, `f` | Muestras o estaciones. `puzzle.order` indica qué símbolos usa el nivel y en qué orden, si es una secuencia |
+| `?`, `G` | Carteles con pistas (en orden de lectura, de arriba abajo y de izquierda a derecha) y reja del puzle |
 
-Para editar o añadir un nivel, duplica una entrada de `levels` con un identificador nuevo, título y diálogo. Usa filas del mismo ancho y un solo `S`, `E`, `R` y `*`. El orden del array determina el desbloqueo. Empareja los interruptores y placas con sus puertas de izquierda a derecha. Las puertas se dibujan desde la parte superior del mapa hasta la casilla `D` o `K`. En el nivel de jefe coloca una vez cada símbolo del circuito y pon la burbuja tras `K`. Actualiza las pistas en `story.js` y la lista del mundo en `tests/story.test.js` al añadir un nivel. Ejecuta las pruebas y recorre el nivel para verificar el alcance de los saltos y la ruta hasta la semilla.
+Para editar o añadir un nivel, duplica una entrada de `levels` con un identificador nuevo, título y diálogo. Usa filas del mismo ancho y un solo `S`, `E`, `R` y `*`. El orden del array determina el desbloqueo. Empareja los interruptores y placas con sus puertas de izquierda a derecha. Las puertas se dibujan desde la parte superior del mapa hasta la casilla `D` o `K`. En el nivel de jefe coloca una vez cada símbolo del circuito y pon la burbuja tras `K`. Actualiza la ruta en `story-map.js`, las pistas y la lista del mundo en `tests/story.test.js` al añadir un nivel. Ejecuta las pruebas y recorre el nivel para verificar el alcance de los saltos y la ruta hasta la semilla.

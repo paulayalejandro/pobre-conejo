@@ -49,8 +49,12 @@ En **El Barón Topo y los conejitos perdidos**, el conejo sigue el rastro de una
 2. **El barranco de los helechos** · cruza con plataformas móviles y muelles.
 3. **La aduana de raíces** · abre puertas con interruptores y empuja una caja hasta la placa.
 4. **El casco de Cascarroca** · esquiva las embestidas y rocas del topo y pulsa en orden los tres interruptores que sueltan troncos.
+5. **El vivero de las tres semillas** · busca muestras de dispersión y vuelve al vivero.
+6. **Las compuertas de la lluvia** · lee las pistas y activa las estaciones del ciclo del agua en orden.
+7. **El observatorio del bosque** · usa una caja para abrir paso y sigue la energía a través de una cadena alimentaria.
 
-Pulsa salto otra vez en el aire para hacer un doble salto. Puedes usar los botones táctiles. Un golpe reinicia el intento y la meta se alcanza al tocar la burbuja. Cada nivel esconde una semilla y desbloquea el siguiente al rescatar a su conejito. Las zanahorias que recoges van al banco común. El progreso y las semillas se guardan en el navegador. El Bosque es el mundo disponible. El diálogo final adelanta la Fábrica.
+
+Pulsa salto otra vez en el aire para hacer un doble salto. Puedes usar los botones táctiles. Un golpe reinicia el intento y la meta se alcanza al tocar la burbuja. En los niveles con puzles puedes leer pistas junto a los carteles. Pulsa **↓** o **S** junto a una estación para activarla. Cada nivel esconde una semilla y desbloquea el siguiente al rescatar a su conejito. Las zanahorias que recoges van al banco común. El progreso y las semillas se guardan en el navegador. El Bosque es el mundo disponible. El diálogo final adelanta la Fábrica.
 
 Después de la introducción puedes elegir **Un jugador**, **Dos en este ordenador** o **Cooperativo online**.
 
