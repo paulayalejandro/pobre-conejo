@@ -100,10 +100,10 @@ button,input{font:inherit}
   box-shadow:0 3px #8f5126,0 0 0 2px #893f21,0 0 0 5px #ffe79688
 }
 .ov .story-map-node[aria-current="step"]:enabled:hover{background:#ffe5a0}
-.story-map-state,.story-map-lock::before,.story-map-lock::after{content:"";position:absolute}
+.story-map-lock::before,.story-map-lock::after{content:"";position:absolute}
 .story-map-lock::before{top:4px;width:7px;height:7px;border:2px solid #e1cc87;border-radius:4px}
 .story-map-lock::after{top:9px;width:9px;height:7px;border-radius:1px;background:#d7ad55}
-.story-map-seed{position:absolute;top:-7px;display:grid;place-items:center}
+.story-map-state,.story-map-seed{position:absolute;top:-7px;display:grid;place-items:center}
 .story-map-state{right:-7px;width:21px;height:21px;border-radius:50%;border:1px solid #afc291;background:#203829;color:#efffd9;font:700 12px/1 system-ui}
 .story-map-seed{left:-6px;width:12px;height:12px;transform:rotate(45deg);border:2px solid #fff3a4;border-radius:3px;background:#dba32a;box-shadow:0 1px 0 #533d23}
 .story-map-caption{display:none;position:absolute;top:calc(100% + 9px);left:50%;transform:translateX(-50%);white-space:nowrap;padding:1px 6px;border-radius:4px;background:#1a3426;color:#fff1c8;font-size:13px;font-weight:600;pointer-events:none}
