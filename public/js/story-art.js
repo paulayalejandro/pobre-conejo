@@ -27,6 +27,24 @@ const PCForestArt = (() => {
       hills: ['#a76f7f', '#835b76'], woods: ['#6c596d', '#503d53', '#362e43'],
       grass: ['#d3bf73', '#9d884e', '#625840'], soil: ['#a2684c', '#784a41', '#4e3439'],
       flower: '#f1a86a', landmark: 'quarry'
+    },
+    '1-5': {
+      sky: ['#527788', '#a8bea0', '#f3d9a0'], light: '#fff2bd', cloud: '#eae2bd',
+      hills: ['#94a795', '#749778'], woods: ['#678a6a', '#467454', '#2f5748'],
+      grass: ['#d3e787', '#86ac59', '#3d694b'], soil: ['#a47d59', '#795b4d', '#50423c'],
+      flower: '#f1a2c2', landmark: 'sun'
+    },
+    '1-6': {
+      sky: ['#3b6484', '#608ca2', '#a2c9c4'], light: '#cae8dc', cloud: '#b2cfd2',
+      hills: ['#66929f', '#4b728b'], woods: ['#407782', '#275768', '#1d3f51'],
+      grass: ['#a7d6a5', '#619986', '#32666c'], soil: ['#838080', '#575e67', '#3a4655'],
+      flower: '#a2deeb', landmark: 'falls'
+    },
+    '1-7': {
+      sky: ['#323653', '#555878', '#998796'], light: '#f1dec1', cloud: '#9e9ab6',
+      hills: ['#73718c', '#5c5678'], woods: ['#555c76', '#3e405c', '#2b304b'],
+      grass: ['#b2c984', '#718d72', '#425c57'], soil: ['#92766e', '#66545a', '#443d52'],
+      flower: '#f0c49c', landmark: 'roots'
     }
   };
 
