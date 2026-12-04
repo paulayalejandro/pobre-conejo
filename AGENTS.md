@@ -88,7 +88,7 @@ Todos avisan antes: flechas con un triángulo rojo arriba (0,6 s), el resto con 
 | 0 | Flecha | `a` x, `b` velocidad inicial | Cae con aceleración 55: `y = −14 + b·t + 27,5·t²` (unos 2 s hasta el suelo). `b = min(36, 18 + 0,12·n)`. Atraviesa todo y sale por abajo. Intervalo `max(0,9; 2,2·0,98ⁿ)·[0,85–1,15]` s y como mucho `min(4, 2 + ⌊n/30⌋)` flechas a la vez; el 55 % apunta a un conejo. |
 | 1 | Sierra del borde | `a` inicio, `b` sentido, `c` velocidad | Recorre el perímetro de la arena (paredes, techo, suelo) medio incrustada. |
 | 2 | Mina de pinchos | `a,b` inicio, `c,d` velocidad | Rebota en los límites de la arena. |
-| 3 | Maza giratoria | `a` ángulo, `b` vel. angular, `c,d` ancla | Bola de radio 12 en una cadena de radio 50. Anclas: centro, (96,64), (224,64). |
+| 3 | Maza giratoria | `a` ángulo, `b` vel. angular, `c,d` ancla | Bola de radio 12 en una cadena de radio 50. Anclas aleatorias entre (96,64), (128,84), (160,64), (192,84) y (224,64). Se elige un ancla libre mientras queden disponibles. |
 | 4 | Cañón | `a` lado (−1/1), `b` altura, `c` periodo, `d` velocidad | En un tronco; dispara bolas horizontales cada 2,6 s; destella antes de disparar. |
 
 `n` = zanahorias (las del jugador en solitario; la suma de ambos en dos jugadores). Calendario `SCHED` de obstáculos permanentes por zanahorias: 5 sierra · 14 mina · 24 maza · 34 mina · 44 cañón · 54 sierra (sentido contrario) · 64 cañón · 74 mina · 86 maza · 98 cañón · 110 mina · 122 cañón · 134 mina; después, uno más cada 12 (mina y cañón alternos). Estas cifras son estimaciones a partir de vídeos, no las del original.
