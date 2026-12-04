@@ -12,7 +12,7 @@ Recreación fan de *Poor Bunny!* (Jussi Simpanen · Adventure Islands): un conej
 npm start            # http://localhost:8080 (estáticos + relé online en /ws)
 npm run check        # sintaxis de todos los scripts
 npm test             # tests del servidor (node:test, sin dependencias)
-npm run test:e2e     # dos navegadores juegan online (requiere playwright)
+npm run test:e2e     # arcade online e historia cooperativa (requiere Playwright)
 npm run build:single # dist/pobre-conejo.html, todo en un archivo
 ```
 
@@ -20,12 +20,13 @@ Antes de dar un cambio por terminado: `npm run check && npm test`, y `npm run te
 
 ## 3. Arquitectura
 
-Sin paso de compilación y sin dependencias. El navegador carga dos scripts clásicos:
+Sin paso de compilación y sin dependencias. El navegador carga scripts clásicos:
 
 | Archivo | Contenido |
 |---|---|
 | `public/js/net.js` | `window.PCNet`: elige transporte y expone una API de "sala". |
-| `public/js/game.js` | Todo el juego dentro de un único bloque `{ … }` (ámbito léxico compartido, sin globales salvo `window.__PC` en depuración). |
+| `public/js/music.js` | `window.PCMusic`: música generada con WebAudio (canciones, secuenciador, remates). |
+| `public/js/game.js` | El núcleo del juego dentro de un único bloque `{ … }` (ámbito léxico compartido, sin globales salvo `window.__PC` en depuración). |
 | `public/index.html` / `styles.css` | Marcado (cabecera, mueble de la máquina, canvas, superposiciones, ayuda) y estilos. |
 | `server/server.js` | Servidor HTTP de `public/` + relé de presencia por WebSocket. |
 | `server/ws.js` | WebSocket mínimo (RFC 6455, solo texto) sin dependencias. |
@@ -36,7 +37,7 @@ Sin paso de compilación y sin dependencias. El navegador carga dos scripts clá
 1. **Constantes**: lienzo lógico `W×H = 320×180`; arena entre troncos `AL=24`…`AR=296`; suelo `GY=152`; física `GR=1150` (gravedad), `JV=-345` (salto), `RUN=118`; maza `MX,MY,MR`. `PL` = plataformas (índice 0 = suelo; luego disposición fija 3-2-3 en y = 118, 83, 48).
 2. **Sprites**: todo es pixel art generado en código. `spr()` pinta en un canvas y añade contorno oscuro (`OUT`) dilatando la silueta; `pixmap()` convierte filas de texto en sprites; `ballSpr()` cachea bolas sombreadas (con o sin pinchos). Conejos: `BUN_HEAD` + `BUN_BODY` (3 fotogramas: quieto, correr, salto), `BS[i].r` derecha / `.l` izquierda; colores en `COL`.
 3. **Escenario**: se pre-renderiza una vez en dos capas: `BK` (cielo, nubes, montañas, árboles de fondo, arbustos) y `FG` (copa, troncos, suelo, plataformas). Las sierras y flechas se dibujan **entre** ambas capas para que entren en troncos y suelo.
-4. **Sonido y música**: `tone()`/`sfx()` efectos con WebAudio; `music()` (llamada cada fotograma) programa por adelantado una música chiptune tensa en La menor (Am–F–G–E, 64 semicorcheas): bajo y batería desde el principio, arpegios desde 5 zanahorias, melodía desde 14, bombo doble desde 24 y charles a semicorcheas desde 34 o cuando hay un conejo caído; el tempo sube de 148 a 184 ppm. `sting()` al acabar. Botones Música/Efectos (y tecla M) guardados en `localStorage` (`pc-music`, `pc-sfx`). Sin archivos de audio.
+4. **Sonido y música**: `tone()`/`sfx()` efectos con WebAudio. La música está en `public/js/music.js` (`window.PCMusic`); `game.js` solo llama a `music()` cada fotograma (pasa escena, zanahorias, peligro y `G.q`), `sting(récord)` al acabar y `PCMusic.cont` al seguir. Ver §4.5. Botones Música/Efectos (y tecla M) guardados en `localStorage` (`pc-music`, `pc-sfx`). Sin archivos de audio.
 5. **Entrada**: `keys` por `KeyboardEvent.code` + botones táctiles (`TL/TR/TJ/TD`); conjuntos `KS.wasd`, `KS.arr`, `KS.all`.
 6. **Estado**: `G` (partida) y `B` (dos conejos). Campos clave de `G`: `ph` (`menu|lobby|play|over`), `kind` (`solo|coop|vs`), `gt` (tiempo de juego), `q` (número de partida), `hz` (obstáculos), `lv` (índice en `SCHED`), `sc` ([zanahorias P1, P2]), `car`/`gd` (zanahoria / dorada), `endAt`. Conejo: `x,y` (pies), `mode` (0 vivo, 1 golpeado cayendo, 2 en burbuja), `loc` (lo controla este ordenador), `act` (participa), `inv` (invulnerable, s).
 7. **Obstáculos** (ver §4.3): `hzPos(h, t)` es una **función pura** del tiempo; `hits()` colisiones círculo/rectángulo; `addHz(k)` crea uno; `spot()` busca un hueco libre.
@@ -104,6 +105,14 @@ Todos avisan antes: flechas con un triángulo rojo arriba (0,6 s), el resto con 
   - En la pantalla final, **Seguir esta partida** cuesta `CONT_COST = 100` del banco común: se mantienen puntuación, tiempo y obstáculos permanentes, se borran las flechas en el aire, los conejos vuelven a su sitio con 3 s de invulnerabilidad y `G.cn` sube. Sin límite de continuaciones. También **Empezar de nuevo** o **Menú**.
   - Online cualquiera puede pulsar: el invitado sube `ct` en su presencia y el anfitrión llama a `doContinue(1)`; el cobro siempre lo hace el anfitrión. El anfitrión trata al invitado como vivo hasta que su presencia trae el mismo `q` y `cn`.
 
+### 4.5 Música (`music.js`)
+- **Pistas**: menú y vestíbulo «Madriguera» (Do mayor, 108 ppm). En partida, un acto según las zanahorias (`n`): 0 «Pradera nerviosa» (La menor) o «Brincos» (Mi menor), alternas según `G.q` · 20 «Tormenta» (Re menor) · 50 «Frenesí» (Fa menor) · 90 «Última zanahoria» (La menor, sube 0/+2/+4 semitonos en cada vuelta). El tempo sube un poco con las zanahorias dentro de cada acto.
+- **Capas por intensidad** (`levelOf`): 0 bajo + bombo + charles → 1 arpegio y caja → 2 melodía con eco y vibrato → 3 colchón de acordes, contramelodía, bombo doble, charles a semicorcheas y platillo al empezar la vuelta. El primer acto empieza en 0 y los demás en 1 (4 y 10 zanahorias después del inicio del acto suben un nivel).
+- **Transiciones**: el cambio de acto espera al final de una frase de 4 compases, con redoble de caja y timbales, y entra con platillo.
+- **Peligro** (algún conejo caído o en burbuja): un filtro paso bajo apaga la mezcla y suenan un latido, una sirena aguda y charles a semicorcheas.
+- **Remates**: fanfarria en Do mayor si hay récord nuevo (`saveBest()` devuelve si lo hubo); si no, caída triste en La menor. Arpegio ascendente al pagar para seguir.
+- **Escribir música**: cada canción en `SONGS` tiene acordes (`'Am F C G'`, uno por compás) y melodía en texto, un compás por `|` con 8 corcheas: nota (`a4`, `c#5`, `bb4`), `.` silencio, `-` alarga, `e5_g5` dos semicorcheas. Si las longitudes no cuadran, el script lanza un error al cargarse.
+
 ## 5. Decisiones tomadas (y por qué)
 
 1. **Obstáculos que se acumulan y flechas lentas que aceleran**: así lo hace el juego real según vídeos de partidas (vídeo oficial cooperativo, un récord mundial en solitario y una partida en Poki). Las flechas se ralentizaron tres veces y se limitó cuántas caen a la vez, a petición de los jugadores: no volver a acelerarlas ni a aumentar su número sin que lo pidan.
@@ -160,3 +169,33 @@ Propuestas surgidas del desarrollo y del juego original. **Confirmar prioridades
 ## 9. Glosario rápido
 
 `G` estado de la partida (`cn` continuaciones, `banked` zanahorias ya guardadas) · `BANK` banco común (copia de este ordenador) · `PEND` cambio del banco desde la última sesión online · `B` conejos · `hz` obstáculos · `gt` tiempo de juego · `q` número de partida (cambia en cada revancha) · `NET` estado de red (`role` `h` anfitrión / `g` invitado, `off` desfase de reloj, `cl` reclamaciones, `rq` peticiones de revancha) · `SCHED` calendario de obstáculos · `spot()` hueco libre · `PCNet` capa de transporte.
+
+## 10. Modo historia
+
+`public/js/levels.js` contiene los mapas y el lector `PCLevels.load()`. `public/js/story.js` gestiona el mapa del Bosque, las viñetas, la cámara, la partida y los resultados. Se cargan antes de `game.js`, que entrega el movimiento base, los controles de teclado y táctiles, los sprites, los efectos y `bankAdd()`. La historia actualiza sus propios conejos y peligros. Sus salas usan el mismo relé, con un prefijo y una presencia propios. Durante el nivel, el bucle usa la música de partida existente.
+
+La física mantiene la aceleración, el salto variable, el búfer y el margen al salir de una plataforma del modo arcade. El doble salto se repone al tocar suelo o al accionar un muelle. Las plataformas `=` y `~` se atraviesan desde abajo y permiten bajar con ↓. Los peligros y plataformas móviles usan el tiempo del intento. Un golpe reinicia el nivel para todo el equipo. Cualquier jugador puede recoger objetos, accionar interruptores y empujar cajas. Para completar un nivel cooperativo, los dos deben llegar a la burbuja. Cada zanahoria acredita una unidad al banco la primera vez que el equipo la recoge durante una entrada al nivel. El contador de resultados refleja el intento completado. El progreso `pc-story-forest` guarda identificadores de niveles completados, semillas y si se vio o saltó la introducción.
+
+### Cooperativo
+
+- **Local**: J1 usa W A S D y J2 las flechas. En pantallas táctiles hay un mando por jugador. La cámara se centra entre los dos conejos y limita su separación horizontal.
+- **Online**: el anfitrión elige nivel y simula ambos conejos y el mundo. Cada navegador sigue con su cámara al conejo que controla. Una desconexión pausa la simulación hasta que la misma sesión vuelva.
+- `story-room.js` usa salas `pobre-historia-<código>`. Intercambia `{story:{role,id,to,serial,data}}` con el compañero de la sesión a un máximo de 30 Hz. Las presencias del arcade siguen el formato de §3.2.
+- El invitado envía el intento, el estado de cada control y un contador de pulsaciones de salto. El anfitrión devuelve fase, nivel, intento, tiempo, posiciones y animaciones en `b`, objetos recogidos, puertas, cajas y estado del jefe. El invitado valida y aplica esos datos y guarda los rescates y las semillas obtenidos en la sala.
+- El banco se fusiona al enlazar la pareja con las mismas reglas del arcade. El anfitrión abona las zanahorias del equipo y el invitado copia el saldo.
+
+### Leyenda de los mapas
+
+Cada carácter ocupa 16 × 16 píxeles. Los puntos representan aire y los espacios de separación se ignoran.
+
+| Carácter | Elemento |
+|---|---|
+| `#`, `=`, `~` | Suelo sólido, plataforma atravesable, plataforma móvil horizontal |
+| `S`, `E`, `R` | Inicio, bandera de meta y burbuja. Coloca la burbuja una fila encima de la bandera |
+| `c`, `*` | Zanahoria y semilla dorada |
+| `^`, `J` | Pinchos y muelle |
+| `v`, `O`, `o`, `@` | Flecha periódica, sierra deslizante, mina que rebota y maza oscilante |
+| `B`, `q`, `p`, `D` | Caja, interruptor permanente, placa que necesita una caja y puerta |
+| `T`, `1`, `2`, `3`, `K` | Jefe, tres pulsadores para soltar troncos y salida del jefe |
+
+Para editar o añadir un nivel, duplica una entrada de `levels` con un identificador nuevo, título y diálogo. Usa filas del mismo ancho y un solo `S`, `E`, `R` y `*`. El orden del array determina el desbloqueo. Empareja los interruptores y placas con sus puertas de izquierda a derecha. Las puertas se dibujan desde la parte superior del mapa hasta la casilla `D` o `K`. En el nivel de jefe coloca una vez cada símbolo del circuito y pon la burbuja tras `K`. Actualiza las pistas en `story.js` y la lista del mundo en `tests/story.test.js` al añadir un nivel. Ejecuta las pruebas y recorre el nivel para verificar el alcance de los saltos y la ruta hasta la semilla.
