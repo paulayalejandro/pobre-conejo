@@ -88,36 +88,16 @@ function ac(){try{AC=AC||new AudioContext();if(AC.state==='suspended')AC.resume(
 addEventListener('pointerdown',ac);addEventListener('keydown',ac);
 const bmus=$('#bmus'),bsfx=$('#bsfx');
 const setBtns=()=>{bmus.textContent='Música: '+(musOn?'sí':'no');bmus.setAttribute('aria-pressed',String(musOn));bsfx.textContent='Efectos: '+(sfxOn?'sí':'no');bsfx.setAttribute('aria-pressed',String(sfxOn))};setBtns();
-function toggleMus(){musOn=!musOn;store.set('pc-music',musOn?'1':'0');if(MUS.g&&AC)MUS.g.gain.setTargetAtTime(musOn?MUS.vol:0,AC.currentTime,.05);setBtns()}
+function toggleMus(){musOn=!musOn;store.set('pc-music',musOn?'1':'0');PCMusic.setOn(AC,musOn);setBtns()}
 bmus.addEventListener('click',toggleMus);bsfx.addEventListener('click',()=>{sfxOn=!sfxOn;store.set('pc-sfx',sfxOn?'1':'0');setBtns()});
 addEventListener('keydown',e=>{if(e.code==='KeyM'&&e.target.tagName!=='INPUT'&&!e.repeat)toggleMus()});
 function tone(type,f0,f1,dur,vol,delay=0){try{if(!ac())return;const t=AC.currentTime+delay,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+dur+.02)}catch{}}
 function sfx(n){if(!sfxOn)return;if(n==='jump')tone('square',380,620,.08,.045);else if(n==='car')tone('square',880,1400,.08,.06);else if(n==='gold'){tone('square',660,900,.08,.06);tone('square',990,1300,.08,.06,.08);tone('square',1320,1800,.1,.06,.16)}
   else if(n==='hit')tone('sawtooth',300,50,.4,.09);else if(n==='rev'){tone('triangle',400,800,.1,.07);tone('triangle',600,1200,.12,.07,.1)}else if(n==='warn')tone('square',520,520,.07,.035);else if(n==='bub')tone('sine',300,700,.25,.06)}
 
-/* ---------- music: tense chiptune generated live (A minor, Am-F-G-E). Speeds up and adds layers with the carrots ---------- */
-const MUS={g:null,vol:.3,next:0,step:0,noise:null,was:false};
-const mf=m=>440*Math.pow(2,(m-69)/12);
-function mnote(type,m,t,dur,vol){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(mf(m),t);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0008,t+dur);o.connect(g);g.connect(MUS.g);o.start(t);o.stop(t+dur+.02)}
-function kick(t){const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.setValueAtTime(160,t);o.frequency.exponentialRampToValueAtTime(40,t+.12);g.gain.setValueAtTime(.55,t);g.gain.exponentialRampToValueAtTime(.001,t+.15);o.connect(g);g.connect(MUS.g);o.start(t);o.stop(t+.17)}
-function hiss(t,dur,vol,freq){if(!MUS.noise){const n=AC.createBuffer(1,Math.floor(AC.sampleRate*.3),AC.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;MUS.noise=n}
-  const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=MUS.noise;f.type='highpass';f.frequency.value=freq;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);s.connect(f);f.connect(g);g.connect(MUS.g);s.start(t);s.stop(t+dur+.02)}
-const CHORDS=[[45,[57,60,64]],[41,[53,57,60]],[43,[55,59,62]],[40,[56,59,64]]];
-const MEL=[[76,0,81,0,84,0,83,81,79,0,76,0,81,0,0,0],[77,0,81,0,84,0,86,84,81,0,77,0,72,0,0,0],[79,0,83,0,86,0,84,83,79,0,74,0,79,0,83,0],[80,0,83,0,88,0,86,84,83,0,80,0,76,0,80,83]];
-const BASS=[0,0,12,0,0,12,7,12];
-function music(){if(G.ph!=='play'||!musOn||!AC||AC.state!=='running'){MUS.was=false;return}
-  if(!MUS.g){MUS.g=AC.createGain();MUS.g.gain.value=MUS.vol;MUS.g.connect(AC.destination)}
-  if(!MUS.was||MUS.next<AC.currentTime-.2){MUS.was=true;MUS.next=AC.currentTime+.06;MUS.step=0}
-  const n=level(),danger=B.some(b=>b.act&&b.mode!==0),sp=60/(148+Math.min(36,n*.45))/4;
-  while(MUS.next<AC.currentTime+.12){const t=MUS.next,s=MUS.step%64,bar=s>>4,i=s&15,root=CHORDS[bar][0],ch=CHORDS[bar][1];
-    if(i%2===0)mnote('triangle',root+BASS[i>>1],t,sp*1.8,.35);
-    if(i===0||i===8||(n>=24&&(i===6||i===10)))kick(t);
-    if(i===4||i===12)hiss(t,.12,.22,1800);
-    if(i%2===0||n>=34||danger)hiss(t,.035,i%2?.05:.08,7000);
-    if(n>=5)mnote('square',ch[[0,1,2,1][i%4]]+(i>=8?12:0),t,sp*.9,.028);
-    if(n>=14&&MEL[bar][i])mnote('square',MEL[bar][i],t,sp*1.7,.04);
-    MUS.next+=sp;MUS.step++}}
-function sting(){if(!musOn||!ac())return;[76,72,69,64,57].forEach((m,k)=>tone('square',mf(m),mf(m)*.98,.2,.05,k*.12))}
+/* ---------- music: public/js/music.js (window.PCMusic): menu theme, four acts that change with the carrots, danger filter and stings ---------- */
+function music(){PCMusic.update(AC,musOn,{scene:G.ph==='play'?'play':G.ph==='over'?'over':'menu',n:level(),danger:G.ph==='play'&&B.some(b=>b.act&&b.mode!==0),seed:G.q})}
+function sting(rec){PCMusic.end(ac(),musOn,rec)}
 
 /* ---------- input ---------- */
 const keys={};
@@ -196,7 +176,7 @@ function reviveB(b){Object.assign(b,{x:B[1].act?(b.i?230:90):160,y:GY,vx:0,vy:0,
 function doContinue(payer){if(G.ph!=='over'||BANK<CONT_COST)return;bankAdd(-CONT_COST)
   G.cn++;G.cp=payer;G.ph='play';G.endAt=0;G.hz=G.hz.filter(h=>h.k!==0);G.nt=G.gt+1.5;
   for(const b of B)if(b.act&&(b.loc||!G.net))reviveB(b);if(G.net&&NET.role==='h'&&!B[1].gone){B[1].mode=0;B[1].rm=0}
-  pops.push({x:160,y:90,s:'+',t:1});sfx('rev');show(null)}
+  pops.push({x:160,y:90,s:'+',t:1});sfx('rev');PCMusic.cont(ac(),musOn);show(null)}
 function restart(){G.q++;G.cn=0;G.cp=0;G.banked=0;G.ph='play';G.gt=0;G.hz=[];G.lv=0;G.sc=[0,0];G.nt=1;G.ng=rand(10,16);G.gd=null;G.endAt=0;parts=[];pops=[];
   for(const b of B)if(b.act&&(b.loc||!G.net))resetB(b);if(G.net&&NET.role==='h'){B[1].mode=0;B[1].rm=0;B[1].gone=0}
   spawnCarrot();show(null)}
@@ -204,8 +184,8 @@ function start(kind,two){leaveNet();G.kind=kind;B=[mkB(0),mkB(1)];B[0].act=1;B[0
   if(two){B[0].set='wasd';B[1].act=1;B[1].loc=1;B[1].set='arr';B[1].nm='Jugador 2'}restart()}
 const bestKey=()=>'pc-best-'+G.kind;
 const bestNow=()=>G.kind==='vs'?Math.max(G.sc[0],G.sc[1]):total();
-function gameOver(){G.ph='over';saveBest();sting();show('over')}
-function saveBest(){const v=bestNow();if(v>+store.get(bestKey(),0))store.set(bestKey(),v)}
+function gameOver(){G.ph='over';sting(saveBest());show('over')}
+function saveBest(){const v=bestNow(),r=v>+store.get(bestKey(),0);if(r)store.set(bestKey(),v);return r&&v>0}
 function award(i,v,x,y){G.sc[i]+=v;pops.push({x,y,s:'+'+v,t:.9})}
 function die(b){b.mode=1;b.rm=1;b.dt=0;b.vy=-260;b.vx=0;puff(b.x,b.y-6);burst(b.x,b.y-5,'#fff59d',8);if(b.loc)shake=.3;sfx('hit')}
 let puffs=[];function puff(x,y){for(let i=0;i<5;i++)puffs.push({x:x+rand(-6,6),y:y+rand(-5,5),r:rand(4,7),t:.7+rand(0,.2)})}
@@ -365,7 +345,7 @@ function applyW(w,now){if(!w||typeof w!=='object')return;const prev=G.ph,ph=['lo
   if(w.mg&&w.mg===NET.tk&&typeof w.bk==='number'){bankSet(w.bk);PEND=0;store.set('pc-pend',0)}
   const cn=num(w.cn);
   if(num(w.q)!==G.q&&ph!=='lobby'){G.q=num(w.q);G.cn=cn;G.banked=0;NET.ctPending=false;if(ph==='play'){resetB(B[1]);NET.cl=[0,0];NET.rqAt=NET.rq;parts=[];pops=[]}}
-  else if(cn!==G.cn&&ph==='play'){G.cn=cn;NET.ctPending=false;reviveB(B[1]);pops.push({x:160,y:90,s:'+',t:1});sfx('rev')}
+  else if(cn!==G.cn&&ph==='play'){G.cn=cn;NET.ctPending=false;reviveB(B[1]);pops.push({x:160,y:90,s:'+',t:1});sfx('rev');PCMusic.cont(ac(),musOn)}
   G.ph=ph;G.sc=[num(w.s&&w.s[0]),num(w.s&&w.s[1])];
   G.car=Array.isArray(w.c)?{id:num(w.c[0]),x:num(w.c[1]),y:num(w.c[2])}:null;
   G.gd=Array.isArray(w.g)?{id:num(w.g[0]),x:num(w.g[1]),y:num(w.g[2]),u:num(w.g[3])}:null;
@@ -373,7 +353,7 @@ function applyW(w,now){if(!w||typeof w!=='object')return;const prev=G.ph,ph=['lo
     .filter(h=>[0,1,2,3,4].includes(h.k)&&(h.k!==0||h.b>0)&&(h.k!==4||(h.c>.5&&h.d>0)));
   if(ph==='play'){const smp=num(w.gt)-now;if(prev!=='play'||Math.abs(smp-NET.off)>.35)NET.off=smp;else NET.off+=(smp-NET.off)*.1}
   if(ph==='play'&&(prev!=='play'||ovState))show(null);
-  if(ph==='over'&&prev!=='over'){saveBest();sting();show('over')}
+  if(ph==='over'&&prev!=='over'){sting(saveBest());show('over')}
   if(ph==='lobby'&&ovState!=='wait'&&ovState!=='msg')show('wait')}
 function netIn(now){const ps=NET.nr.peers(),others=ps.filter(p=>!p.sameTab&&p.kind==='viewer'&&p.presence);
   if(NET.role==='h'){const gp=others.find(p=>p.presence.r==='g')||null,cur=()=>NET.gq===G.q&&NET.gcn===G.cn;
