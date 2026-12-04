@@ -54,10 +54,6 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
     '..rrrrrrrrrr..', '.rrrrrryrrrrr.', '.rrddddddddrr.', '...dd....dd...'
   ], { y: '#f6c451', g: '#b48036', b: '#714e69', k: '#241a2c', p: '#dfa28c',
     n: '#56344c', r: '#8a3558', d: '#593c56' });
-  const fern = pixmap(['..g..g...', '.gg..gg..', 'g.g..g.g.', '...gg....', '....g....'],
-    { g: '#247a54' });
-  const fungus = pixmap(['..rr...', '.rrhr..', 'rrrrrr.', '...p...', '..pp...'],
-    { r: '#ad5d5e', h: '#edb4a1', p: '#e5c4a4' });
   const seed = pixmap(['...l.', '..lyl', '.lyy.', '.yd..', 'yd...'], { l: '#fff2a5', y: '#ffcb3d', d: '#cf8827' });
   const button = (action, text, { hot = false, disabled = false } = {}) =>
     `<button data-a="story-${action}"${hot ? ' class="hot"' : ''}${disabled ? ' disabled' : ''}>${esc(text)}</button>`;
@@ -105,7 +101,12 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
       level, index, width, height, players, rabbit: players[0], boss, gates, plates, time: 0, carrots: 0, found: false,
       collected: retry ? run.collected : new Set(), coins: get('c').map(top),
       x: 0, y: clamp(spawn.y - H * .68, 0, Math.max(0, height - H)),
-      ground: ground.map(p => ({ ...p, w: tile, h: tile, grass: !groundPositions.has((p.y - tile) * width + p.x) })),
+      ground: ground.map(p => ({
+        ...p, w: tile, h: tile,
+        grass: !groundPositions.has((p.y - tile) * width + p.x),
+        leftEdge: p.x === 0 || !groundPositions.has(p.y * width + p.x - tile),
+        rightEdge: p.x + tile === width || !groundPositions.has(p.y * width + p.x + tile)
+      })),
       ledges: get('=').map(p => ({ ...p, w: tile, h: 5 })),
       movers: get('~').map(p => ({ x: p.x, home: p.x, y: p.y, w: 30, h: 5, dx: 0 })),
       springs: get('J').map(top),
@@ -680,9 +681,47 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
     cx.fillText(text, x, y);
   }
 
+  function drawPlate(p, active) {
+    rect('#223632', p.x - 8, p.y - 3, 16, 3);
+    rect(active ? '#a7e38b' : '#f6ba62', p.x - 6, p.y - (active ? 2 : 4), 12, 2);
+    rect('#f1e4ba', p.x - 4, p.y - (active ? 2 : 4), 5, 1);
+  }
+
+  function drawGate(p, closed) {
+    const bottom = p.y + p.h;
+    rect('#252f35', p.x - 2, p.y, 3, p.h);
+    rect('#5d5753', p.x + p.w - 1, p.y, 3, p.h);
+    if (!closed) return;
+    rect('#342d37', p.x + 1, p.y, p.w - 2, p.h);
+    for (let x = 2; x < p.w - 1; x += 4) {
+      rect('#91796b', p.x + x, p.y, 2, p.h);
+      rect('#c8a287', p.x + x, p.y, 1, p.h - 4);
+    }
+    for (let y = bottom - 9; y > p.y; y -= 18) {
+      rect('#68525b', p.x, y, p.w, 3);
+      rect('#d8aa75', p.x + 2, y + 1, 2, 1);
+      rect('#d8aa75', p.x + p.w - 4, y + 1, 2, 1);
+    }
+  }
+
+  function drawRescuePoint(p) {
+    const x = p.x;
+    const y = p.y;
+    for (const side of [-1, 1]) {
+      const px = x + side * 19;
+      rect('#37413a', px - 3, y - 25, 7, 25);
+      rect('#879177', px - 2, y - 24, 4, 23);
+      rect('#b9bc8e', px - 3, y - 27, 7, 3);
+      rect('#f4bf62', px - 1, y - 31, 3, 4);
+      rect('#ffe6a1', px, y - 32, 1, 3);
+    }
+    rect('#56443c', x - 16, y, 32, 3);
+    rect('#bb9a6d', x - 13, y, 26, 1);
+  }
+
   function drawBoss(boss) {
     for (const [index, p] of boss.buttons.entries()) {
-      rect(index < 3 - boss.health ? '#5d8a57' : '#f7be52', p.x - 8, p.y - 3, 16, 3);
+      drawPlate(p, index < 3 - boss.health);
       label(String(index + 1), p.x - 3, p.y - 7);
     }
     if (!boss.health) return;
@@ -696,12 +735,21 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
     for (const rock of bossRocks(boss)) blit(ballSpr(5, 0), rock.x, rock.y);
     if (boss.slab) {
       const { x, age } = boss.slab;
+      rect('#a54e44', x - 18, boss.y - 2, 36, 2);
       label('▼', x - 3, boss.y - 62);
       const y = boss.y - 100 + 72 * clamp((age - .45) / .45, 0, 1);
-      rect('#62391f', x - 17, y, 34, 10);
-      rect('#c88444', x - 15, y + 1, 30, 5);
+      rect('#50363a', x - 17, y, 34, 10);
+      rect('#b97e51', x - 15, y + 1, 30, 7);
+      rect('#e4aa68', x - 15, y + 1, 30, 2);
+      rect('#805640', x - 11, y + 6, 21, 1);
     }
-    label('CASCARROCA · ' + boss.health, pose.x - 32, boss.y - 41);
+    rect('#262430', pose.x - 27, boss.y - 51, 54, 17);
+    label('CASCARROCA', pose.x - 24, boss.y - 43);
+    for (let i = 0; i < 3; i++) {
+      const x = pose.x - 23 + i * 16;
+      rect(i < boss.health ? '#efa35b' : '#5e4654', x, boss.y - 40, 13, 3);
+      if (i < boss.health) rect('#ffdc82', x, boss.y - 40, 13, 1);
+    }
   }
 
   function drawIntro() {
@@ -738,58 +786,45 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
   function draw() {
     cx.imageSmoothingEnabled = false;
     const showRun = scene === 'play' || scene === 'rescue' || scene === 'results';
-    const parallax = showRun ? Math.round(run.x / 3) : 0;
-    const start = Math.floor(parallax / W);
-    for (let i = start; i <= start + 1; i++) {
-      cx.save();
-      const flipped = i % 2 !== 0;
-      cx.translate(i * W - parallax + (flipped ? W : 0), 0);
-      if (flipped) cx.scale(-1, 1);
-      cx.drawImage(BK, 0, 0);
-      cx.restore();
-    }
+    if (showRun) PCForestArt.backdrop(cx, run.level.id, run.x, run.y, run.time, reduced.matches);
+    else cx.drawImage(BK, 0, 0);
     if (scene === 'intro') drawIntro();
     if (scene === 'map') drawMap();
     if (!showRun) return;
     cx.save();
     cx.translate(-Math.round(run.x), -Math.round(run.y));
     const visible = p => p.x + (p.w ?? 0) >= run.x - 30 && p.x <= run.x + W + 30;
-    for (const p of run.ground.filter(visible)) {
-      rect('#9a5c2c', p.x, p.y, tile, tile);
-      rect('#b9773f', p.x + 2, p.y + 7, 10, 4);
-      if (p.grass) {
-        rect('#285b39', p.x, p.y, tile, 5);
-        rect('#72d271', p.x, p.y, tile, 2);
-        const column = p.x / tile;
-        if (column % 7 === 0) blit(fern, p.x + 4, p.y - 4);
-        if (column % 13 === 1) blit(fungus, p.x + 10, p.y - 4);
-      }
-    }
+    PCForestArt.terrain(cx, run.level.id, run.ground.filter(visible));
     for (const p of [...run.ledges, ...run.movers].filter(visible)) {
-      rect('#192c25', p.x, p.y, p.w, 6);
-      rect(p.dx === undefined ? '#63c66c' : '#5bd7df', p.x, p.y, p.w, 3);
+      PCForestArt.platform(cx, run.level.id, p, reduced.matches ? 0 : run.time);
     }
     for (const p of run.spikes.filter(visible)) {
+      rect('#573a41', p.x - 1, p.y + 7, p.w + 2, 2);
       for (let i = 0; i < 3; i++) for (let y = 0; y < 8; y++) {
         const half = Math.floor(y / 3);
-        rect('#ece1e3', p.x + 2 + i * 5 - half, p.y + y, half * 2 + 1, 1);
+        rect('#c0c6d3', p.x + 2 + i * 5 - half, p.y + y, half * 2 + 1, 1);
+        rect('#fff3db', p.x + 2 + i * 5 - half, p.y + y, 1, 1);
       }
     }
     for (const p of run.springs.filter(visible)) {
-      rect('#20616c', p.x - 6, p.y - 4, 12, 4);
-      rect('#65f2df', p.x - 8, p.y - 7, 16, 3);
+      rect('#21383d', p.x - 7, p.y - 6, 14, 6);
+      rect('#89b9c9', p.x - 4, p.y - 5, 8, 1);
+      rect('#5396a4', p.x - 3, p.y - 3, 6, 1);
+      rect('#69c9bd', p.x - 8, p.y - 8, 16, 3);
+      rect('#dcf4d0', p.x - 7, p.y - 8, 14, 1);
     }
-    for (const p of run.plates.filter(visible)) rect(p.active ? '#8ffc8d' : '#ffc352', p.x - 8, p.y - 3, 16, 3);
-    const gates = [...run.gates.filter(g => !g.plate.active)];
-    if (run.boss?.health) gates.push(run.bossGate);
-    for (const p of gates.filter(visible)) {
-      rect('#4b313b', p.x, p.y, p.w, p.h);
-      for (let x = 1; x < p.w; x += 5) rect('#a37565', p.x + x, p.y, 2, p.h);
-    }
+    for (const p of run.plates.filter(visible)) drawPlate(p, p.active);
+    for (const p of run.gates.filter(visible)) drawGate(p, !p.plate.active);
+    if (run.bossGate && visible(run.bossGate)) drawGate(run.bossGate, run.boss.health > 0);
     for (const p of run.boxes.filter(visible)) {
-      rect('#633924', p.x, p.y, p.w, p.h);
-      rect('#bb7c45', p.x + 2, p.y + 2, 10, 10);
+      rect('#472f32', p.x, p.y, p.w, p.h);
+      rect('#ae7854', p.x + 1, p.y + 1, 12, 12);
+      rect('#db9b68', p.x + 1, p.y + 1, 12, 1);
+      rect('#82563f', p.x + 2, p.y + 11, 10, 2);
       for (let n = 2; n < 12; n++) rect('#80513d', p.x + n, p.y + n, 2, 1);
+      for (const [dx, dy] of [[2, 2], [11, 2], [2, 11], [11, 11]]) {
+        rect('#e9c79a', p.x + dx, p.y + dy, 1, 1);
+      }
     }
     for (const h of run.hazards.filter(visible)) {
       const p = hazardPose(h);
@@ -805,16 +840,27 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
         blit(ballSpr(p.radius, p.radius === 5 ? 4 : 0), p.x, p.y);
       }
     }
-    for (const p of run.coins.filter(visible)) if (!p.taken) blit(CAR, p.x, p.y - 7);
-    if (!run.found) blit(seed, run.seed.x, run.seed.y - 6);
+    const bob = reduced.matches ? 0 : Math.round(Math.sin(run.time * 4));
+    for (const p of run.coins.filter(visible)) if (!p.taken) blit(CAR, p.x, p.y - 7 + bob);
+    if (!run.found && visible(run.seed)) {
+      blit(seed, run.seed.x, run.seed.y - 6);
+      if (!reduced.matches && run.time % 2 < .42) {
+        rect('#fff2ae', run.seed.x + 3, run.seed.y - 11, 3, 1);
+        rect('#fff2ae', run.seed.x + 4, run.seed.y - 12, 1, 3);
+      }
+    }
     if (run.boss) drawBoss(run.boss);
     for (const [column, text] of hints[run.index] ?? []) {
       if (visible({ x: column * tile, w: 220 })) label(text, column * tile, run.exit.y - 74);
     }
-    rect('#60391f', run.exit.x + 17, run.exit.y - 26, 2, 26);
-    rect('#f6c251', run.exit.x + 19, run.exit.y - 26, 11, 8);
+    if (visible(run.exit)) drawRescuePoint(run.exit);
     if (scene === 'play') drawB(run.bubble);
     for (const b of run.players) {
+      if (b.st !== 2) {
+        cx.globalAlpha = .35;
+        rect('#202831', b.x - 6, b.y, 12, 2);
+        cx.globalAlpha = 1;
+      }
       drawB(b);
       if (run.players.length === 2) label('J' + (b.i + 1), b.x - 5, b.y - 20);
     }
