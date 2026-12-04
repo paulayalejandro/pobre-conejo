@@ -10,8 +10,8 @@
   "scripts": {
     "start": "node server/server.js",
     "dev": "node --watch server/server.js",
-    "check": "node --check public/js/game.js && node --check public/js/net.js && node --check public/js/music.js && node --check server/server.js && node --check server/ws.js && node --check tools/build-single.mjs",
-    "test": "node --test tests/server.test.js",
+    "check": "node --check public/js/game.js && node --check public/js/net.js && node --check public/js/music.js && node --check public/js/levels.js && node --check public/js/story.js && node --check server/server.js && node --check server/ws.js && node --check tools/build-single.mjs",
+    "test": "node --test tests/*.test.js",
     "test:e2e": "node tests/e2e/online.e2e.mjs",
     "build:single": "node tools/build-single.mjs"
   }

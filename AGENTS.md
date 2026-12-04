@@ -20,13 +20,13 @@ Antes de dar un cambio por terminado: `npm run check && npm test`, y `npm run te
 
 ## 3. Arquitectura
 
-Sin paso de compilación y sin dependencias. El navegador carga tres scripts clásicos:
+Sin paso de compilación y sin dependencias. El navegador carga scripts clásicos:
 
 | Archivo | Contenido |
 |---|---|
 | `public/js/net.js` | `window.PCNet`: elige transporte y expone una API de "sala". |
 | `public/js/music.js` | `window.PCMusic`: música generada con WebAudio (canciones, secuenciador, remates). |
-| `public/js/game.js` | Todo el juego dentro de un único bloque `{ … }` (ámbito léxico compartido, sin globales salvo `window.__PC` en depuración). |
+| `public/js/game.js` | El núcleo del juego dentro de un único bloque `{ … }` (ámbito léxico compartido, sin globales salvo `window.__PC` en depuración). |
 | `public/index.html` / `styles.css` | Marcado (cabecera, mueble de la máquina, canvas, superposiciones, ayuda) y estilos. |
 | `server/server.js` | Servidor HTTP de `public/` + relé de presencia por WebSocket. |
 | `server/ws.js` | WebSocket mínimo (RFC 6455, solo texto) sin dependencias. |
@@ -169,3 +169,25 @@ Propuestas surgidas del desarrollo y del juego original. **Confirmar prioridades
 ## 9. Glosario rápido
 
 `G` estado de la partida (`cn` continuaciones, `banked` zanahorias ya guardadas) · `BANK` banco común (copia de este ordenador) · `PEND` cambio del banco desde la última sesión online · `B` conejos · `hz` obstáculos · `gt` tiempo de juego · `q` número de partida (cambia en cada revancha) · `NET` estado de red (`role` `h` anfitrión / `g` invitado, `off` desfase de reloj, `cl` reclamaciones, `rq` peticiones de revancha) · `SCHED` calendario de obstáculos · `spot()` hueco libre · `PCNet` capa de transporte.
+
+## 10. Modo historia
+
+`public/js/levels.js` contiene los mapas y el lector `PCLevels.load()`. `public/js/story.js` gestiona el mapa del Bosque, las viñetas, la cámara, la partida y los resultados. Se cargan antes de `game.js`, que entrega el movimiento base, los controles de teclado y táctiles, los sprites, los efectos y `bankAdd()`. La historia actualiza su propio conejo y sus peligros sin participar en el relé ni modificar los formatos de presencia. Durante el nivel, el bucle usa la música de partida existente.
+
+La física mantiene la aceleración, el salto variable, el búfer y el margen al salir de una plataforma del modo arcade. El doble salto se repone al tocar suelo o al accionar un muelle. Las plataformas `=` y `~` se atraviesan desde abajo y permiten bajar con ↓. Los peligros y plataformas móviles usan el tiempo del intento. Un golpe reinicia el nivel. Cada zanahoria acredita una unidad al banco la primera vez que se recoge durante una entrada al nivel. El contador de resultados refleja el intento completado. El progreso `pc-story-forest` guarda identificadores de niveles completados, semillas y si se vio o saltó la introducción.
+
+### Leyenda de los mapas
+
+Cada carácter ocupa 16 × 16 píxeles. Los puntos representan aire y los espacios de separación se ignoran.
+
+| Carácter | Elemento |
+|---|---|
+| `#`, `=`, `~` | Suelo sólido, plataforma atravesable, plataforma móvil horizontal |
+| `S`, `E`, `R` | Inicio, bandera de meta y burbuja. Coloca la burbuja una fila encima de la bandera |
+| `c`, `*` | Zanahoria y semilla dorada |
+| `^`, `J` | Pinchos y muelle |
+| `v`, `O`, `o`, `@` | Flecha periódica, sierra deslizante, mina que rebota y maza oscilante |
+| `B`, `q`, `p`, `D` | Caja, interruptor permanente, placa que necesita una caja y puerta |
+| `T`, `1`, `2`, `3`, `K` | Jefe, tres pulsadores para soltar troncos y salida del jefe |
+
+Para editar o añadir un nivel, duplica una entrada de `levels` con un identificador nuevo, título y diálogo. Usa filas del mismo ancho y un solo `S`, `E`, `R` y `*`. El orden del array determina el desbloqueo. Empareja los interruptores y placas con sus puertas de izquierda a derecha. Las puertas se dibujan desde la parte superior del mapa hasta la casilla `D` o `K`. En el nivel de jefe coloca una vez cada símbolo del circuito y pon la burbuja tras `K`. Actualiza las pistas en `story.js` y la lista del mundo en `tests/story.test.js` al añadir un nivel. Ejecuta las pruebas y recorre el nivel para verificar el alcance de los saltos y la ruta hasta la semilla.
