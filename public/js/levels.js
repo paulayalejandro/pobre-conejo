@@ -2,8 +2,9 @@
    . air  # solid ground  = pass-through ledge  ~ moving ledge  J spring
    S start  E exit flag  R rabbit bubble  c carrot  * hidden seed
    ^ spikes  v falling arrow  O sliding saw  o bouncing mine  @ swinging mace
-   B crate  q latch switch  p pressure plate  D gate (paired left to right with q/p)
-   T boss  1/2/3 log switches in order  K boss gate */
+   B crate  q latch switch  p/P pressure plate (P stays on)  D gate (paired left to right with q/p/P)
+   T boss  1/2/3 log switches in order  K boss gate
+   a/b/d/f puzzle pieces  ? clue sign  G puzzle gate */
 const PCLevels = (() => {
   const tileSize = 16;
   const levels = [
@@ -75,7 +76,7 @@ const PCLevels = (() => {
   },
   {
     id: '1-4', title: 'El casco de Cascarroca', rabbit: 'Miga',
-    line: 'Le dije que el casco no era un paraguas.', reply: 'Con esos troncos necesitaba un tejado.',
+    line: 'Cascarroca guardaba el cuaderno del Barón. Marcó el vivero, las compuertas y un observatorio.', reply: 'Si seguimos esas pistas, sabremos adónde se llevó la cesta.',
     map: `
     ........................................ ........................................ ....................................
     ........................................ ........................................ ....................................
@@ -95,9 +96,103 @@ const PCLevels = (() => {
     ##################################....## #......################################# ####################################
     `
   },
+  {
+    id: '1-5', title: 'El vivero de las tres semillas', rabbit: 'Baya',
+    line: '¡Las tres muestras! Pareces un conejo de campo de verdad.',
+    reply: 'Lo que necesito es una mochila. Encontré una pista del Barón en el vivero.',
+    puzzle: {
+      kind: 'collect', order: 'abd', aim: 'Reúne las tres muestras y vuelve al vivero, a la izquierda.',
+      names: { a: 'Viento', b: 'Agua', d: 'Animales' },
+      clues: [
+        'Cuaderno de Cascarroca: el Barón cerró el vivero. Hace falta una muestra de cada tipo.',
+        'El agua lleva semillas que flotan. El viento arrastra las ligeras.',
+        'Algunas semillas viajan pegadas al pelo de los animales.'
+      ]
+    },
+    map: `
+    .................................... .........................
+    .................................... .........................
+    .................................... .........................
+    .................................... .........................
+    .................................... .........................
+    .................................... .........................
+    .................................... .........................
+    .................................... ..*......................
+    .................................... .===.....................
+    ..................................b. .........................
+    .................................=== =.........c..............
+    ....R............................... ........====.............
+    ....E...G....S...?.....a..c.====?... ...c...^^.......?..d.....
+    #################################### #########################
+    #################################### #########################
+    #################################### #########################
+    `
+  },
+  {
+    id: '1-6', title: 'Las compuertas de la lluvia', rabbit: 'Gota',
+    line: 'La lluvia ha limpiado las huellas… pero su cuaderno habla de una Fábrica.',
+    reply: 'Antes sigamos las señales del observatorio.',
+    puzzle: {
+      kind: 'sequence', order: 'abd', aim: 'Activa las tres estaciones en el orden del ciclo del agua.',
+      names: { a: 'Vapor', b: 'Nube', d: 'Lluvia' },
+      clues: [
+        'Empieza por el calor: el agua se evapora. Después el vapor se enfría y forma gotas en las nubes.',
+        'Cuando las gotas de la nube crecen y pesan lo suficiente, caen como lluvia.'
+      ]
+    },
+    map: `
+    .................................... ............................
+    .................................... ............................
+    .................................... ............................
+    .................................... ............................
+    .................................... ............................
+    .................................... ............................
+    .................................... ............................
+    .................................... ............................
+    .................................... .........*..................
+    .................................... .......====.................
+    .................................... ............................
+    ....R............................... ...====.....................
+    ....E...G....S...?...dc.....^^...b.c ...........?...^^....a...c..
+    #################################### ############################
+    #################################### ############################
+    #################################### ############################
+    `
+  },
+  {
+    id: '1-7', title: 'El observatorio del bosque', rabbit: 'Tilo',
+    line: '¡La señal apunta a la Fábrica! El Barón se llevó allí la cesta.',
+    reply: 'Entonces vamos. Y esta vez me pido la linterna.',
+    puzzle: {
+      kind: 'sequence', order: 'abdf', aim: 'Enciende la cadena de energía. Abre la reja del este con la caja.',
+      names: { a: 'Sol', b: 'Planta', d: 'Oruga', f: 'Ave' },
+      clues: [
+        'La planta usa la energía del Sol. La oruga come la planta y el ave come la oruga.',
+        'Empuja la caja hasta la placa. Lo que abra esa placa quedará abierto.'
+      ]
+    },
+    map: `
+    .................................... ..................................
+    .................................... ..................................
+    .................................... ..................................
+    .................................... ..................................
+    .................................... ..................................
+    .................................... ..................................
+    .................................... ..................................
+    .................................... ..................................
+    .................................... ..................................
+    .................................... ...........................*......
+    .................................... .c........................===.....
+    ....R..............................= ==................................
+    ....E...G....S..?...b.....^^....a... ...f.?..B.....P....D...====.d..c..
+    #################################### ##################################
+    #################################### ##################################
+    #################################### ##################################
+    `
+  },
   ];
 
-  function load({ id, map }) {
+  function load({ id, map, puzzle }) {
     const rows = map.trim().split(/\n/).map(row => row.replace(/\s/g, ''));
     const columns = rows[0].length;
     const tiles = {};
@@ -105,7 +200,7 @@ const PCLevels = (() => {
       if (line.length !== columns) throw new Error(id + ': mapa no rectangular');
       for (const [column, symbol] of [...line].entries()) {
         if (symbol === '.') continue;
-        if (!'#=~JSERc*^vOo@BqpDT123K'.includes(symbol)) {
+        if (!'#=~JSERc*^vOo@BqpPDT123Kabdf?G'.includes(symbol)) {
           throw new Error(id + ': casilla desconocida ' + symbol);
         }
         (tiles[symbol] ??= []).push({ x: column * tileSize, y: row * tileSize });
@@ -115,11 +210,22 @@ const PCLevels = (() => {
       if (tiles[symbol]?.length !== 1) throw new Error(id + ': se esperaba una casilla ' + symbol);
     }
     const count = symbol => tiles[symbol]?.length ?? 0;
-    if (count('D') !== count('q') + count('p')) throw new Error(id + ': puertas sin interruptor');
+    if (count('D') !== count('q') + count('p') + count('P')) throw new Error(id + ': puertas sin interruptor');
     if (count('T') || count('K') || count('1') || count('2') || count('3')) {
       for (const symbol of 'TK123') {
         if (count(symbol) !== 1) throw new Error(id + ': circuito de jefe incompleto');
       }
+    }
+    const pieces = [...'abdf'].filter(count);
+    if (puzzle) {
+      if (!['collect', 'sequence'].includes(puzzle.kind) || count('G') !== 1
+        || count('?') !== puzzle.clues.length || pieces.length !== puzzle.order.length
+        || ![...puzzle.order].every((symbol, i) => count(symbol) === 1 && puzzle.order.indexOf(symbol) === i
+          && pieces.includes(symbol) && typeof puzzle.names[symbol] === 'string')) {
+        throw new Error(id + ': circuito de puzle incompleto');
+      }
+    } else if (pieces.length || count('G') || count('?')) {
+      throw new Error(id + ': faltan los datos del puzle');
     }
     return { width: columns * tileSize, height: rows.length * tileSize, tiles };
   }

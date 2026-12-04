@@ -17,16 +17,19 @@ let browser;
 try {
   browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
   const errors = [];
-  const newPlayer = async (wallet, options) => {
+  const newPlayer = async (wallet, options, completed = []) => {
     const page = await browser.newPage(options);
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error' && !m.text().includes('ERR_')) errors.push(m.text()); });
-    await page.addInitScript(([bank, pending]) => {
+    await page.addInitScript(([bank, pending, completed]) => {
       if (!localStorage.getItem('pc-bank')) {
         localStorage.setItem('pc-bank', bank);
         localStorage.setItem('pc-pend', pending);
+        if (completed.length) {
+          localStorage.setItem('pc-story-forest', JSON.stringify({ intro: true, completed, seeds: [] }));
+        }
       }
-    }, wallet);
+    }, [...wallet, completed]);
     await page.goto(url);
     await page.click('[data-a=story-open]');
     await page.keyboard.press('Escape');
@@ -68,7 +71,8 @@ try {
   await local.close();
   console.log('✓ historia local: teclado independiente, controles táctiles, reinicio de ambos y modo individual');
 
-  const [host, guest] = await Promise.all([newPlayer([12, 2]), newPlayer([13, 3])]);
+  const firstLevels = ['1-1','1-2','1-3','1-4','1-5'];
+  const [host, guest] = await Promise.all([newPlayer([12, 2], undefined, firstLevels), newPlayer([13, 3])]);
   await Promise.all([button(host, 'online'), button(guest, 'online')]);
   await button(host, 'create');
   const code = await host.locator('#ov b').innerText();
@@ -102,13 +106,43 @@ try {
   assert.deepEqual(await guest.evaluate(() => JSON.parse(localStorage.getItem('pc-story-forest')).completed), ['1-1']);
   await button(host, '1-2');
   await guest.waitForFunction(() => window.__PC.story?.level.id === '1-2');
+  await host.keyboard.press('Escape');
+  await button(host, '1-6');
+  await guest.waitForFunction(() => window.__PC.story?.level.id === '1-6');
+  const activate = async index => {
+    await host.evaluate(i => {
+      const { players, puzzle } = window.__PC.story;
+      Object.assign(players[1], puzzle.pieces[i], { vx: 0, vy: 0, on: true });
+    }, index);
+    await guest.waitForFunction(i => {
+      const { players, puzzle } = window.__PC.story;
+      return Math.abs(players[1].x - puzzle.pieces[i].x) < 1;
+    }, index);
+    await guest.keyboard.press('ArrowDown', { delay: 75 });
+  };
+  await activate(0);
+  await guest.waitForFunction(() => window.__PC.story.puzzle.mask === 1);
+  await activate(2);
+  await guest.waitForFunction(() => window.__PC.story.puzzle.mask === 0 && window.__PC.story.puzzle.wrongUntil > 0);
+  for (const i of [0, 1, 2]) {
+    await activate(i);
+    await guest.waitForFunction(mask => window.__PC.story.puzzle.mask === mask, (1 << (i + 1)) - 1);
+  }
+  await putAt(host, 1, 'exit');
+  assert.equal(await host.locator('#ov').isHidden(), true);
+  await putAt(host, 0, 'exit', -8);
+  await guest.waitForSelector('[data-a=story-results]');
+  assert.deepEqual(await guest.evaluate(() => JSON.parse(localStorage.getItem('pc-story-forest')).completed), ['1-1', '1-6']);
+  await button(host, 'results');
+  await button(host, '1-7');
+  await guest.waitForFunction(() => window.__PC.story?.level.id === '1-7');
   await guest.close();
   await host.waitForFunction(() => document.querySelector('.story-status')?.textContent.includes('Esperando conexión'));
   const paused = (await state(host)).time;
   await host.waitForTimeout(100);
   assert.equal((await state(host)).time, paused);
   assert.deepEqual(errors, []);
-  console.log('✓ historia online: dos navegadores, banco, controles, reinicio, rescate, progreso y pausa al desconectar');
+  console.log('✓ historia online: dos navegadores, banco, controles, reinicio, rescate, progreso, secuencia compartida y pausa al desconectar');
 } finally {
   await browser?.close();
   server.close();
