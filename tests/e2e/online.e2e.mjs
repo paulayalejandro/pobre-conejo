@@ -24,7 +24,16 @@ try {
   const [A, B] = await Promise.all([browser.newContext(), browser.newContext()].map(async c => (await c).newPage()));
   const errors = [];
   for (const [p, n] of [[A, 'A'], [B, 'B']]) p.on('pageerror', e => errors.push(n + ': ' + e.message));
+  for (const [page, equipped] of [[A, 1], [B, 11]]) {
+    await page.addInitScript(id => {
+      if (!localStorage.getItem('pc-bank')) localStorage.setItem('pc-bank', '300');
+      if (!localStorage.getItem('pc-arcade-profiles')) {
+        localStorage.setItem('pc-arcade-profiles', JSON.stringify([{balance:0, owned:[id], equipped:id}]));
+      }
+    }, equipped);
+  }
   await Promise.all([A.goto(url), B.goto(url)]);
+  await Promise.all([A.click('[data-a=arcade]'), B.click('[data-a=arcade]')]);
 
   await A.click('[data-a=online]'); await A.fill('#nm', 'Alejandro'); await A.click('[data-a=create]');
   await A.waitForSelector('.code');
@@ -40,6 +49,10 @@ try {
   await A.click('#go');
   await B.waitForFunction(() => window.__PC.G.ph === 'play', null, { timeout: 5000 });
   step('la partida empieza en los dos');
+  for (const page of [A, B]) {
+    await page.waitForFunction(() => window.__PC.B.map(b => b.skin).join(',') === '1,11');
+  }
+  step('cada navegador ve la skin equipada por el otro');
 
   await A.evaluate(() => { const P = window.__PC; P.G.sc[0] = 30; P.B[0].inv = 999; });
   await B.evaluate(() => { window.__PC.B[1].inv = 999; });
@@ -71,13 +84,14 @@ try {
   await sleep(400);
   assert.equal(await A.evaluate(() => window.__PC.B[0].mode), 0); step('el invitado rescata al anfitrión tocando el borde de la burbuja');
   await sleep(1800);
-  // Community bank: the carrots of BOTH players go into one shared bank, mirrored on both computers.
   const bankOf = p => p.evaluate(() => window.__PC.BANK);
+  const balanceOf = p => p.evaluate(() => window.PCArcade.read()[0].balance);
   const sameBank = async () => { await sleep(400); const a = await bankOf(A), b = await bankOf(B); assert.equal(a, b, 'el banco no coincide'); return a; };
   await A.evaluate(() => { const P = window.__PC; P.G.sc[0] += 150; P.G.sc[1] += 120; });
   let bank = await sameBank();
-  assert.ok(bank >= 270, 'banco ' + bank); step('banco común con las zanahorias de los dos (' + bank + ') en los dos ordenadores');
-  const paid = async before => { const now = await sameBank(); assert.ok(before - now >= 95 && before - now <= 100, before + ' -> ' + now); return now; };
+  assert.equal(bank, 300, 'Arcade no acredita zanahorias al banco común');
+  assert.deepEqual(await Promise.all([balanceOf(A),balanceOf(B)]), [0,0]);
+  const paid = async before => { const now = await sameBank(); assert.equal(before-now,100); return now; };
   const bothDie = async () => {
     await A.evaluate(() => { const P = window.__PC; P.B[0].inv = 0; P.die(P.B[0]); });
     await B.evaluate(() => { const P = window.__PC; P.B[1].inv = 0; P.die(P.B[1]); });
@@ -85,6 +99,10 @@ try {
     await B.waitForFunction(() => window.__PC.G.ph === 'over', null, { timeout: 5000 });
   };
   await bothDie(); step('fin de partida en los dos');
+  const scores = await A.evaluate(() => window.__PC.G.sc.slice());
+  await A.waitForFunction(score => window.PCArcade.read()[0].balance === score, scores[0]);
+  await B.waitForFunction(score => window.PCArcade.read()[0].balance === score, scores[1]);
+  step('cada jugador cobra solamente su puntuación al terminar');
   await B.click('[data-a=cont]');
   await A.waitForFunction(() => window.__PC.G.ph === 'play', null, { timeout: 5000 });
   await B.waitForFunction(() => window.__PC.B[1].mode === 0 && window.__PC.G.ph === 'play', null, { timeout: 5000 });
@@ -94,6 +112,10 @@ try {
   await sleep(3500); // invulnerable after continuing
   assert.equal(await A.evaluate(() => window.__PC.G.ph), 'play'); step('nadie vuelve a morir nada más seguir');
   await bothDie();
+  const continuedScores = await A.evaluate(() => window.__PC.G.sc.slice());
+  await A.waitForFunction(score => window.PCArcade.read()[0].balance === score, continuedScores[0]);
+  await B.waitForFunction(score => window.PCArcade.read()[0].balance === score, continuedScores[1]);
+  step('la continuación solo acredita las zanahorias nuevas');
   await A.click('[data-a=cont]');
   await B.waitForFunction(() => window.__PC.G.ph === 'play' && window.__PC.B[1].mode === 0, null, { timeout: 5000 });
   bank = await paid(bank); step('el anfitrión paga la segunda vez, del mismo banco');
