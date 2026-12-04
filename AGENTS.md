@@ -12,7 +12,7 @@ Recreación fan de *Poor Bunny!* (Jussi Simpanen · Adventure Islands): un conej
 npm start            # http://localhost:8080 (estáticos + relé online en /ws)
 npm run check        # sintaxis de todos los scripts
 npm test             # tests del servidor (node:test, sin dependencias)
-npm run test:e2e     # dos navegadores juegan online (requiere playwright)
+npm run test:e2e     # arcade online e historia cooperativa (requiere Playwright)
 npm run build:single # dist/pobre-conejo.html, todo en un archivo
 ```
 
@@ -172,9 +172,17 @@ Propuestas surgidas del desarrollo y del juego original. **Confirmar prioridades
 
 ## 10. Modo historia
 
-`public/js/levels.js` contiene los mapas y el lector `PCLevels.load()`. `public/js/story.js` gestiona el mapa del Bosque, las viñetas, la cámara, la partida y los resultados. Se cargan antes de `game.js`, que entrega el movimiento base, los controles de teclado y táctiles, los sprites, los efectos y `bankAdd()`. La historia actualiza su propio conejo y sus peligros sin participar en el relé ni modificar los formatos de presencia. Durante el nivel, el bucle usa la música de partida existente.
+`public/js/levels.js` contiene los mapas y el lector `PCLevels.load()`. `public/js/story.js` gestiona el mapa del Bosque, las viñetas, la cámara, la partida y los resultados. Se cargan antes de `game.js`, que entrega el movimiento base, los controles de teclado y táctiles, los sprites, los efectos y `bankAdd()`. La historia actualiza sus propios conejos y peligros. Sus salas usan el mismo relé, con un prefijo y una presencia propios. Durante el nivel, el bucle usa la música de partida existente.
 
-La física mantiene la aceleración, el salto variable, el búfer y el margen al salir de una plataforma del modo arcade. El doble salto se repone al tocar suelo o al accionar un muelle. Las plataformas `=` y `~` se atraviesan desde abajo y permiten bajar con ↓. Los peligros y plataformas móviles usan el tiempo del intento. Un golpe reinicia el nivel. Cada zanahoria acredita una unidad al banco la primera vez que se recoge durante una entrada al nivel. El contador de resultados refleja el intento completado. El progreso `pc-story-forest` guarda identificadores de niveles completados, semillas y si se vio o saltó la introducción.
+La física mantiene la aceleración, el salto variable, el búfer y el margen al salir de una plataforma del modo arcade. El doble salto se repone al tocar suelo o al accionar un muelle. Las plataformas `=` y `~` se atraviesan desde abajo y permiten bajar con ↓. Los peligros y plataformas móviles usan el tiempo del intento. Un golpe reinicia el nivel para todo el equipo. Cualquier jugador puede recoger objetos, accionar interruptores y empujar cajas. Para completar un nivel cooperativo, los dos deben llegar a la burbuja. Cada zanahoria acredita una unidad al banco la primera vez que el equipo la recoge durante una entrada al nivel. El contador de resultados refleja el intento completado. El progreso `pc-story-forest` guarda identificadores de niveles completados, semillas y si se vio o saltó la introducción.
+
+### Cooperativo
+
+- **Local**: J1 usa W A S D y J2 las flechas. En pantallas táctiles hay un mando por jugador. La cámara se centra entre los dos conejos y limita su separación horizontal.
+- **Online**: el anfitrión elige nivel y simula ambos conejos y el mundo. Cada navegador sigue con su cámara al conejo que controla. Una desconexión pausa la simulación hasta que la misma sesión vuelva.
+- `story-room.js` usa salas `pobre-historia-<código>`. Intercambia `{story:{role,id,to,serial,data}}` con el compañero de la sesión a un máximo de 30 Hz. Las presencias del arcade siguen el formato de §3.2.
+- El invitado envía el intento, el estado de cada control y un contador de pulsaciones de salto. El anfitrión devuelve fase, nivel, intento, tiempo, posiciones y animaciones en `b`, objetos recogidos, puertas, cajas y estado del jefe. El invitado valida y aplica esos datos y guarda los rescates y las semillas obtenidos en la sala.
+- El banco se fusiona al enlazar la pareja con las mismas reglas del arcade. El anfitrión abona las zanahorias del equipo y el invitado copia el saldo.
 
 ### Leyenda de los mapas
 
