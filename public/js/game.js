@@ -193,6 +193,17 @@ function burst(x,y,c,n){for(let i=0;i<n;i++)parts.push({x,y,vx:rand(-80,80),vy:r
 const partner=b=>B.find(o=>o!==b&&o.act&&!o.gone&&o.mode===0);
 const RESCUE=26;function freeB(b){Object.assign(b,{mode:0,rm:0,inv:1.6,vy:-220,vx:0,on:0});burst(b.x,b.y-6,'#bff3ff',16);pops.push({x:b.x,y:b.y-20,s:'+',t:.6});sfx('rev')}
 
+function moveB(b,dt,doubleJump=false){
+  const L=down(b.set,'l'),R=down(b.set,'r'),J=down(b.set,'j'),D=down(b.set,'d');
+  const tv=(R-L)*RUN;if(L!==R)b.f=R?1:-1;const a=b.on?2200:1500;b.vx+=clamp(tv-b.vx,-a*dt,a*dt);
+  if(J&&!b.held)b.jb=.12;b.held=J;b.jb-=dt;b.co=b.on?.08:b.co-dt;
+  if(b.jb>0&&b.co>0){b.vy=JV;b.jb=0;b.co=0;b.on=0;sfx('jump')}
+  if(doubleJump&&b.jb>0&&!b.on&&b.airJump){b.vy=JV;b.jb=0;b.airJump=false;b.spring=false;sfx('jump')}
+  if(!J&&!b.spring&&b.vy<-150)b.vy=-150;
+  return D;
+}
+function animateB(b,dt){b.st=!b.on?2:Math.abs(b.vx)>10?1:0;b.an+=dt}
+
 function stepB(b,dt){
   if(b.mode===1){b.dt+=dt;if(b.y<240){b.vy+=GR*.7*dt;b.y+=b.vy*dt}
     if(G.kind==='coop'&&b.dt>=5){const s=spot(50);Object.assign(b,{mode:2,rm:2,x:s.x,y:s.y+6,bvx:Math.random()<.5?24:-24,bvy:rand(-15,15)});puff(b.x,b.y-6);sfx('bub')}return}
@@ -200,22 +211,24 @@ function stepB(b,dt){
     b.bvx=clamp(b.bvx+(R-L)*100*dt,-42,42);b.bvy=clamp(b.bvy+(D-U)*100*dt,-42,42);b.x+=b.bvx*dt;b.y+=b.bvy*dt;b.an+=dt;
     if(b.x<AL+12){b.x=AL+12;b.bvx=Math.abs(b.bvx)}if(b.x>AR-12){b.x=AR-12;b.bvx=-Math.abs(b.bvx)}if(b.y<20){b.y=20;b.bvy=Math.abs(b.bvy)}if(b.y>GY-6){b.y=GY-6;b.bvy=-Math.abs(b.bvy)}
     const o=partner(b);if(o&&Math.hypot(o.x-b.x,o.y-6-(b.y-6))<RESCUE)freeB(b);return}
-  b.inv=Math.max(0,b.inv-dt);const L=down(b.set,'l'),R=down(b.set,'r'),J=down(b.set,'j'),D=down(b.set,'d');
-  const tv=(R-L)*RUN;if(L!==R)b.f=R?1:-1;const a=b.on?2200:1500;b.vx+=clamp(tv-b.vx,-a*dt,a*dt);
-  if(J&&!b.held)b.jb=.12;b.held=J;b.jb-=dt;b.co=b.on?.08:b.co-dt;
-  if(b.jb>0&&b.co>0){b.vy=JV;b.jb=0;b.co=0;b.on=0;sfx('jump')}
-  if(!J&&b.vy<-150)b.vy=-150;
+  b.inv=Math.max(0,b.inv-dt);const D=moveB(b,dt);
   if(D&&b.on&&platOf(b)>0){b.drop=.2;b.on=0}b.drop-=dt;
   b.vy=Math.min(b.vy+GR*dt,420);const py=b.y;b.x=clamp(b.x+b.vx*dt,AL+5,AR-5);b.y+=b.vy*dt;b.on=0;
   if(b.vy>=0)for(const p of PL){if(b.drop>0&&!p.g)continue;if(b.x+4>p.x&&b.x-4<p.x+p.w&&py<=p.y+.01&&b.y>=p.y){b.y=p.y;b.vy=0;b.on=1;break}}
   if(b.y>GY){b.y=GY;b.vy=0;b.on=1}if(b.y<14){b.y=14;if(b.vy<0)b.vy=0}
-  b.st=!b.on?2:Math.abs(b.vx)>10?1:0;b.an+=dt;
+  animateB(b,dt);
   if(b.inv<=0)for(const h of G.hz)if(hits(b,h,hzPos(h,G.gt))){die(b);return}
   const guest=G.net&&NET.role==='g';
   if(G.car&&!(guest&&NET.cl[0]===G.car.id)&&Math.hypot(b.x-G.car.x,b.y-6-G.car.y)<10){burst(G.car.x,G.car.y,'#f28c28',8);sfx('car');
     if(guest){NET.cl[0]=G.car.id;pops.push({x:G.car.x,y:G.car.y-6,s:'+1',t:.9})}else{award(b.i,1,G.car.x,G.car.y-6);spawnCarrot()}}
   if(G.gd&&!(guest&&NET.cl[1]===G.gd.id)&&Math.hypot(b.x-G.gd.x,b.y-6-G.gd.y)<11){burst(G.gd.x,G.gd.y,'#ffd23f',14);sfx('gold');
     if(guest){NET.cl[1]=G.gd.id;pops.push({x:G.gd.x,y:G.gd.y-6,s:'+3',t:.9})}else{award(b.i,3,G.gd.x,G.gd.y-6);G.gd=null;G.ng=G.gt+rand(12,20)}}}
+
+function stepEffects(dt){
+  for(const p of parts){p.vy+=400*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.l-=dt}parts=parts.filter(p=>p.l>0);
+  for(const p of pops){p.y-=22*dt;p.t-=dt}pops=pops.filter(p=>p.t>0);for(const p of puffs){p.t-=dt;p.y-=6*dt}puffs=puffs.filter(p=>p.t>0);
+  shake=Math.max(0,shake-dt);
+}
 
 function tick(dt,now){
   if(G.net)netIn(now);
@@ -234,9 +247,7 @@ function tick(dt,now){
       if(G.gd&&G.gt>G.gd.u){G.gd=null;G.ng=G.gt+rand(12,20)}
       if(!G.gd&&G.gt>G.ng){const s=spot(40);G.gd={id:G.id++,x:s.x,y:s.y,u:G.gt+4.5}}
       if(B.filter(b=>b.act).every(b=>b.mode!==0)){if(!G.endAt)G.endAt=G.gt+1.3;else if(G.gt>=G.endAt)gameOver()}else G.endAt=0}}
-  for(const p of parts){p.vy+=400*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.l-=dt}parts=parts.filter(p=>p.l>0);
-  for(const p of pops){p.y-=22*dt;p.t-=dt}pops=pops.filter(p=>p.t>0);for(const p of puffs){p.t-=dt;p.y-=6*dt}puffs=puffs.filter(p=>p.t>0);
-  shake=Math.max(0,shake-dt);
+  stepEffects(dt);
   if(G.net)netOut(now)}
 
 /* ---------- drawing ---------- */
@@ -263,6 +274,11 @@ function drawB(b){if(!b.act||b.gone)return;const s=BS[b.i],fr=b.st===1?(Math.flo
     cx.fillStyle='#fff';cx.fillRect(bx-8,by-8,3,2);cx.fillRect(bx-9,by-6,1,2);cx.fillRect(bx+7,by+6,2,1);if(B[1].act)txt('P'+(b.i+1),bx,by-23,COL[b.i].c);return}
   if(b.inv>0&&blink(G.gt,14))return;cx.drawImage(img,x,y);
   if(B[1].act){const cxp=Math.round(b.x);txt('P'+(b.i+1),b.x,y-9,'#ffffff');cx.fillStyle=OUT;cx.fillRect(cxp-3,y-3,7,3);cx.fillRect(cxp-1,y,3,1);cx.fillStyle=COL[b.i].a;cx.fillRect(cxp-2,y-3,5,1);cx.fillRect(cxp-1,y-2,3,1);cx.fillRect(cxp,y-1,1,1)}}
+function drawEffects(){
+  for(const p of puffs){const k=Math.max(0,p.t/.9),r=Math.round(p.r*(1.4-k*.4));disc(cx,p.x,p.y,r+1,'#c9d6e8');disc(cx,p.x-1,p.y-1,r,'#ffffff')}
+  for(const p of parts){cx.fillStyle=p.c;cx.fillRect(Math.round(p.x),Math.round(p.y),2,2)}
+  for(const p of pops)txt(p.s,p.x,p.y,p.s==='+3'?'#ffd23f':'#ffffff');
+}
 function draw(){cx.imageSmoothingEnabled=false;cx.save();if(shake>0)cx.translate(Math.round(rand(-2,2)),Math.round(rand(-2,2)));cx.drawImage(BK,0,0);
   const playing=G.ph==='play'||G.ph==='over';
   if(playing)for(const h of G.hz)drawHz(h,0);
@@ -271,9 +287,7 @@ function draw(){cx.imageSmoothingEnabled=false;cx.save();if(shake>0)cx.translate
     if(G.car&&!(G.net&&NET.role==='g'&&NET.cl[0]===G.car.id))cx.drawImage(CAR,Math.round(G.car.x)-7,Math.round(G.car.y)-8+bob);
     if(G.gd&&!(G.net&&NET.role==='g'&&NET.cl[1]===G.gd.id)&&(G.gd.u-G.gt>1.2||blink(G.gt,8))){cx.drawImage(GOLD,Math.round(G.gd.x)-7,Math.round(G.gd.y)-8+bob);if(blink(G.gt,3)){cx.fillStyle='#fff';cx.fillRect(Math.round(G.gd.x)+5,Math.round(G.gd.y)-8,1,3);cx.fillRect(Math.round(G.gd.x)+4,Math.round(G.gd.y)-7,3,1)}}
     for(const h of G.hz)drawHz(h,1);for(const b of B)drawB(b);for(const h of G.hz)drawHz(h,2)}
-  for(const p of puffs){const k=Math.max(0,p.t/.9),r=Math.round(p.r*(1.4-k*.4));disc(cx,p.x,p.y,r+1,'#c9d6e8');disc(cx,p.x-1,p.y-1,r,'#ffffff')}
-  for(const p of parts){cx.fillStyle=p.c;cx.fillRect(Math.round(p.x),Math.round(p.y),2,2)}
-  for(const p of pops)txt(p.s,p.x,p.y,p.s==='+3'?'#ffd23f':'#ffffff');
+  drawEffects();
   cx.restore();drawScr()}
 const scr=$('#scrhud');let scrCache='';
 function drawScr(){const on=G.ph==='play'||G.ph==='over',t=Math.max(0,G.gt),m=Math.floor(t/60),ss=Math.floor(t%60),cs=Math.floor(t*100%100);
@@ -291,7 +305,8 @@ let ovState=null;
 function show(st,extra){ovState=st;if(!st){ov.hidden=true;ov.innerHTML='';return}ov.hidden=false;ov.innerHTML=`<div class="card">${screens[st](extra)}</div>`;
   const f=ov.querySelector('input,button.hot,button');if(f&&st!=='over'&&!matchMedia('(pointer:coarse)').matches)f.focus({preventScroll:true})}
 const screens={
-  menu:()=>`<h2>Pobre Conejo</h2><p>Un conejo, muchas zanahorias y demasiadas trampas.</p><div class="btns"><button data-a="solo">Un jugador</button><button data-a="local">Dos en este ordenador</button><button class="hot" data-a="online">Jugar online</button></div><p class="small">Banco común: ${BANK} zanahorias · récord solo: ${store.get('pc-best-solo',0)} · cooperativo: ${store.get('pc-best-coop',0)} · versus: ${store.get('pc-best-vs',0)}</p>`,
+  story:()=>story.overlay(),
+  menu:()=>`<h2>Pobre Conejo</h2><p>Un conejo, muchas zanahorias y demasiadas trampas.</p><div class="btns"><button class="hot" data-a="story-open">Modo historia</button><button data-a="solo">Un jugador</button><button data-a="local">Dos en este ordenador</button><button class="hot" data-a="online">Jugar online</button></div><p class="small">Banco común: ${BANK} zanahorias · récord solo: ${store.get('pc-best-solo',0)} · cooperativo: ${store.get('pc-best-coop',0)} · versus: ${store.get('pc-best-vs',0)}</p>`,
   local:()=>`<h2>Dos en este ordenador</h2><p>Jugador 1 con W A S D · jugador 2 con las flechas.</p><div class="btns"><button class="hot" data-a="lcoop">Cooperativo</button><button data-a="lvs">Versus</button><button data-a="back">Volver</button></div>`,
   online:(m)=>`<h2>Jugar online</h2><label for="nm">Tu nombre</label><input id="nm" maxlength="12" autocomplete="off" value="${esc(cleanName(store.get('pc-name','')))}" placeholder="Por ejemplo, Paula"><div class="btns"><button class="hot" data-a="create">Crear sala</button></div><label for="code">¿Te han pasado un código?</label><div class="row"><input id="code" maxlength="4" autocomplete="off" placeholder="ABCD" style="text-transform:uppercase"><button data-a="join">Unirse</button></div><p class="small" id="st">${m?esc(m):'Cada uno en su ordenador, con este mismo enlace abierto.'}</p><div class="btns"><button data-a="back">Volver</button></div>`,
   host:()=>`<h2>Sala creada</h2><p>Pásale este código al otro jugador:</p><div class="code">${esc(NET.code)}</div><ul class="pls" id="pls"></ul><div class="row"><button data-a="mcoop" id="mc">Cooperativo</button><button data-a="mvs" id="mv">Versus</button></div><div class="btns"><button class="hot" data-a="go" id="go" disabled>Empezar</button><button data-a="quit">Salir de la sala</button></div>`,
@@ -313,6 +328,7 @@ ov.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(el&&!el
 ov.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='code'){e.preventDefault();act('join')}});
 function saveName(){const i=$('#nm');if(i)store.set('pc-name',cleanName(i.value))}
 function act(a){
+  if(a.startsWith('story-')){story.action(a.slice(6));return}
   if(a==='solo')start('solo',0);else if(a==='local')show('local');else if(a==='lcoop')start('coop',1);else if(a==='lvs')start('vs',1);
   else if(a==='online')show('online');else if(a==='back')show('menu');
   else if(a==='create'){saveName();netCreate()}else if(a==='join'){saveName();netJoin(($('#code')?.value||'').toUpperCase().replace(/[^A-Z]/g,''))}
@@ -377,9 +393,21 @@ function netOut(now){if(!NET||now-NET.sent<1/30)return;let p;
   const j=JSON.stringify(p);if(j===NET.lastJ&&now-NET.sent<1)return;NET.lastJ=j;NET.sent=now;NET.nr.presence(p).catch(()=>{})}
 addEventListener('pagehide',leaveNet);
 
+const story=PCStory({cx,W,H,BK,heroArt:BS[0].r[0],CAR,ARROW,ANCH,LINK,mkB,drawB,drawSaw,blit,ballSpr,
+  pixmap,down,moveB,animateB,hits,clamp,fmtT,esc,store,show,hud,bankAdd,gravity:GR,burst,
+  clearEffects(){parts=[];pops=[];puffs=[];shake=0},stepEffects,drawEffects,sfx,
+  setScene(scene,carrots){G.ph=scene==='play'?'play':'menu';G.kind='solo';G.sc[0]=carrots},
+  menu(){G.ph='menu';hudCache='';show('menu')}});
+addEventListener('keydown',e=>story.key(e));
+
 /* ---------- loop ---------- */
 let last=performance.now();
-function frame(t){const dt=Math.min(.033,Math.max(0,(t-last)/1000));last=t;try{tick(dt,t/1000);music();draw();drawHud()}catch(e){console.error(e)}requestAnimationFrame(frame)}
-if(PCNet.debug)window.__PC={G,get B(){return B},die,addHz,restart,get NET(){return NET},get BANK(){return BANK}};
+function frame(t){const dt=Math.min(.033,Math.max(0,(t-last)/1000));last=t;try{
+  if(story.active){
+    story.step(dt);music();story.draw();story.drawHud(BANK);
+    if(scrCache){scr.innerHTML='';scrCache=''}
+  }else{tick(dt,t/1000);music();draw();drawHud()}
+}catch(e){console.error(e)}requestAnimationFrame(frame)}
+if(PCNet.debug)window.__PC={G,get story(){return story.run},get B(){return B},die,addHz,restart,get NET(){return NET},get BANK(){return BANK}};
 PCNet.getRoom();show('menu');requestAnimationFrame(frame);
 }

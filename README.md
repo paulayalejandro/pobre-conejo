@@ -41,6 +41,19 @@ Variables de entorno opcionales: `PORT` (8080 por defecto), `HOST` (0.0.0.0) y `
 
 Durante el desarrollo, `npm run dev` reinicia el servidor al cambiar sus archivos (los del juego se recargan con F5).
 
+## Modo historia
+
+En **El Barón Topo y los conejitos perdidos**, el conejo sigue el rastro de una cesta de semillas doradas robada y rescata a los conejitos que el Barón dejó en burbujas. Desde el menú principal, abre **Modo historia** para ver la introducción y el mapa del Bosque. Puedes saltar la introducción con **Esc**.
+
+1. **El sendero de las migas** · aprende a moverte, saltar y hacer un doble salto.
+2. **El barranco de los helechos** · cruza con plataformas móviles y muelles.
+3. **La aduana de raíces** · abre puertas con interruptores y empuja una caja hasta la placa.
+4. **El casco de Cascarroca** · esquiva las embestidas y rocas del topo y pulsa en orden los tres interruptores que sueltan troncos.
+
+Pulsa salto otra vez en el aire para hacer un doble salto. Puedes usar los botones táctiles. Un golpe reinicia el intento y la meta se alcanza al tocar la burbuja. Cada nivel esconde una semilla y desbloquea el siguiente al rescatar a su conejito. Las zanahorias que recoges van al banco común. El progreso y las semillas se guardan en el navegador. El Bosque es el mundo disponible. El diálogo final adelanta la Fábrica.
+
+Los mapas editables están en [`public/js/levels.js`](public/js/levels.js). La leyenda y el proceso para añadir niveles están en la sección **Modo historia** de [`AGENTS.md`](AGENTS.md).
+
 ## Controles
 
 | | Un jugador / online | Jugador 1 (mismo ordenador) | Jugador 2 (mismo ordenador) |
@@ -82,7 +95,7 @@ Para probar el online en un solo navegador sin servidor: abre dos pestañas con 
 | `npm start` | Sirve `public/` y el relé de partidas online en `/ws`. |
 | `npm run dev` | Igual, reiniciando el servidor al cambiar sus archivos. |
 | `npm run check` | Comprueba la sintaxis de todos los scripts. |
-| `npm test` | Tests del servidor (archivos estáticos y relé WebSocket). |
+| `npm test` | Pruebas del servidor y de los mapas del Bosque. |
 | `npm run test:e2e` | Dos navegadores reales juegan online contra el servidor. Necesita Playwright: `npm i -D playwright && npx playwright install chromium`. |
 | `npm run build:single` | Genera `dist/pobre-conejo.html`, todo el juego en un único archivo. |
 
