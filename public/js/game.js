@@ -148,12 +148,20 @@ function hits(b,h,s){if(!s||s.w)return false;const L=b.x-3.5,R=b.x+3.5,T=b.y-10,
   for(const[x,y,r]of s.c){const nx=clamp(x,L,R),ny=clamp(y,T,Bt);if((nx-x)**2+(ny-y)**2<(r-1)**2)return true}return false}
 const level=()=>G.kind==='solo'?G.sc[0]:total();
 const SCHED=[[5,1],[14,2],[24,3],[34,2],[44,4],[54,1],[64,4],[74,2],[86,3],[98,4],[110,2],[122,4],[134,2]];
+const MACE_ANCHORS=[[96,64],[128,84],[MX,MY],[192,84],[224,64]];
 function far(x,y){let d=1e9;for(const b of B)if(b.act&&b.mode===0)d=Math.min(d,Math.hypot(b.x-x,b.y-6-y));return d}
 function addHz(k){const n=level(),h={id:G.id++,k,t0:G.gt,a:0,b:0,c:0,d:0};
   if(k===1){let bx=160,bd=-1;for(let x=40;x<=280;x+=16){const d=far(x,GY);if(d>bd){bd=d;bx=x}}const nS=G.hz.filter(z=>z.k===1).length;h.a=(PER-(AR-AL))+(AR-bx);h.b=nS%2?-1:1;h.c=Math.min(58,40+n*.12)}
   else if(k===2){let bp=null,bd=-1;for(let i=0;i<20;i++){const x=rand(40,280),y=rand(20,130),d=far(x,y);if(d>bd){bd=d;bp=[x,y]}}
     const an=rand(.35,1.2)+Math.floor(rand(0,4))*Math.PI/2,sp=rand(58,72);h.a=bp[0];h.b=bp[1];h.c=Math.cos(an)*sp;h.d=Math.sin(an)*sp}
-  else if(k===3){const nM=G.hz.filter(z=>z.k===3).length,A=[[MX,MY],[96,64],[224,64]][nM%3];h.c=A[0];h.d=A[1];h.a=-Math.PI/2;h.b=(nM%2?-1:1)*.95}
+  else if(k===3){
+    const maces=G.hz.filter(z=>z.k===3);
+    const freeAnchors=MACE_ANCHORS.filter(([x,y])=>!maces.some(z=>z.c===x&&z.d===y));
+    const anchors=freeAnchors.length?freeAnchors:MACE_ANCHORS;
+    [h.c,h.d]=anchors[Math.floor(rand(0,anchors.length))];
+    h.a=-Math.PI/2;
+    h.b=(maces.length%2?-1:1)*.95;
+  }
   else if(k===4){const nC=G.hz.filter(z=>z.k===4),side=nC.length%2?1:-1,used=nC.filter(z=>z.a===side).map(z=>z.b),lanes=[56,126,92,22].filter(y=>!used.includes(y));h.a=side;h.b=lanes[0]||rand(20,140);h.c=2.6;h.d=95}
   else{const al=B.filter(b=>b.act&&b.mode===0),tg=al[Math.floor(Math.random()*al.length)];h.a=Math.round(tg&&Math.random()<.55?clamp(tg.x+rand(-12,12),AL+6,AR-6):rand(AL+6,AR-6));h.b=Math.min(36,18+n*.12)}
   G.hz.push(h)}

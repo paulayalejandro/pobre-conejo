@@ -46,6 +46,12 @@ try {
   await sleep(3000);
   const kinds = p => p.evaluate(() => window.__PC.G.hz.filter(h => h.k).map(h => h.k + ':' + h.id).join(','));
   assert.equal(await kinds(A), await kinds(B)); step('los dos ven los mismos obstáculos');
+  const maceAnchor = page => page.evaluate(() => {
+    const { c, d } = window.__PC.G.hz.find(h => h.k === 3);
+    return [c, d];
+  });
+  assert.deepEqual(await maceAnchor(B), await maceAnchor(A));
+  step('los dos ven la maza en el mismo sitio');
   const dt = Math.abs((await A.evaluate(() => window.__PC.G.gt)) - (await B.evaluate(() => window.__PC.G.gt)));
   assert.ok(dt < 0.3, 'relojes desincronizados ' + dt); step('relojes sincronizados (' + dt.toFixed(3) + ' s)');
 
