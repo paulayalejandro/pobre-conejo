@@ -19,6 +19,7 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
   let run = null;
   let page = 0;
   let hudText = '';
+  let mapStop = null;
   let mode = 'solo';
   let room = null;
   let opening = null;
@@ -123,10 +124,11 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
   function action(name) {
     if (name === 'open') {
       page = 0;
+      mapStop = null;
       screen(progress.intro ? 'modes' : 'intro');
     }
     if (name === 'modes') { leave(); screen('modes'); }
-    if (name === 'solo' || name === 'local') { mode = name; screen('map'); }
+    if (name === 'solo' || name === 'local') { mode = name; mapStop = null; screen('map'); }
     if (name === 'online') { onlineError = ''; screen('online'); }
     if (name === 'create' || name === 'join') openRoom(name);
     if (name === 'intro') { page = 0; screen('intro'); }
@@ -139,7 +141,10 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
       save();
       screen('modes');
     }
-    if (name === 'map' && !guest()) screen('map');
+    if (name === 'map' && !guest()) {
+      mapStop = scene === 'play' ? run.level.id : null;
+      screen('map');
+    }
     if (name === 'menu') {
       leave();
       scene = run = null;
@@ -190,6 +195,7 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
       }
       opening = null;
       mode = 'online';
+      mapStop = null;
       run = null;
       attempt = 0;
       online = { wallet: bankRead(), merged: false, input: idle, jump: 0, jumpHeld: false,
@@ -343,6 +349,57 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
     }
   }
 
+  const mapPoints = PCStoryMap.stops(levels.length);
+  const completed = level => progress.completed.includes(level.id);
+
+  function mapOverlay() {
+    const next = levels.find((level, index) => unlocked(index) && !completed(level));
+    const current = levels.find(level => level.id === mapStop) ?? next;
+    const { width, height } = PCStoryMap;
+    return `<section class="story-map" aria-labelledby="story-world">
+      <canvas class="story-map-art" width="${width}" height="${height}" aria-hidden="true"></canvas>
+      <header class="story-map-header">
+        <h2 id="story-world"><span>Mundo 1</span> Bosque</h2>
+        ${host() ? `<p role="status">Sala <b>${esc(room.code)}</b> · ${connected ? 'Compañero conectado' : 'Esperando al compañero'}</p>`
+          : `<p>${progress.completed.length}/${levels.length} rescates${mode === 'local' ? ' · WASD y flechas' : ''}</p>`}
+      </header>
+      <ol class="story-map-route" aria-label="Sendero de niveles">
+        ${levels.map((level, index) => {
+          const { x, y } = mapPoints[index];
+          const locked = !unlocked(index);
+          const done = completed(level);
+          const here = level === current;
+          const seedFound = progress.seeds.includes(level.id);
+          const status = locked ? 'Bloqueado' : done ? 'Rescatado' : 'Disponible';
+          const name = `${level.id} · ${level.title} · ${status}${seedFound ? ' · Semilla encontrada' : ''}`;
+          return `<li class="story-map-stop" style="--map-x:${100 * x / width}%;--map-y:${100 * y / height}%">
+            <button type="button" class="story-map-node ${locked ? 'locked' : done ? 'completed' : ''}"
+              data-a="story-${esc(level.id)}" aria-label="${esc(name)}" title="${esc(name)}"
+              ${here ? 'aria-current="step"' : ''}${locked || host() && !connected ? ' disabled' : ''}>
+              ${esc(level.id)}
+              ${done ? '<span aria-hidden="true" class="story-map-state">✓</span>' : ''}
+              ${locked ? '<span aria-hidden="true" class="story-map-state story-map-lock"></span>' : ''}
+              ${seedFound ? '<span aria-hidden="true" class="story-map-seed"></span>' : ''}
+            </button>
+            <span class="story-map-caption" aria-hidden="true">${esc(level.title)}</span>
+          </li>`;
+        }).join('')}
+      </ol>
+      <footer class="story-map-footer">
+        <p>${current ? `Nivel actual · <strong>${esc(current.id)}</strong>` : 'Bosque completado'}</p>
+        ${button('modes', host() ? 'Salir de la sala' : 'Cambiar modo')}
+        ${button('menu', 'Menú')}
+      </footer>
+    </section>`;
+  }
+
+  function drawMap() {
+    const canvas = document.querySelector('.story-map-art');
+    if (!canvas || canvas.dataset.drawn) return;
+    PCStoryMap.paint(canvas, mapPoints.map((point, index) => ({ ...point, open: unlocked(index) })));
+    canvas.dataset.drawn = 'true';
+  }
+
   function overlay() {
     if (scene === 'intro') return `<h2>El Barón Topo y los conejitos perdidos</h2>
       <canvas id="story-vignette" width="136" height="70" aria-hidden="true"></canvas><p>${esc(intro[page])}</p><div class="story-actions">
@@ -363,15 +420,7 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
       <p role="status">${scene === 'connecting' ? 'Conectando…' : connected
         ? 'El anfitrión está eligiendo nivel…' : 'Esperando al anfitrión de la sala ' + esc(room.code) + '…'}</p>
       ${button('modes', 'Salir')}`;
-    if (scene === 'map') return `<h2>Mundo 1 · Bosque</h2>
-      ${host() ? `<p>Sala <b>${esc(room.code)}</b> · ${connected ? 'Compañero conectado' : 'Esperando al compañero'}</p>`
-        : mode === 'local' ? '<p>J1 · W A S D &nbsp; J2 · Flechas</p>' : ''}
-      <div class="story-map">
-      ${levels.map((level, index) => {
-        const badges = [progress.completed.includes(level.id) ? 'Rescatado' : '', progress.seeds.includes(level.id) ? 'Semilla' : ''].filter(Boolean);
-        return button(level.id, `${level.id} · ${level.title}${badges.length ? ' · ' + badges.join(' · ') : ''}`,
-          { disabled: !unlocked(index) || host() && !connected });
-      }).join('')}</div><div class="story-actions">${button('modes', host() ? 'Salir de la sala' : 'Cambiar modo')}${button('menu', 'Menú')}</div>`;
+    if (scene === 'map') return mapOverlay();
     if (scene === 'rescue') return `<h2>¡${esc(run.level.rabbit)} a salvo!</h2>
       <p><b>${esc(run.level.rabbit)}</b> · ${esc(run.level.line)}</p>
       <p><b>Conejo</b> · ${esc(run.level.reply)}</p>${button('results', 'Continuar', { hot: true })}`;
@@ -700,6 +749,7 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
       cx.restore();
     }
     if (scene === 'intro') drawIntro();
+    if (scene === 'map') drawMap();
     if (!showRun) return;
     cx.save();
     cx.translate(-Math.round(run.x), -Math.round(run.y));
