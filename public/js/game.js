@@ -103,12 +103,16 @@ function sting(rec){PCMusic.end(ac(),musOn,rec)}
 const keys={};
 const KS={wasd:{l:['KeyA'],r:['KeyD'],j:['KeyW'],d:['KeyS']},arr:{l:['ArrowLeft'],r:['ArrowRight'],j:['ArrowUp'],d:['ArrowDown']},
   all:{l:['KeyA','ArrowLeft','TL'],r:['KeyD','ArrowRight','TR'],j:['KeyW','ArrowUp','Space','TJ'],d:['KeyS','ArrowDown','TD']}};
+KS.story1={l:['KeyA','TL'],r:['KeyD','TR'],j:['KeyW','TJ'],d:['KeyS','TD']};
+KS.story2={l:['ArrowLeft','T2L'],r:['ArrowRight','T2R'],j:['ArrowUp','T2J'],d:['ArrowDown','T2D']};
 const down=(set,k)=>KS[set][k].some(c=>keys[c]);
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(G.ph==='play'&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code))e.preventDefault();keys[e.code]=1});
 addEventListener('keyup',e=>{keys[e.code]=0});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
-const pad=$('#pad');if(matchMedia('(pointer:coarse)').matches)pad.classList.add('show');
-for(const b of pad.querySelectorAll('button')){const k=b.dataset.k,on=v=>e=>{e.preventDefault();keys[k]=v;b.classList.toggle('down',!!v)};
+const pad=$('#pad'),storyPad=$('#story-pad');
+const touchPad=matchMedia('(pointer:coarse)');
+if(touchPad.matches)pad.classList.add('show');
+for(const b of document.querySelectorAll('.pad button')){const k=b.dataset.k,on=v=>e=>{e.preventDefault();keys[k]=v;b.classList.toggle('down',!!v)};
   b.addEventListener('pointerdown',e=>{try{b.setPointerCapture(e.pointerId)}catch{}on(1)(e)});for(const ev of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,on(0))}
 
 /* ---------- state ---------- */
@@ -193,8 +197,9 @@ function burst(x,y,c,n){for(let i=0;i<n;i++)parts.push({x,y,vx:rand(-80,80),vy:r
 const partner=b=>B.find(o=>o!==b&&o.act&&!o.gone&&o.mode===0);
 const RESCUE=26;function freeB(b){Object.assign(b,{mode:0,rm:0,inv:1.6,vy:-220,vx:0,on:0});burst(b.x,b.y-6,'#bff3ff',16);pops.push({x:b.x,y:b.y-20,s:'+',t:.6});sfx('rev')}
 
-function moveB(b,dt,doubleJump=false){
-  const L=down(b.set,'l'),R=down(b.set,'r'),J=down(b.set,'j'),D=down(b.set,'d');
+function moveB(b,dt,doubleJump=false,input=null){
+  const read=k=>input?input[k]:down(b.set,k);
+  const L=read('l'),R=read('r'),J=read('j'),D=read('d');
   const tv=(R-L)*RUN;if(L!==R)b.f=R?1:-1;const a=b.on?2200:1500;b.vx+=clamp(tv-b.vx,-a*dt,a*dt);
   if(J&&!b.held)b.jb=.12;b.held=J;b.jb-=dt;b.co=b.on?.08:b.co-dt;
   if(b.jb>0&&b.co>0){b.vy=JV;b.jb=0;b.co=0;b.on=0;sfx('jump')}
@@ -395,16 +400,25 @@ addEventListener('pagehide',leaveNet);
 
 const story=PCStory({cx,W,H,BK,heroArt:BS[0].r[0],CAR,ARROW,ANCH,LINK,mkB,drawB,drawSaw,blit,ballSpr,
   pixmap,down,moveB,animateB,hits,clamp,fmtT,esc,store,show,hud,bankAdd,gravity:GR,burst,
+  bankRead:()=>[BANK,PEND],bankMerge,
+  bankCredit:()=>bankSet(BANK+1),
+  bankSync(value){bankSet(value);PEND=0;store.set('pc-pend',0)},
   clearEffects(){parts=[];pops=[];puffs=[];shake=0},stepEffects,drawEffects,sfx,
-  setScene(scene,carrots){G.ph=scene==='play'?'play':'menu';G.kind='solo';G.sc[0]=carrots},
+  setScene(scene,carrots,local){
+    G.ph=scene==='play'?'play':'menu';G.kind='solo';G.sc[0]=carrots;
+    const twoPads=local&&scene==='play'&&touchPad.matches;
+    storyPad.classList.toggle('show',twoPads);
+    pad.classList.toggle('story-first',twoPads);
+  },
   menu(){G.ph='menu';hudCache='';show('menu')}});
 addEventListener('keydown',e=>story.key(e));
+addEventListener('pagehide',story.closeOnline);
 
 /* ---------- loop ---------- */
 let last=performance.now();
 function frame(t){const dt=Math.min(.033,Math.max(0,(t-last)/1000));last=t;try{
   if(story.active){
-    story.step(dt);music();story.draw();story.drawHud(BANK);
+    story.step(dt,t/1000);music();story.draw();story.drawHud(BANK);
     if(scrCache){scr.innerHTML='';scrCache=''}
   }else{tick(dt,t/1000);music();draw();drawHud()}
 }catch(e){console.error(e)}requestAnimationFrame(frame)}

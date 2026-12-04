@@ -1,7 +1,7 @@
 /* Forest campaign. The arcade passes in shared controls, movement and pixel art. */
 const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, drawSaw, blit,
   ballSpr, pixmap, down, moveB, animateB, hits, clamp, fmtT, esc, store, show, hud,
-  bankAdd, gravity, burst, clearEffects, stepEffects, drawEffects, sfx, setScene, menu }) => {
+  bankAdd, bankRead, bankMerge, bankCredit, bankSync, gravity, burst, clearEffects, stepEffects, drawEffects, sfx, setScene, menu }) => {
   const { levels, tileSize: tile, load } = PCLevels;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const progressKey = 'pc-story-forest';
@@ -19,13 +19,24 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
   let run = null;
   let page = 0;
   let hudText = '';
+  let mode = 'solo';
+  let room = null;
+  let opening = null;
+  let connected = false;
+  let onlineError = '';
+  let attempt = 0;
+  let online = null;
+  const idle = { l: false, r: false, j: false, d: false };
+  const host = () => room?.role === 'h';
+  const guest = () => room?.role === 'g';
+  const readInput = () => ({ l: down('all', 'l'), r: down('all', 'r'), j: down('all', 'j'), d: down('all', 'd') });
   const intro = [
     'El conejo se quedó dormido vigilando la cesta de semillas doradas. Soñaba que vigilaba la cesta.',
     'El Barón Topo salió de un túnel, robó la cesta y encerró a los conejitos en burbujas.',
     'Al despertar, el conejo encontró huellas hacia el bosque. «Primero los conejitos. Luego hablamos de mi turno de vigilancia».'
   ];
   const hints = [
-    [[4, 'Muévete con ← → o A / D'], [19, 'Salta con ↑, W o espacio'], [37, 'Pulsa otra vez en el aire']],
+    [[4, 'Muévete con ← → o A / D'], [19, 'Salta con ↑ o W'], [37, 'Pulsa otra vez en el aire']],
     [[15, 'Los muelles te lanzan muy alto'], [33, 'Espera a que llegue la plataforma']],
     [[27, 'Pisa el interruptor para abrir la puerta'], [56, 'Deja la caja sobre la placa y salta por encima']],
     [[38, 'Usa el muelle para cruzar'], [59, 'Cascarroca · pisa los pulsadores 1, 2 y 3']]
@@ -60,7 +71,7 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
 
   function screen(next) {
     scene = next;
-    setScene(scene, run?.carrots ?? 0);
+    setScene(scene, run?.carrots ?? 0, mode === 'local');
     show(next === 'play' ? null : 'story');
     hudText = '';
   }
@@ -71,7 +82,14 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
     const get = symbol => tiles[symbol] ?? [];
     const top = point => ({ x: point.x + tile / 2, y: point.y + tile });
     const [spawn] = get('S').map(top);
-    const rabbit = Object.assign(mkB(0), spawn, { act: 1, inv: 0, airJump: true, held: down('all', 'j') });
+    const players = Array.from({ length: mode === 'solo' ? 1 : 2 }, (_, i) => {
+      const set = mode === 'local' ? (i === 0 ? 'story1' : 'story2') : 'all';
+      return Object.assign(mkB(i), spawn, {
+        x: spawn.x + i * 12, act: 1, inv: 0, airJump: true, set,
+        held: host() && i === 1 ? online.input.j : down(set, 'j')
+      });
+    });
+    if (host()) { attempt++; online.input = idle; online.tap = false; }
     const plates = [...get('q').map(p => ({ ...top(p), latch: true })), ...get('p').map(top)]
       .sort((a, b) => a.x - b.x || a.y - b.y);
     const gates = get('D').sort((a, b) => a.x - b.x || a.y - b.y).map((p, i) =>
@@ -83,7 +101,7 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
     const ground = get('#');
     const groundPositions = new Set(ground.map(p => p.y * width + p.x));
     run = {
-      level, index, width, height, rabbit, boss, gates, plates, time: 0, carrots: 0, found: false,
+      level, index, width, height, players, rabbit: players[0], boss, gates, plates, time: 0, carrots: 0, found: false,
       collected: retry ? run.collected : new Set(), coins: get('c').map(top),
       x: 0, y: clamp(spawn.y - H * .68, 0, Math.max(0, height - H)),
       ground: ground.map(p => ({ ...p, w: tile, h: tile, grass: !groundPositions.has((p.y - tile) * width + p.x) })),
@@ -103,7 +121,14 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
   }
 
   function action(name) {
-    if (name === 'open') screen(progress.intro ? 'map' : 'intro');
+    if (name === 'open') {
+      page = 0;
+      screen(progress.intro ? 'modes' : 'intro');
+    }
+    if (name === 'modes') { leave(); screen('modes'); }
+    if (name === 'solo' || name === 'local') { mode = name; screen('map'); }
+    if (name === 'online') { onlineError = ''; screen('online'); }
+    if (name === 'create' || name === 'join') openRoom(name);
     if (name === 'intro') { page = 0; screen('intro'); }
     if (name === 'page' && scene === 'intro') {
       if (++page < intro.length) show('story');
@@ -112,26 +137,209 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
     if (name === 'skip' && scene === 'intro') {
       progress.intro = true;
       save();
-      screen('map');
+      screen('modes');
     }
-    if (name === 'map') screen('map');
+    if (name === 'map' && !guest()) screen('map');
     if (name === 'menu') {
+      leave();
       scene = run = null;
       clearEffects();
       menu();
     }
     if (name === 'results' && scene === 'rescue') screen('results');
     const index = levels.findIndex(level => name === level.id);
-    if (index >= 0 && unlocked(index)) start(index);
+    if (index >= 0 && unlocked(index) && (!room || host() && connected)) start(index);
+  }
+
+  function leave() {
+    opening = null;
+    room?.leave();
+    room = null;
+    online = null;
+    connected = false;
+  }
+
+  async function openRoom(action) {
+    if (scene !== 'online') return;
+    const creating = action === 'create';
+    const letters = 'ABCDEFGHJKMNPQRSTUVWXYZ';
+    const code = creating
+      ? Array.from({ length: 4 }, () => letters[Math.floor(Math.random() * letters.length)]).join('')
+      : document.querySelector('#story-code').value.trim().toUpperCase();
+    if (!/^[A-Z]{4}$/.test(code)) {
+      onlineError = 'El código son cuatro letras.';
+      screen('online');
+      return;
+    }
+    const request = {};
+    opening = request;
+    screen('connecting');
+    try {
+      const transport = await PCNet.getRoom();
+      if (opening !== request) return;
+      if (!transport) {
+        opening = null;
+        onlineError = PCNet.unavailableMessage();
+        screen('online');
+        return;
+      }
+      const named = await transport.join('pobre-historia-' + code.toLowerCase());
+      if (opening !== request) {
+        await named.leave();
+        return;
+      }
+      opening = null;
+      mode = 'online';
+      run = null;
+      attempt = 0;
+      online = { wallet: bankRead(), merged: false, input: idle, jump: 0, jumpHeld: false,
+        completed: new Set(), seeds: new Set() };
+      room = PCStoryRoom(named, creating ? 'h' : 'g', code);
+      screen(creating ? 'map' : 'waiting');
+    } catch {
+      if (opening !== request) return;
+      opening = null;
+      onlineError = 'No se pudo entrar en la sala. ' + PCNet.retryHint();
+      screen('online');
+    }
+  }
+
+  const bounded = (value, min, max) => Number.isFinite(value) ? clamp(value, min, max) : min;
+  const round = value => Math.round(value * 10) / 10;
+  const money = value => Number.isSafeInteger(value) && Math.abs(value) <= 1e9;
+  const levelIndices = values => levels.flatMap((_, i) => Array.isArray(values) && values.includes(i) ? [i] : []);
+
+  function packWorld() {
+    const data = {
+      bank: bankRead()[0], merged: online.merged, completed: [...online.completed], seeds: [...online.seeds]
+    };
+    if (scene === 'map') return data;
+    const { boss } = run;
+    return {
+      ...data,
+      phase: scene, attempt, level: run.index, time: run.time, found: run.found,
+      b: run.players.map(b => [round(b.x), round(b.y), b.f, b.st, Math.floor(b.an * 12) % 2]),
+      coins: run.coins.flatMap((c, i) => c.taken ? [i] : []),
+      plates: run.plates.map(p => !!p.active),
+      boxes: run.boxes.map(b => [round(b.x), round(b.y)]),
+      boss: boss && [boss.health, boss.time, boss.slab && [round(boss.slab.x), boss.slab.age]]
+    };
+  }
+
+  function applyWorld(data) {
+    if (data.merged === true && money(data.bank) && data.bank >= 0) {
+      if (!online.merged || data.bank !== bankRead()[0]) bankSync(data.bank);
+      online.merged = true;
+    }
+    for (const i of levelIndices(data.completed)) remember('completed', levels[i].id);
+    for (const i of levelIndices(data.seeds)) remember('seeds', levels[i].id);
+    if (!data.phase) {
+      if (scene !== 'waiting') screen('waiting');
+      return;
+    }
+    if (!['play', 'rescue', 'results'].includes(data.phase) || !levels[data.level]
+      || !Number.isSafeInteger(data.attempt) || data.attempt < attempt) return;
+    const newRun = !run || attempt !== data.attempt || run.index !== data.level;
+    if (newRun) {
+      if (scene === 'play' && run?.index === data.level) sfx('hit');
+      start(data.level);
+      attempt = data.attempt;
+    }
+    if (Array.isArray(data.b)) for (const [i, b] of run.players.entries()) {
+      const p = data.b[i];
+      if (!Array.isArray(p)) continue;
+      b.x = bounded(p[0], 4, run.width - 4);
+      b.y = bounded(p[1], 0, run.height + 24);
+      b.f = p[2] === -1 ? -1 : 1;
+      b.st = p[3] === 1 || p[3] === 2 ? p[3] : 0;
+      b.an = p[4] === 1 ? .1 : 0;
+    }
+    if (newRun) {
+      run.x = clamp(run.players[1].x - W * .42, 0, Math.max(0, run.width - W));
+      run.y = clamp(run.players[1].y - H * .68, 0, Math.max(0, run.height - H));
+    }
+    run.time = bounded(data.time, 0, 86400);
+    movePlatforms();
+    const oldCarrots = run.carrots;
+    run.carrots = 0;
+    for (const [i, c] of run.coins.entries()) {
+      c.taken = Array.isArray(data.coins) && data.coins.includes(i);
+      if (c.taken) run.carrots++;
+    }
+    if (run.carrots > oldCarrots && !newRun) sfx('car');
+    if (!run.found && data.found === true && !newRun) sfx('gold');
+    run.found = data.found === true;
+    for (const [i, p] of run.plates.entries()) p.active = data.plates?.[i] === true;
+    if (Array.isArray(data.boxes)) for (const [i, box] of run.boxes.entries()) {
+      const p = data.boxes[i];
+      if (!Array.isArray(p)) continue;
+      box.x = bounded(p[0], -tile, run.width);
+      box.y = bounded(p[1], 0, run.height + tile);
+    }
+    if (run.boss && Array.isArray(data.boss)) {
+      const [health, time, slab] = data.boss;
+      run.boss.health = Math.floor(bounded(health, 0, 3));
+      run.boss.time = bounded(time, 0, 86400);
+      run.boss.slab = Array.isArray(slab)
+        ? { x: bounded(slab[0], 0, run.width), age: bounded(slab[1], 0, .9) } : null;
+    }
+    if (data.phase !== 'play' && scene === 'play') {
+      burst(run.bubble.x, run.bubble.y - 6, '#bff3ff', 16);
+      sfx('rev');
+      screen('rescue');
+    }
+  }
+
+  function syncRoom(now) {
+    const data = room.receive(now);
+    const ready = room.ready(now);
+    if (connected !== ready) {
+      connected = ready;
+      if (['map', 'waiting', 'results'].includes(scene)) show('story');
+    }
+    if (data && typeof data === 'object') {
+      if (guest()) applyWorld(data);
+      else {
+        const { wallet, input, jump } = data;
+        if (!online.merged && Array.isArray(wallet) && money(wallet[0]) && wallet[0] >= 0 && money(wallet[1])) {
+          bankMerge(wallet[0], wallet[1]);
+          online.merged = true;
+        }
+        // Ignore controls from a previous level or before a shared restart.
+        if (scene === 'play' && run && data.attempt === attempt && input && typeof input === 'object') {
+          online.input = { l: input.l === true, r: input.r === true, j: input.j === true, d: input.d === true };
+          if (Number.isSafeInteger(jump) && jump > online.jump) {
+            run.players[1].held = false;
+            online.tap = true;
+            online.jump = jump;
+          }
+        } else {
+          online.input = idle;
+          online.tap = false;
+          if (Number.isSafeInteger(jump)) online.jump = Math.max(online.jump, jump);
+        }
+      }
+    }
+    if (host()) {
+      room.send(now, packWorld());
+    } else {
+      const input = scene === 'play' ? readInput() : idle;
+      if (input.j && !online.jumpHeld) online.jump++;
+      online.jumpHeld = input.j;
+      room.send(now, { attempt, input, jump: online.jump, wallet: online.merged ? null : online.wallet });
+    }
   }
 
   function key(event) {
-    if (scene === 'intro' && event.code === 'Escape') {
+    if (scene === 'online' && event.code === 'Enter' && event.target.id === 'story-code') {
+      event.preventDefault();
+      action('join');
+    } else if (scene === 'intro' && event.code === 'Escape') {
       event.preventDefault();
       action('skip');
     } else if (scene === 'play' && event.code === 'Escape') {
       event.preventDefault();
-      action('map');
+      action(guest() ? 'modes' : 'map');
     }
   }
 
@@ -140,12 +348,30 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
       <canvas id="story-vignette" width="136" height="70" aria-hidden="true"></canvas><p>${esc(intro[page])}</p><div class="story-actions">
       ${button('page', page === intro.length - 1 ? 'Al bosque' : 'Siguiente viñeta', { hot: true })}
       ${button('skip', 'Saltar intro') }</div><p class="small">Esc para saltar</p>`;
-    if (scene === 'map') return `<h2>Mundo 1 · Bosque</h2><div class="story-map">
+    if (scene === 'modes') return `<h2>Modo historia</h2><div class="btns">
+      ${button('solo', 'Un jugador', { hot: true })}
+      ${button('local', 'Dos en este ordenador')}
+      ${button('online', 'Cooperativo online')}
+      </div><div class="story-actions">${button('intro', 'Ver historia')}${button('menu', 'Menú')}</div>`;
+    if (scene === 'online') return `<h2>Historia online</h2>
+      <div class="btns">${button('create', 'Crear sala', { hot: true })}</div>
+      <label for="story-code">Código de sala</label><div class="row">
+      <input id="story-code" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters">
+      ${button('join', 'Unirse')}</div>
+      <p class="small" role="status">${esc(onlineError)}</p>${button('modes', 'Volver')}`;
+    if (scene === 'connecting' || scene === 'waiting') return `<h2>Historia online</h2>
+      <p role="status">${scene === 'connecting' ? 'Conectando…' : connected
+        ? 'El anfitrión está eligiendo nivel…' : 'Esperando al anfitrión de la sala ' + esc(room.code) + '…'}</p>
+      ${button('modes', 'Salir')}`;
+    if (scene === 'map') return `<h2>Mundo 1 · Bosque</h2>
+      ${host() ? `<p>Sala <b>${esc(room.code)}</b> · ${connected ? 'Compañero conectado' : 'Esperando al compañero'}</p>`
+        : mode === 'local' ? '<p>J1 · W A S D &nbsp; J2 · Flechas</p>' : ''}
+      <div class="story-map">
       ${levels.map((level, index) => {
         const badges = [progress.completed.includes(level.id) ? 'Rescatado' : '', progress.seeds.includes(level.id) ? 'Semilla' : ''].filter(Boolean);
         return button(level.id, `${level.id} · ${level.title}${badges.length ? ' · ' + badges.join(' · ') : ''}`,
-          { disabled: !unlocked(index) });
-      }).join('')}</div><div class="story-actions">${button('intro', 'Ver historia')}${button('menu', 'Menú')}</div>`;
+          { disabled: !unlocked(index) || host() && !connected });
+      }).join('')}</div><div class="story-actions">${button('modes', host() ? 'Salir de la sala' : 'Cambiar modo')}${button('menu', 'Menú')}</div>`;
     if (scene === 'rescue') return `<h2>¡${esc(run.level.rabbit)} a salvo!</h2>
       <p><b>${esc(run.level.rabbit)}</b> · ${esc(run.level.line)}</p>
       <p><b>Conejo</b> · ${esc(run.level.reply)}</p>${button('results', 'Continuar', { hot: true })}`;
@@ -153,7 +379,8 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
     return `<h2>${next ? 'Nivel completado' : '¡Bosque completado!'}</h2>
       <p>${fmtT(run.time)} · ${run.carrots} zanahorias · ${run.found ? 'Semilla encontrada' : 'Semilla sin encontrar'}</p>
       ${next ? '' : '<p><b>Miga</b> · El Barón llevó la cesta a la Fábrica. ¡Las chimeneas echan humo dorado!</p><p><b>Conejo</b> · Y yo que pensé que olía a tostadas.</p>'}
-      <div class="story-actions">${next ? button(next.id, 'Siguiente nivel', { hot: true }) : ''}${button('map', 'Mapa del bosque')}</div>`;
+      <div class="story-actions">${next && !guest() ? button(next.id, 'Siguiente nivel', { hot: true, disabled: host() && !connected }) : ''}
+      ${guest() ? button('modes', 'Salir de la sala') : button('map', 'Mapa del bosque')}</div>`;
   }
 
   const overlaps = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -171,17 +398,21 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
     return contacts.length > 0;
   }
 
-  function stepRabbit(dt, solids) {
-    const b = run.rabbit;
+  function stepRabbit(b, dt, solids, partner) {
     if (b.on) b.airJump = true;
-    const drop = moveB(b, dt, true);
+    const input = host() && b.i === 1 ? online.input : null;
+    const drop = moveB(b, dt, true, input && online.tap ? { ...input, j: true } : input);
+    if (input) online.tap = false;
     if (drop && b.on && b.platform) {
       b.drop = .2;
       b.on = false;
     }
     b.drop -= dt;
     const dx = b.vx * dt + (b.on ? b.platform?.dx ?? 0 : 0);
-    b.x = clamp(b.x + dx, 4, run.width - 4);
+    const separation = W - 80;
+    const minX = partner ? Math.max(4, partner.x - separation) : 4;
+    const maxX = partner ? Math.min(run.width - 4, partner.x + separation) : run.width - 4;
+    b.x = clamp(b.x + dx, minX, maxX);
     for (const box of run.boxes) {
       if (dx && overlaps(body(b), box)) {
         const shift = dx > 0 ? b.x + 3.5 - box.x : b.x - 3.5 - box.x - box.w;
@@ -259,14 +490,21 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
     }));
   }
 
-  function circleHit(p) {
-    return hits(run.rabbit, { k: 2 }, { c: [[p.x, p.y, p.radius]] });
+  function circleHit(b, p) {
+    return hits(b, { k: 2 }, { c: [[p.x, p.y, p.radius]] });
+  }
+
+  function teamHit(p) {
+    return run.players.some(b => circleHit(b, p));
+  }
+
+  function teamNear(p, radius) {
+    return run.players.some(b => near(b, p, radius));
   }
 
   function stepBoss(dt) {
     const boss = run.boss;
-    const b = run.rabbit;
-    if (!boss?.health || (!boss.active && b.x < boss.buttons[0].x - 100)) return false;
+    if (!boss?.health || (!boss.active && run.players.every(b => b.x < boss.buttons[0].x - 100))) return false;
     boss.active = true;
     boss.time += dt;
     if (boss.slab) {
@@ -278,40 +516,43 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
         boss.health--;
         boss.slab = null;
         boss.time = 0;
-        return circleHit({ x: slab.x, y: boss.y - 9, radius: 19 });
+        return teamHit({ x: slab.x, y: boss.y - 9, radius: 19 });
       }
       return false;
     }
     const pose = bossPose(boss);
     const button = boss.buttons[3 - boss.health];
-    if (near(b, button, 9) && !pose.dug) {
+    if (teamNear(button, 9) && !pose.dug) {
       boss.slab = { x: pose.x, age: 0 };
       sfx('warn');
       return false;
     }
-    return (!pose.dug && circleHit({ ...pose, radius: 19 })) || bossRocks(boss).some(circleHit);
+    return (!pose.dug && teamHit({ ...pose, radius: 19 })) || bossRocks(boss).some(teamHit);
   }
 
   function rescue() {
     remember('completed', run.level.id);
+    if (host()) online.completed.add(run.index);
     burst(run.bubble.x, run.bubble.y - 6, '#bff3ff', 16);
     sfx('rev');
     screen('rescue');
   }
 
-  function step(dt) {
+  function step(dt, now) {
     stepEffects(dt);
+    if (room) syncRoom(now);
     if (scene !== 'play') return;
-    const b = run.rabbit;
+    if (!room || host() && connected) simulate(dt);
+    followPlayers(dt);
+    setScene(scene, run.carrots, mode === 'local');
+  }
+
+  function simulate(dt) {
     run.time += dt;
-    for (const p of run.movers) {
-      const next = p.home + 34 * Math.sin(run.time * 1.65);
-      p.dx = next - p.x;
-      p.x = next;
-    }
+    movePlatforms();
     for (const plate of run.plates) {
       plate.active = plate.latch
-        ? plate.active || near(b, plate, 8)
+        ? plate.active || teamNear(plate, 8)
         : run.boxes.some(box => Math.abs(box.x + box.w / 2 - plate.x) < 10 && Math.abs(box.y + box.h - plate.y) < 1);
     }
     const solids = [...run.ground, ...run.gates.filter(g => !g.plate.active)];
@@ -320,42 +561,61 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
       box.vy = Math.min(box.vy + gravity * dt, 350);
       if (moveBox(box, 0, box.vy * dt, solids)) box.vy = 0;
     }
-    stepRabbit(dt, solids);
-    const hit = run.spikes.some(p => overlaps(body(b), p)) || run.hazards.some(h => {
+    for (const b of run.players) stepRabbit(b, dt, solids, mode === 'local' ? run.players[1 - b.i] : null);
+    const hit = run.players.some(b => b.y > run.height + 24 || run.spikes.some(p => overlaps(body(b), p)))
+      || run.hazards.some(h => {
       const p = hazardPose(h);
       if (p.kind === 'warning' || p.visible === false) return false;
-      if (p.kind === 'arrow') return overlaps(body(b), { x: p.x - 1, y: p.y - 12, w: 2, h: 12 });
-      return circleHit(p);
+      if (p.kind === 'arrow') return run.players.some(b => overlaps(body(b), { x: p.x - 1, y: p.y - 12, w: 2, h: 12 }));
+      return teamHit(p);
     }) || stepBoss(dt);
-    if (hit || b.y > run.height + 24) {
+    if (hit) {
       sfx('hit');
       start(run.index, true);
       return;
     }
     for (const [index, coin] of run.coins.entries()) {
-      if (!coin.taken && near(b, coin, 12)) {
+      if (!coin.taken && teamNear(coin, 12)) {
         coin.taken = true;
         run.carrots++;
         if (!run.collected.has(index)) {
           run.collected.add(index);
-          bankAdd(1);
+          if (host()) bankCredit();
+          else bankAdd(1);
         }
         burst(coin.x, coin.y - 7, '#f28c28', 8);
         sfx('car');
       }
     }
-    if (!run.found && near(b, run.seed)) {
+    if (!run.found && teamNear(run.seed)) {
       run.found = true;
       remember('seeds', run.level.id);
+      if (host()) online.seeds.add(run.index);
       burst(run.seed.x, run.seed.y - 7, '#ffd23f', 14);
       sfx('gold');
     }
-    if (!run.boss?.health && near(b, run.bubble, 18)) rescue();
+    const atExit = b => near(b, run.bubble, run.players.length === 2 ? 28 : 18);
+    if (!run.boss?.health && run.players.every(atExit)) rescue();
+  }
+
+  function movePlatforms() {
+    for (const p of run.movers) {
+      const next = p.home + 34 * Math.sin(run.time * 1.65);
+      p.dx = next - p.x;
+      p.x = next;
+    }
+  }
+
+  function followPlayers(dt) {
+    let { x, y } = run.players[guest() ? 1 : 0];
+    if (mode === 'local') {
+      x = (x + run.players[1].x) / 2;
+      y = (y + run.players[1].y) / 2;
+    }
     const follow = reduced.matches ? 1 : 1 - Math.exp(-dt * 7);
-    run.x += (clamp(b.x - W * .42, 0, Math.max(0, run.width - W)) - run.x) * follow;
-    run.y += (clamp(b.y - H * .68, 0, Math.max(0, run.height - H)) - run.y) * follow;
+    run.x += (clamp(x - W * (mode === 'local' ? .5 : .42), 0, Math.max(0, run.width - W)) - run.x) * follow;
+    run.y += (clamp(y - H * (mode === 'local' ? .5 : .68), 0, Math.max(0, run.height - H)) - run.y) * follow;
     run.bubble.an = run.time;
-    setScene(scene, run.carrots);
   }
 
   function rect(color, x, y, w, h) {
@@ -504,7 +764,13 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
     rect('#60391f', run.exit.x + 17, run.exit.y - 26, 2, 26);
     rect('#f6c251', run.exit.x + 19, run.exit.y - 26, 11, 8);
     if (scene === 'play') drawB(run.bubble);
-    drawB(run.rabbit);
+    for (const b of run.players) {
+      drawB(b);
+      if (run.players.length === 2) label('J' + (b.i + 1), b.x - 5, b.y - 20);
+    }
+    if (run.players.length === 2 && teamNear(run.bubble, 110) && !run.boss?.health && scene === 'play') {
+      label('Reuníos junto a la burbuja', run.bubble.x - 120, run.bubble.y - 30);
+    }
     drawEffects();
     cx.restore();
   }
@@ -513,19 +779,26 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
     const text = scene === 'play'
       ? `${run.level.id} · ${fmtT(run.time)} · ${run.carrots} zanahorias`
       : 'Modo historia';
-    const status = text + ' · Banco: ' + bank;
+    const waiting = room && scene === 'play' && !connected ? ' · Esperando conexión…' : '';
+    const status = text + ' · Banco: ' + bank + waiting;
     if (hudText === status) return;
     hudText = status;
     let info = hud.querySelector('.story-status');
     if (!info) {
       hud.innerHTML = '<span class="story-status"></span><button type="button" class="mute story-back">Mapa</button>';
-      hud.querySelector('.story-back').addEventListener('click', () => action('map'));
+      hud.querySelector('.story-back').addEventListener('click', () => action(guest() ? 'modes' : 'map'));
       info = hud.querySelector('.story-status');
     }
     info.textContent = status;
-    hud.querySelector('.story-back').hidden = scene !== 'play';
+    const back = hud.querySelector('.story-back');
+    back.textContent = guest() ? 'Salir' : 'Mapa';
+    back.hidden = scene !== 'play';
   }
 
-  return { action, key, overlay, step, draw, drawHud, get active() { return scene !== null; },
-    get run() { return run; } };
+  return {
+    action, key, overlay, step, draw, drawHud,
+    closeOnline() { if (room || opening) action('modes'); },
+    get active() { return scene !== null; },
+    get run() { return run; }
+  };
 };

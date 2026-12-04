@@ -72,3 +72,8 @@ kbd{font-family:Silkscreen,monospace;font-size:13px;background:#24160f;border-ra
 .story-back{min-height:44px}
 #story-vignette{display:block;width:min(180px,55%);height:auto;margin:8px auto;image-rendering:pixelated;border:2px solid #24160f}
 @media (max-width:420px){.story-map,.story-actions{grid-template-columns:1fr}}
+.pad.story-first,.pad#story-pad{gap:6px;justify-content:space-between}
+.pad.story-first div,.pad#story-pad div{gap:6px}
+.pad.story-first button,.pad#story-pad button{width:clamp(44px,13vw,68px);height:48px}
+.pad.story-first button.j,.pad#story-pad button.j{width:clamp(74px,20vw,105px)}
+.pad#story-pad button.j{background:#80dce5;color:#142d34}

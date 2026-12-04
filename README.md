@@ -52,6 +52,13 @@ En **El Barón Topo y los conejitos perdidos**, el conejo sigue el rastro de una
 
 Pulsa salto otra vez en el aire para hacer un doble salto. Puedes usar los botones táctiles. Un golpe reinicia el intento y la meta se alcanza al tocar la burbuja. Cada nivel esconde una semilla y desbloquea el siguiente al rescatar a su conejito. Las zanahorias que recoges van al banco común. El progreso y las semillas se guardan en el navegador. El Bosque es el mundo disponible. El diálogo final adelanta la Fábrica.
 
+Después de la introducción puedes elegir **Un jugador**, **Dos en este ordenador** o **Cooperativo online**.
+
+- **En el mismo ordenador**, J1 usa **W A S D** y J2 las **flechas**. En pantallas táctiles aparecen dos mandos.
+- **Online**, un jugador pulsa **Crear sala** y comparte el código de cuatro letras. El otro, desde la misma dirección del juego, elige **Cooperativo online**, escribe el código y pulsa **Unirse**. El anfitrión elige el nivel cuando los dos están conectados.
+
+En cooperativo, basta con que uno recoja una semilla para que cuente para el equipo. Los dos tienen que reunirse junto a la burbuja para rescatar al conejito. Si cualquiera recibe un golpe, ambos vuelven al inicio del nivel.
+
 Los mapas editables están en [`public/js/levels.js`](public/js/levels.js). La leyenda y el proceso para añadir niveles están en la sección **Modo historia** de [`AGENTS.md`](AGENTS.md).
 
 ## Controles
@@ -96,7 +103,7 @@ Para probar el online en un solo navegador sin servidor: abre dos pestañas con 
 | `npm run dev` | Igual, reiniciando el servidor al cambiar sus archivos. |
 | `npm run check` | Comprueba la sintaxis de todos los scripts. |
 | `npm test` | Pruebas del servidor y de los mapas del Bosque. |
-| `npm run test:e2e` | Dos navegadores reales juegan online contra el servidor. Necesita Playwright: `npm i -D playwright && npx playwright install chromium`. |
+| `npm run test:e2e` | Comprueba el arcade online y la historia local y online en Chromium. Necesita Playwright: `npm i -D playwright && npx playwright install chromium`. |
 | `npm run build:single` | Genera `dist/pobre-conejo.html`, todo el juego en un único archivo. |
 
 ## Estructura
