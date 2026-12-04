@@ -309,9 +309,39 @@ function drawHud(){const two=B[1].act,pl=i=>`<span class="pl"><span class="chip"
 let ovState=null;
 function show(st,extra){ovState=st;if(!st){ov.hidden=true;ov.innerHTML='';return}ov.hidden=false;ov.innerHTML=`<div class="card">${screens[st](extra)}</div>`;
   const f=ov.querySelector('input,button.hot,button');if(f&&st!=='over'&&!matchMedia('(pointer:coarse)').matches)f.focus({preventScroll:true})}
+const menuArt={
+  bunny:BS[0].r[0].toDataURL(),
+  partner:BS[1].l[0].toDataURL(),
+  carrot:CAR.toDataURL()
+};
+const menuRecord=mode=>esc(store.get('pc-best-'+mode,0));
+const menuOption=(action,title,description,icon)=>`
+  <button class="menu-option" data-a="${action}">
+    <span class="menu-icon" aria-hidden="true">${icon}</span>
+    <span class="menu-option-copy"><strong>${title}</strong><span>${description}</span></span>
+    <span class="menu-arrow" aria-hidden="true">→</span>
+  </button>`;
 const screens={
   story:()=>story.overlay(),
-  menu:()=>`<h2>Pobre Conejo</h2><p>Un conejo, muchas zanahorias y demasiadas trampas.</p><div class="btns"><button class="hot" data-a="story-open">Modo historia</button><button data-a="solo">Un jugador</button><button data-a="local">Dos en este ordenador</button><button class="hot" data-a="online">Jugar online</button></div><p class="small">Banco común: ${BANK} zanahorias · récord solo: ${store.get('pc-best-solo',0)} · cooperativo: ${store.get('pc-best-coop',0)} · versus: ${store.get('pc-best-vs',0)}</p>`,
+  menu:()=>`
+    <div class="main-menu">
+      <div class="menu-title">
+        <img src="${menuArt.bunny}" alt="" width="16" height="17">
+        <h2>Pobre Conejo</h2>
+      </div>
+      <div class="menu-options">
+        ${menuOption('story-open','Modo Historia','Explora el Bosque por niveles',`<img src="${menuArt.carrot}" alt="">`)}
+        ${menuOption('solo','Un jugador','Sobrevive y bate tu récord',`<img src="${menuArt.bunny}" alt="">`)}
+        ${menuOption('local','Dos en el mismo ordenador','Compartid teclado',`<img src="${menuArt.bunny}" alt=""><img src="${menuArt.partner}" alt="">`)}
+        ${menuOption('online','Jugar online','Crea una sala o únete con un código','↔')}
+      </div>
+      <div class="menu-records" aria-label="Récords de arcade">
+        <strong>Récords</strong>
+        <span>Solo <b>${menuRecord('solo')}</b></span>
+        <span>Cooperativo <b>${menuRecord('coop')}</b></span>
+        <span>Versus <b>${menuRecord('vs')}</b></span>
+      </div>
+    </div>`,
   local:()=>`<h2>Dos en este ordenador</h2><p>Jugador 1 con W A S D · jugador 2 con las flechas.</p><div class="btns"><button class="hot" data-a="lcoop">Cooperativo</button><button data-a="lvs">Versus</button><button data-a="back">Volver</button></div>`,
   online:(m)=>`<h2>Jugar online</h2><label for="nm">Tu nombre</label><input id="nm" maxlength="12" autocomplete="off" value="${esc(cleanName(store.get('pc-name','')))}" placeholder="Por ejemplo, Paula"><div class="btns"><button class="hot" data-a="create">Crear sala</button></div><label for="code">¿Te han pasado un código?</label><div class="row"><input id="code" maxlength="4" autocomplete="off" placeholder="ABCD" style="text-transform:uppercase"><button data-a="join">Unirse</button></div><p class="small" id="st">${m?esc(m):'Cada uno en su ordenador, con este mismo enlace abierto.'}</p><div class="btns"><button data-a="back">Volver</button></div>`,
   host:()=>`<h2>Sala creada</h2><p>Pásale este código al otro jugador:</p><div class="code">${esc(NET.code)}</div><ul class="pls" id="pls"></ul><div class="row"><button data-a="mcoop" id="mc">Cooperativo</button><button data-a="mvs" id="mv">Versus</button></div><div class="btns"><button class="hot" data-a="go" id="go" disabled>Empezar</button><button data-a="quit">Salir de la sala</button></div>`,
