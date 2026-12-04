@@ -12,14 +12,12 @@
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
 </head>
 <body>
-<header class="top">
-  <div><h1>Pobre Conejo</h1><p>Come zanahorias, esquiva trampas. Solo, a dos en un ordenador u online cada uno en su casa.</p></div>
-  <div class="snd"><button class="mute" id="bmus" type="button" aria-pressed="true">Música: sí</button><button class="mute" id="bsfx" type="button" aria-pressed="true">Efectos: sí</button></div>
-</header>
-
-<section class="stage">
+<main class="stage" aria-label="Pobre Conejo">
   <div class="cab">
-    <div class="hud" id="hud"></div>
+    <div class="cab-bar">
+      <div class="hud" id="hud"></div>
+      <div class="snd"><button class="mute" id="bmus" type="button" aria-pressed="true">Música: sí</button><button class="mute" id="bsfx" type="button" aria-pressed="true">Efectos: sí</button></div>
+    </div>
     <div class="scr">
       <canvas id="cv" width="320" height="180" aria-label="Pantalla del juego"></canvas>
       <div class="scrhud" id="scrhud"></div>
@@ -31,37 +29,7 @@
       <div><button type="button" data-k="TD" aria-label="Bajar">▼</button><button type="button" class="j" data-k="TJ">Saltar</button></div>
     </div>
   </div>
-</section>
-
-<section class="help">
-  <div>
-    <h3>Cómo se juega</h3>
-    <ul>
-      <li>Muévete con <kbd>←</kbd> <kbd>→</kbd> (o <kbd>A</kbd> <kbd>D</kbd>), salta con <kbd>↑</kbd>, <kbd>W</kbd> o <kbd>Espacio</kbd>. Con <kbd>↓</kbd> te dejas caer de una plataforma. <kbd>M</kbd> quita o pone la música.</li>
-      <li>Cada zanahoria suma 1. La dorada aparece de vez en cuando, dura unos segundos y vale 3.</li>
-      <li>Al principio solo caen flechas, cada vez más seguidas. Con las zanahorias van llegando obstáculos que <b>se quedan para siempre</b>: la sierra que recorre todo el borde, minas de pinchos que rebotan, la gran maza que gira en el centro y cañones en los troncos.</li>
-      <li>Cada obstáculo nuevo avisa con un triángulo amarillo un segundo antes. Un golpe y fuera.</li>
-    </ul>
-  </div>
-  <div>
-    <h3>Online, cada uno en su casa</h3>
-    <ol>
-      <li>Uno pulsa <b>Jugar online → Crear sala</b> y le sale un código de 4 letras.</li>
-      <li>El otro abre este mismo enlace en su ordenador, entra en <b>Jugar online</b>, escribe el código y pulsa <b>Unirse</b>.</li>
-      <li>Quien creó la sala elige cooperativo o versus y pulsa <b>Empezar</b>.</li>
-    </ol>
-    <p>Quien crea la sala hace de anfitrión: mantened la pestaña del juego a la vista, porque si el navegador la pone en segundo plano el juego se para.</p>
-  </div>
-  <div>
-    <h3>Modos</h3>
-    <ul>
-      <li><b>Cooperativo:</b> las zanahorias suman para los dos. Si a uno le dan, a los 5 segundos vuelve dentro de una burbuja que flota (puede guiarla un poco con sus teclas); el otro lo rescata tocándola. Si caéis los dos, se acabó.</li>
-      <li><b>Versus:</b> cada uno a lo suyo. Un golpe te elimina y, cuando caéis los dos, gana quien tenga más zanahorias.</li>
-      <li><b>Dos en este ordenador:</b> jugador 1 con <kbd>W A S D</kbd>, jugador 2 con las flechas.</li>
-    </ul>
-  </div>
-  <p class="note">Recreación hecha por fans a partir del funcionamiento de Poor Bunny! (Jussi Simpanen · Adventure Islands). Los gráficos, sonidos y niveles son originales, dibujados en código.</p>
-</section>
+</main>
 
 <script src="js/net.js"></script>
 <script src="js/game.js"></script>
