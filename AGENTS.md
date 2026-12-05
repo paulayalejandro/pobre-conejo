@@ -94,7 +94,7 @@ Todos avisan antes: flechas con un triángulo rojo arriba (0,6 s), el resto con 
 | 2 | Mina de pinchos | `a,b` inicio, `c,d` velocidad | Rebota en los límites de la arena. |
 | 3 | Maza giratoria | `a` ángulo, `b` vel. angular, `c,d` ancla | Bola de radio 12 en una cadena de radio 50. Anclas aleatorias entre (96,64), (128,84), (160,64), (192,84) y (224,64). Se elige un ancla libre mientras queden disponibles. |
 | 4 | Cañón | `a` lado (−1/1), `b` altura, `c` periodo, `d` velocidad | En un tronco; dispara bolas horizontales cada 2,6 s; destella antes de disparar. |
-| 5 | Prensa (Fábrica) | `a` x, `b` superficie donde golpea, `c` periodo | Baja del techo hasta la primera plataforma (o el suelo) bajo ella; tiembla y marca en rojo 0,8 s antes de caer. Debajo de esa plataforma se está a salvo. Choca como rectángulos (`s.r`). |
+| 5 | Prensa (Fábrica) | `a` x, `b` superficie donde golpea, `c` periodo | Baja del techo hasta la primera plataforma (o el suelo) bajo ella; tiembla y marca en rojo 0,8 s antes de caer. Debajo de esa plataforma se está a salvo. Choca como rectángulos (`s.rects`). |
 | 6 | Engranaje rodante (Fábrica) | `a` x inicial, `c` velocidad | Rueda por el suelo y rebota en las columnas. |
 | 7 | Bola de nieve (Nieve) | `a` x inicial, `c` velocidad | Rueda dando botes por el suelo; crece de radio 6 a 10 en 32 s. |
 | 8 | Ventisca (Nieve) | `a` sentido, `c` periodo | No mata: cada `c` s sopla 3 s y empuja a los conejos 62 px/s; avisa 1,2 s antes con flechas en el lado del que viene. |
