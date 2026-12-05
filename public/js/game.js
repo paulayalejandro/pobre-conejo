@@ -103,9 +103,32 @@ let AC=null,sfxOn=store.get('pc-sfx',store.get('pc-mute','0')==='1'?'0':'1')==='
 function ac(){try{AC=AC||new AudioContext();if(AC.state==='suspended')AC.resume()}catch{}return AC}
 addEventListener('pointerdown',ac);addEventListener('keydown',ac);
 const bmus=$('#bmus'),bsfx=$('#bsfx');
-const setBtns=()=>{bmus.textContent='Música: '+(musOn?'sí':'no');bmus.setAttribute('aria-pressed',String(musOn));bsfx.textContent='Efectos: '+(sfxOn?'sí':'no');bsfx.setAttribute('aria-pressed',String(sfxOn))};setBtns();
+// Pixel-art icons for the menu buttons (drawn in code like everything else; outlined by spr()).
+const ICON=Object.fromEntries(Object.entries({
+  play:[["a........","aaa......","aaaaa....","aaaaaaa..","aaaaaaaaa","aaaaaaa..","aaaaa....","aaa......","a........"],{a:'#7ee06a'}],
+  again:[["...aaaa....",".aa....a.a.","a.......aa.","a......aaa.","a..........","a.........a",".a.......a.","..aa...aa..","....aaa...."],{a:'#ffd23f'}],
+  back:[["...a.....","..aa.....",".aaaaaaaa","aaaaaaaaa",".aaaaaaaa","..aa.....","...a....."],{a:'#cfe3c8'}],
+  map:[["bbbbbbbbb","bbbbbbyyb","bbbbbbyyb","bbbgbbbbb","bbgggbbgb","bgggggggg","ggggggggg"],{b:'#8fd6f5',y:'#ffd23f',g:'#4fc05c'}],
+  shop:[["...aaa...","..a...a..","..a...a..","bbbbbbbbb","bbbbcbbbb","bbbcccbbb","bbbbcbbbb","bbbbbbbbb"],{a:'#f3c99e',b:'#c0703a',c:'#f28c28'}],
+  coop:[[".aa...aa.","aaaa.aaaa","aaaaaaaaa","aaabaaaaa",".aaaaaaa.","..aaaaa..","...aaa...","....a...."],{a:'#ff5c7a',b:'#ffc2cf'}],
+  vs:[["....aaa","...aaa.","..aaa..",".aaaaaa","...aaa.","..aaa..",".aa....","a......"],{a:'#ffd23f'}],
+  music:[["...aaaaa","...aaaaa","...a...a","...a...a",".aaa.aaa","aaaaaaaa","aaa.aaa."],{a:'#ffe9cf'}],
+  sfx:[["...a.....","..aa..b..","aaaa...b.","aaaa.b.b.","aaaa...b.","..aa..b..","...a....."],{a:'#ffe9cf',b:'#9fe3ff'}],
+  house:[["....a....","...aaa...","..aaaaa..",".aaaaaaa.","aaaaaaaaa",".bbbbbbb.",".bbbccbb.",".bbbccbb."],{a:'#ff7a4d',b:'#f3e2bd',c:'#7d4f2f'}],
+  key:[[".aaa.....","aa.aa....","a...aaaaa","aa.aa.a.a",".aaa..a.a"],{a:'#ffd23f'}],
+  wait:[["aaaaaaa",".a...a.","..aba..","...a...","..a.a..",".abbba.","aaaaaaa"],{a:'#cfe3c8',b:'#ffd23f'}]
+}).map(([k,[rows,pal]])=>[k,pixmap(rows,pal).toDataURL()]));
+const ico=(k,cls='')=>`<img class="pxi ${cls}" src="${ICON[k]}" alt="">`;
+// Sound settings: the buttons in the cabinet bar and the "Ajustes" panel shown in the arcade menus, results and online rooms.
+const setLabel=(k,on)=>`${ico(k)}<span>${k==='music'?'Música':'Efectos'}</span> <b>${on?'Sí':'No'}</b>`;
+function settingsBar(){return`<div class="quick-set" role="group" aria-label="Ajustes de sonido">
+  <button type="button" class="set-btn" data-a="set-mus" aria-pressed="${musOn}">${setLabel('music',musOn)}</button>
+  <button type="button" class="set-btn" data-a="set-sfx" aria-pressed="${sfxOn}">${setLabel('sfx',sfxOn)}</button></div>`}
+const setBtns=()=>{for(const[b,k,on]of[[bmus,'music',musOn],[bsfx,'sfx',sfxOn],...[...document.querySelectorAll('#ov [data-a="set-mus"]')].map(b=>[b,'music',musOn]),...[...document.querySelectorAll('#ov [data-a="set-sfx"]')].map(b=>[b,'sfx',sfxOn])]){
+  b.innerHTML=setLabel(k,on);b.setAttribute('aria-pressed',String(on))}};setBtns();
 function toggleMus(){musOn=!musOn;store.set('pc-music',musOn?'1':'0');PCMusic.setOn(AC,musOn);setBtns()}
-bmus.addEventListener('click',toggleMus);bsfx.addEventListener('click',()=>{sfxOn=!sfxOn;store.set('pc-sfx',sfxOn?'1':'0');setBtns()});
+function toggleSfx(){sfxOn=!sfxOn;store.set('pc-sfx',sfxOn?'1':'0');setBtns();sfx('car')}
+bmus.addEventListener('click',toggleMus);bsfx.addEventListener('click',toggleSfx);
 addEventListener('keydown',e=>{if(e.code==='KeyM'&&e.target.tagName!=='INPUT'&&!e.repeat)toggleMus()});
 function tone(type,f0,f1,dur,vol,delay=0){try{if(!ac())return;const t=AC.currentTime+delay,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+dur+.02)}catch{}}
 function sfx(n){if(!sfxOn)return;if(n==='jump')tone('square',380,620,.08,.045);else if(n==='car')tone('square',880,1400,.08,.06);else if(n==='gold'){tone('square',660,900,.08,.06);tone('square',990,1300,.08,.06,.08);tone('square',1320,1800,.1,.06,.16)}
@@ -536,6 +559,10 @@ const menuOption=(action,title,description,icon)=>`
     <span class="menu-option-copy"><strong>${title}</strong><span>${description}</span></span>
     <span class="menu-arrow" aria-hidden="true">→</span>
   </button>`;
+// Big, picture-first buttons for the arcade screens (before and after a game, and the online rooms).
+const tile=(action,title,sub,icon,{hot=false,id='',on=null,cls=''}={})=>`<button class="tile${hot?' hot':''}${cls?' '+cls:''}" data-a="${action}"${id?` id="${id}"`:''}${on===null?'':` aria-pressed="${on}"`}>
+  <span class="tile-ico" aria-hidden="true">${icon}</span><strong>${title}</strong>${sub?`<small>${sub}</small>`:''}</button>`;
+const keycaps=ks=>`<span class="keys" aria-hidden="true">${ks.map(k=>`<kbd>${k}</kbd>`).join('')}</span>`;
 let shopSlot=0,collectionOpen=false,shopBusy=false;
 let shopOpening=false;
 const roundShop=()=>G.ph==='over'&&(ovState==='shop'||shopOpening);
@@ -641,13 +668,13 @@ const screens={
         ${menuOption('online','Jugar online','Crea una sala o únete con código','↔')}
         ${menuOption('shop','Tienda de skins','Colecciona conejos con tus zanahorias',`<img src="${menuArt.carrot}" alt="">`)}
       </div>
-      <div class="menu-records" aria-label="Récords de arcade">
+
+      <div class="menu-foot"><button class="arcade-back" data-a="back">${ico('back')} Volver al inicio</button><div class="menu-records" aria-label="Récords de arcade">
         <strong>Récords · ${pickedWorld().name}</strong>
         <span>Solo <b>${menuRecord('solo')}</b></span>
         <span>Cooperativo <b>${menuRecord('coop')}</b></span>
         <span>Versus <b>${menuRecord('vs')}</b></span>
-      </div>
-      <button class="arcade-back" data-a="back">Volver al inicio</button>
+      </div>${settingsBar()}</div>
     </div>`,
   shop:result=>{
     const profiles=PCArcade.read();
@@ -690,20 +717,46 @@ const screens={
       ${fromRound?'':'<p class="small">En solitario y online se usa el perfil Jugador 1 de este ordenador.</p>'}
     </div>`;
   },
-  local:()=>`<h2>Dos en este ordenador</h2><p>Jugador 1 con W A S D · jugador 2 con las flechas.</p><div class="btns"><button class="hot" data-a="lcoop">Cooperativo</button><button data-a="lvs">Versus</button><button data-a="arcade">Volver</button></div>`,
-  online:(m)=>`<h2>Jugar online</h2><label for="nm">Tu nombre</label><input id="nm" maxlength="12" autocomplete="off" value="${esc(cleanName(store.get('pc-name','')))}"><div class="btns"><button class="hot" data-a="create">Crear sala</button></div><label for="code">¿Te han pasado un código?</label><div class="row"><input id="code" maxlength="4" autocomplete="off" placeholder="ABCD" style="text-transform:uppercase"><button data-a="join">Unirse</button></div><p class="small" id="st">${m?esc(m):'Cada uno en su ordenador, con este mismo enlace abierto.'}</p><div class="btns"><button data-a="arcade">Volver</button></div>`,
-  host:()=>`<h2>${G.q>0?'Elegir mapa':'Sala creada'}</h2><p>${G.q>0?'Elige el mapa de la próxima partida.':'Pásale este código al otro jugador:'}</p><div class="code">${esc(NET.code)}</div><ul class="pls" id="pls"></ul>${worldPicker(WD,'hworld','Mundo de la partida')}<div class="row"><button data-a="mcoop" id="mc">Cooperativo</button><button data-a="mvs" id="mv">Versus</button></div><div class="btns"><button class="hot" data-a="go" id="go" disabled>Empezar</button><button data-a="quit">Salir de la sala</button></div>`,
-  wait:()=>`<h2>Sala ${esc(NET.code)}</h2><p id="ws">Buscando la sala…</p><div class="btns"><button data-a="quit">Salir de la sala</button></div>`,
+  local:()=>`<div class="room"><h2>Dos en este ordenador</h2>
+    <div class="who"><span class="who-p"><img src="${menuArt.bunny}" alt=""> Jugador 1 ${keycaps(['W','A','S','D'])}</span><span class="who-p"><img src="${menuArt.partner}" alt=""> Jugador 2 ${keycaps(['←','↑','↓','→'])}</span></div>
+    <div class="tiles two">${tile('lcoop','Cooperativo','Os rescatáis con la burbuja',ico('coop'),{hot:true})}${tile('lvs','Versus','Gana quien coja más zanahorias',ico('vs'))}</div>
+    <div class="foot"><button data-a="arcade">${ico('back')} Volver</button>${settingsBar()}</div></div>`,
+  online:(m)=>`<div class="room"><h2>Jugar online</h2>
+    <div class="name-row"><label for="nm"><img src="${menuArt.bunny}" alt=""> Tu nombre</label><input id="nm" maxlength="12" autocomplete="off" value="${esc(cleanName(store.get('pc-name','')))}"></div>
+    <div class="tiles two">${tile('create','Crear sala','Te damos un código para tu amigo',ico('house'),{hot:true})}
+      <div class="tile join-tile"><span class="tile-ico" aria-hidden="true">${ico('key')}</span><label for="code"><strong>Unirse con código</strong></label>
+        <div class="row"><input id="code" maxlength="4" autocomplete="off" placeholder="ABCD" style="text-transform:uppercase"><button data-a="join">Entrar</button></div></div></div>
+    <p class="small" id="st">${m?esc(m):'Cada uno en su ordenador, con este mismo enlace abierto.'}</p>
+    <div class="foot"><button data-a="arcade">${ico('back')} Volver</button>${settingsBar()}</div></div>`,
+  host:()=>`<div class="room"><h2>${G.q>0?'Elegir mapa':'Sala creada'}</h2>
+    <div class="room-top"><div class="code-box"><span>${G.q>0?'Sala':'Código para tu amigo'}</span><div class="code">${esc(NET.code)}</div></div><ul class="pls" id="pls"></ul></div>
+    ${worldPicker(WD,'hworld','Mundo de la partida')}
+    <div class="tiles two mode">${tile('mcoop','Cooperativo','Juntos contra las trampas',ico('coop'),{id:'mc',on:NET.kind==='coop'})}${tile('mvs','Versus','A ver quién coge más',ico('vs'),{id:'mv',on:NET.kind==='vs'})}</div>
+    <button class="hot start" data-a="go" id="go" disabled>${ico('play')} Empezar</button>
+    <div class="foot"><button data-a="quit">${ico('back')} Salir de la sala</button>${settingsBar()}</div></div>`,
+  wait:()=>`<div class="room"><h2>Sala ${esc(NET.code)}</h2>
+    <div class="wait-box">${ico('wait','spin')}<p id="ws">Buscando la sala…</p></div>
+    <div class="foot"><button data-a="quit">${ico('back')} Salir de la sala</button>${settingsBar()}</div></div>`,
   over:()=>{const two=B[1].act,tm=fmtT(G.gt-1.3);let h,p;
     if(!two){h='¡Te pillaron!';p=`<div class="big">${G.sc[0]} ${G.sc[0]===1?'zanahoria':'zanahorias'}</div><p>Aguantaste ${tm} en ${WD.name} · récord: ${store.get(bestKey(),0)}</p>`}
     else if(G.kind==='coop'){h='Fin de la partida';p=`<div class="big">${total()} zanahorias</div><p>${tm} juntos en ${WD.name} · ${esc(B[0].nm)}: ${G.sc[0]} · ${esc(B[1].nm)}: ${G.sc[1]} · récord: ${store.get(bestKey(),0)}</p>`}
     else{const w=G.sc[0]===G.sc[1]?-1:G.sc[0]>G.sc[1]?0:1;h=w<0?'¡Empate!':'¡Gana '+esc(B[w].nm)+'!';p=`<div class="big">${G.sc[0]} – ${G.sc[1]}</div><p>${esc(B[0].nm)} contra ${esc(B[1].nm)} · ${WD.name} · ${tm}</p>`}
-    return`<h2>${h}</h2>${p}<div id="arcade-rewards" class="arcade-wallets" role="group" aria-label="Saldos personales">${arcadeRewards()}</div><div class="btns"><button class="hot" data-a="cont">Seguir esta partida · ${CONT_COST} zanahorias</button><p class="small" style="margin:0">Banco común para continuar · ${BANK} zanahorias${BANK>=CONT_COST?'.':`: ${two?'os':'te'} faltan ${CONT_COST-BANK} para seguir.`}</p><button data-a="again" id="ag">Empezar de nuevo</button>${G.net&&(NET.role==='h'||NET.mapChange)?'<button data-a="change-world">Cambiar mapa</button>':''}<button data-a="quit">Volver a Arcade</button><button data-a="shop">Tienda de skins</button></div>${G.net?'<p class="small" id="round-status" role="status" hidden></p>':''}`},
+    const can=BANK>=CONT_COST,map=G.net&&(NET.role==='h'||NET.mapChange);
+    return`<div class="room results"><h2>${h}</h2>${p}<div id="arcade-rewards" class="arcade-wallets" role="group" aria-label="Saldos personales">${arcadeRewards()}</div>
+    <div class="tiles ${map?'four':'three'}">
+      ${tile('again','Otra vez','Empezar de nuevo',ico('again'),{hot:!can,id:'ag'})}
+      ${tile('cont','Seguir','Cuesta '+CONT_COST+' · banco '+BANK,`<img src="${menuArt.carrot}" alt="">`,{hot:can})}
+      ${map?tile('change-world','Cambiar mapa','Elegir otro mundo',ico('map')):''}
+      ${tile('shop','Tienda','Skins nuevas',ico('shop'))}
+    </div>
+    ${can?'':`<p class="small bank-note">${two?'Os':'Te'} faltan ${CONT_COST-BANK} zanahorias en el banco común para seguir esta partida.</p>`}
+    ${G.net?'<p class="small" id="round-status" role="status" hidden></p>':''}
+    <div class="foot"><button data-a="quit">${ico('back')} Volver a Arcade</button>${settingsBar()}</div></div>`},
   msg:(m)=>`<h2>Vaya</h2><p>${esc(m)}</p><div class="btns"><button class="hot" data-a="quit">Volver a Arcade</button></div>`};
 let toastT=0;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)}
 function refreshLobby(){if(ovState!=='host')return;const gp=NET.gp,pls=$('#pls'),chip=i=>`<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${COL[i].c}"></span>`;
   pls.innerHTML=`<li>${chip(0)}${esc(myName())} (tú)</li><li>${gp?`${chip(1)}${esc(B[1].nm||'Invitado')} ya está dentro`:'Esperando al otro jugador…'}</li>`;
-  $('#go').disabled=!gp;$('#mc').classList.toggle('on',NET.kind==='coop');$('#mv').classList.toggle('on',NET.kind==='vs')}
+  $('#go').disabled=!gp;for(const[id,k]of[['#mc','coop'],['#mv','vs']])$(id).setAttribute('aria-pressed',String(NET.kind===k))}
 function refreshWait(){if(ovState!=='wait')return;const w=$('#ws');if(!w)return;
   w.textContent=NET.hostSeen?`Conectado con ${B[0].nm||'el anfitrión'}. Modo ${G.kind==='vs'?'versus':'cooperativo'} en ${WD.name}. Esperando a que empiece…`:(NET.tries>5?`No encuentro a nadie en la sala ${NET.code}. Revisa el código y que el otro tenga la sala abierta.`:'Buscando la sala…')}
 ov.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(el&&!el.disabled)act(el.dataset.a)});
@@ -711,6 +764,7 @@ ov.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='code'){e.pr
 function saveName(){const i=$('#nm');if(i)store.set('pc-name',cleanName(i.value))}
 function act(a){
   if(a.startsWith('story-')){story.action(a.slice(6));return}
+  if(a==='set-mus'){toggleMus();return}if(a==='set-sfx'){toggleSfx();return}
   if(a.startsWith('world-')||a.startsWith('hworld-')){const host=a[0]==='h';if(host&&!(NET?.role==='h'&&G.ph==='lobby'))return;
     const w=worldOf(a.slice(host?7:6));store.set('pc-world',w.id);setWorld(w);show(host?'host':'arcade');if(host)refreshLobby();ov.querySelector(`[data-a="${a}"]`)?.focus({preventScroll:true});return}
   if(a==='shop'){void openSkinShop();return}

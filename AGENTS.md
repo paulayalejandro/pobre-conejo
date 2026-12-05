@@ -45,7 +45,7 @@ Sin paso de compilación y sin dependencias. El navegador carga scripts clásico
 7. **Obstáculos** (ver §4.3): `hzPos(h, t)` es una **función pura** del tiempo; `hits()` colisiones círculo/rectángulo; `addHz(k)` crea uno; `spot()` busca un hueco libre.
 8. **Flujo**: `start`, `restart`, `gameOver`, `die`, `stepB` (física y lógica de un conejo local), `tick(dt, now)` (bucle lógico).
 9. **Dibujo**: `draw()` y ayudantes; `drawScr()` actualiza el reloj/contador HTML sobre la pantalla.
-10. **HUD y menús**: `drawHud()` (barra superior), `screens` (HTML de cada pantalla superpuesta), `act()` (acciones de botones).
+10. **HUD y menús**: `drawHud()` (barra superior), `screens` (HTML de cada pantalla superpuesta), `act()` (acciones de botones). Las pantallas de Arcade (dos jugadores, online, sala, espera y resultados) usan botones grandes con dibujo (`tile()`, iconos en pixel art en `ICON`/`ico()`) y llevan el panel de ajustes de sonido `settingsBar()` (acciones `set-mus`/`set-sfx`, sincronizado con los botones de la barra por `setBtns()`).
 11. **Online**: `netCreate`, `netJoin`, `netIn` (leer al otro), `netOut` (publicar lo mío), `packB/applyB`, `packW/applyW`.
 12. **Bucle**: `requestAnimationFrame`; `dt` se limita a 33 ms.
 
