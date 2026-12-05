@@ -413,7 +413,10 @@ const sceneOf=w=>w.id==='bosque'?{bk:BK,fg:FG}:PCWorlds.paint(w);
 // Prepare the world's scenery and every hazard sprite at high resolution when the world is chosen,
 // so nothing is generated (canvas readback + Scale2x) in the middle of a game when a hazard first appears.
 function prewarm(w){const sc=sceneOf(w),imgs=[sc.bk,sc.fg,ARROW,BOLT,ICICLE,GEAR,METEOR,MINE.ice,MINE.rock,SAW,ANCH,LINK,CANNON,CANNON_L,CANNON_F,CANNON_FL,ballSpr(5,4),ballSpr(12,0),ballSpr(4,0)];
-  for(let r=6;r<=10;r++)imgs.push(orb(r,PAL.snow));for(const img of imgs)enlargeSprite(img)}
+  for(let r=6;r<=10;r++)imgs.push(orb(r,PAL.snow));
+  // Draw each sprite once (almost invisible, the next frame repaints everything) so the browser uploads it to the
+  // graphics card now; otherwise the first frame that shows a new hazard stalls while that happens.
+  cx.save();cx.globalAlpha=.01;for(const img of imgs){const e=enlargeSprite(img);cx.drawImage(e,0,0,2,2);cx.drawImage(img,0,0,2,2);cx.rotate(.3);cx.drawImage(e,0,0,2,2);cx.rotate(-.3)}cx.restore()}
 function drawWorldFx(){const vt=reducedMotion.matches?0:performance.now()/1000;
   for(const p of PL)if(p.cv){const d=p.cv>0?1:-1,off=((vt*p.cv)%6+6)%6;for(let x=p.x+5+off;x<p.x+p.w-6;x+=6){const ix=Math.round(x);box('#ffd23f',ix,p.y+1,1,1);box('#ffd23f',ix+d,p.y+2,1,1);box('#ffd23f',ix,p.y+3,1,1)}}
   if(WD.id==='nieve')for(let i=0;i<40;i++){const x=((i*71+vt*(10+i%5*4))%330)-5,y=((i*37+vt*(16+i%4*5))%175);box(i%6?'#ffffff':'#e3f2ff',Math.round(x),Math.round(y),i%7?1:2,i%7?1:2)}}
