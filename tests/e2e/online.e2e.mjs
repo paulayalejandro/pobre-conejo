@@ -46,6 +46,13 @@ try {
   await B.waitForFunction(() => /Alejandro/.test(document.querySelector('#ws')?.textContent || ''), null, { timeout: 5000 });
   step('los dos están en la sala');
 
+  await A.click('[data-a=hworld-luna]');
+  await B.waitForFunction(() => window.__PC.world === 'luna' && /Luna/.test(document.querySelector('#ws')?.textContent || ''), null, { timeout: 5000 });
+  assert.equal(await B.evaluate(() => localStorage.getItem('pc-world')), null);
+  step('el invitado ve el mundo que elige el anfitrión (Luna)');
+  await A.click('[data-a=hworld-bosque]');
+  await B.waitForFunction(() => window.__PC.world === 'bosque', null, { timeout: 5000 });
+
   await A.click('#go');
   await B.waitForFunction(() => window.__PC.G.ph === 'play', null, { timeout: 5000 });
   step('la partida empieza en los dos');

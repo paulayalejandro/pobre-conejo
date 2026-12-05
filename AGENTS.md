@@ -26,6 +26,7 @@ Sin paso de compilación y sin dependencias. El navegador carga scripts clásico
 |---|---|
 | `public/js/net.js` | `window.PCNet`: elige transporte y expone una API de "sala". |
 | `public/js/music.js` | `window.PCMusic`: música generada con WebAudio (canciones, secuenciador, remates). |
+| `public/js/worlds.js` | `window.PCWorlds`: mundos del Arcade (plataformas, física, calendario de obstáculos) y sus escenarios pintados en código. Ver §4.6. |
 | `public/js/arcade-wardrobe.js` | Catálogo de skins y perfiles locales de Arcade. |
 | `public/js/game.js` | El núcleo del juego dentro de un único bloque `{ … }` (ámbito léxico compartido, sin globales salvo `window.__PC` en depuración). |
 | `public/index.html` / `styles.css` | Marcado (cabecera, mueble de la máquina, canvas, superposiciones, ayuda) y estilos. |
@@ -40,7 +41,7 @@ Sin paso de compilación y sin dependencias. El navegador carga scripts clásico
 3. **Escenario**: se pre-renderiza una vez en dos capas: `BK` (cielo, nubes, montañas, árboles de fondo, arbustos) y `FG` (copa, troncos, suelo, plataformas). Las sierras y flechas se dibujan **entre** ambas capas para que entren en troncos y suelo.
 4. **Sonido y música**: `tone()`/`sfx()` efectos con WebAudio. La música está en `public/js/music.js` (`window.PCMusic`); `game.js` solo llama a `music()` cada fotograma (pasa escena, zanahorias, peligro y `G.q`), `sting(récord)` al acabar y `PCMusic.cont` al seguir. Ver §4.5. Botones Música/Efectos (y tecla M) guardados en `localStorage` (`pc-music`, `pc-sfx`). Sin archivos de audio.
 5. **Entrada**: `keys` por `KeyboardEvent.code` + botones táctiles (`TL/TR/TJ/TD`); conjuntos `KS.wasd`, `KS.arr`, `KS.all`.
-6. **Estado**: `G` (partida) y `B` (dos conejos). Campos clave de `G`: `ph` (`menu|lobby|play|over`), `kind` (`solo|coop|vs`), `gt` (tiempo de juego), `q` (número de partida), `hz` (obstáculos), `lv` (índice en `SCHED`), `sc` ([zanahorias P1, P2]), `car`/`gd` (zanahoria / dorada), `endAt`. Conejo: `x,y` (pies), `mode` (0 vivo, 1 golpeado cayendo, 2 en burbuja), `loc` (lo controla este ordenador), `act` (participa), `inv` (invulnerable, s).
+6. **Estado**: `G` (partida) y `B` (dos conejos). Campos clave de `G`: `ph` (`menu|lobby|play|over`), `kind` (`solo|coop|vs`), `gt` (tiempo de juego), `q` (número de partida), `hz` (obstáculos), `lv` (índice en el calendario `WD.sched`), `sc` ([zanahorias P1, P2]), `car`/`gd` (zanahoria / dorada), `endAt`. Conejo: `x,y` (pies), `mode` (0 vivo, 1 golpeado cayendo, 2 en burbuja), `loc` (lo controla este ordenador), `act` (participa), `inv` (invulnerable, s).
 7. **Obstáculos** (ver §4.3): `hzPos(h, t)` es una **función pura** del tiempo; `hits()` colisiones círculo/rectángulo; `addHz(k)` crea uno; `spot()` busca un hueco libre.
 8. **Flujo**: `start`, `restart`, `gameOver`, `die`, `stepB` (física y lógica de un conejo local), `tick(dt, now)` (bucle lógico).
 9. **Dibujo**: `draw()` y ayudantes; `drawScr()` actualiza el reloj/contador HTML sobre la pantalla.
@@ -59,7 +60,7 @@ Formatos (cambiar uno obliga a cambiar `pack*` y `apply*` a la vez y a actualiza
 
 | Quién | Presencia |
 |---|---|
-| Anfitrión | `{r:'h', nm, b, sv, w:{bk, mg, ph, k, q, cn, cp, shop, next, gt, s:[s0,s1], c:[id,x,y]\|0, g:[id,x,y,u]\|0, h:[[id,k,t0,a,b,c,d],…]}}` |
+| Anfitrión | `{r:'h', nm, b, sv, w:{wd, bk, mg, ph, k, q, cn, cp, shop, next, gt, s:[s0,s1], c:[id,x,y]\|0, g:[id,x,y,u]\|0, h:[[id,k,t0,a,b,c,d],…]}}` |
 | Invitado | `{r:'g', nm, b, cl:[idZanahoria, idDorada], rq, q, sv, ct, cn, shop, ready, bk, pd, tk}` (`rq` sube al pedir revancha; `q` = partida que cree estar jugando; `sv` sube cada vez que revienta la burbuja del otro; `ct` sube al pagar para seguir; `cn` = continuación que cree estar jugando; `bk`/`pd` su copia del banco y su cambio pendiente, `tk` identificador de esta sesión para la fusión) |
 | Conejo `b` | `[x, y, dir, fotograma, mode, invulnerable?1:0, skinId] (0 u omitido = clásico)` |
 
@@ -93,8 +94,14 @@ Todos avisan antes: flechas con un triángulo rojo arriba (0,6 s), el resto con 
 | 2 | Mina de pinchos | `a,b` inicio, `c,d` velocidad | Rebota en los límites de la arena. |
 | 3 | Maza giratoria | `a` ángulo, `b` vel. angular, `c,d` ancla | Bola de radio 12 en una cadena de radio 50. Anclas aleatorias entre (96,64), (128,84), (160,64), (192,84) y (224,64). Se elige un ancla libre mientras queden disponibles. |
 | 4 | Cañón | `a` lado (−1/1), `b` altura, `c` periodo, `d` velocidad | En un tronco; dispara bolas horizontales cada 2,6 s; destella antes de disparar. |
+| 5 | Prensa (Fábrica) | `a` x, `b` superficie donde golpea, `c` periodo | Baja del techo hasta la primera plataforma (o el suelo) bajo ella; tiembla y marca en rojo 0,8 s antes de caer. Debajo de esa plataforma se está a salvo. Choca como rectángulos (`s.r`). |
+| 6 | Engranaje rodante (Fábrica) | `a` x inicial, `c` velocidad | Rueda por el suelo y rebota en las columnas. |
+| 7 | Bola de nieve (Nieve) | `a` x inicial, `c` velocidad | Rueda dando botes por el suelo; crece de radio 6 a 10 en 32 s. |
+| 8 | Ventisca (Nieve) | `a` sentido, `c` periodo | No mata: cada `c` s sopla 3 s y empuja a los conejos 62 px/s; avisa 1,2 s antes con flechas en el lado del que viene. |
+| 9 | Meteorito (Luna) | `a` x de salida arriba, `b` x de impacto | Sustituye a las flechas en la Luna (mismo ritmo y límite). Avisa 1 s con una mira en el suelo y la trayectoria; cae en diagonal en 1,25 s. |
+| 10 | Láser (Luna) | `a` altura, `c` periodo | Cruza la arena entera durante 0,7 s; parpadea 1 s antes. Alturas pensadas para dar a quien está de pie: suelo, 94, 116 y 64. |
 
-`n` = zanahorias (las del jugador en solitario; la suma de ambos en dos jugadores). Calendario `SCHED` de obstáculos permanentes por zanahorias: 5 sierra · 14 mina · 24 maza · 34 mina · 44 cañón · 54 sierra (sentido contrario) · 64 cañón · 74 mina · 86 maza · 98 cañón · 110 mina · 122 cañón · 134 mina; después, uno más cada 12 (mina y cañón alternos). Estas cifras son estimaciones a partir de vídeos, no las del original.
+`n` = zanahorias (las del jugador en solitario; la suma de ambos en dos jugadores). Calendario del Bosque (`sched` en `worlds.js`; los otros mundos en §4.6) de obstáculos permanentes por zanahorias: 5 sierra · 14 mina · 24 maza · 34 mina · 44 cañón · 54 sierra (sentido contrario) · 64 cañón · 74 mina · 86 maza · 98 cañón · 110 mina · 122 cañón · 134 mina; después, uno más cada 12 (mina y cañón alternos). Estas cifras son estimaciones a partir de vídeos, no las del original.
 
 ### 4.4 Modos y fin de partida
 - **Solo**: un golpe y fin.
@@ -114,6 +121,18 @@ Todos avisan antes: flechas con un triángulo rojo arriba (0,6 s), el resto con 
 - **Peligro** (algún conejo caído o en burbuja): un filtro paso bajo apaga la mezcla y suenan un latido, una sirena aguda y charles a semicorcheas.
 - **Remates**: fanfarria en Do mayor si hay récord nuevo (`saveBest()` devuelve si lo hubo); si no, caída triste en La menor. Arpegio ascendente al pagar para seguir.
 - **Escribir música**: cada canción en `SONGS` tiene acordes (`'Am F C G'`, uno por compás) y melodía en texto, un compás por `|` con 8 corcheas: nota (`a4`, `c#5`, `bb4`), `.` silencio, `-` alarga, `e5_g5` dos semicorcheas. Si las longitudes no cuadran, el script lanza un error al cargarse.
+
+### 4.6 Mundos del Arcade (`worlds.js`)
+Se elige mundo en la pantalla de Arcade (se guarda en `pc-world` y vale para un jugador y para dos en el mismo ordenador) y, online, en la sala del anfitrión: el anfitrión publica `wd` (índice en `PCWorlds.list`) y el invitado lo aplica sin cambiar su propia elección. Récords por mundo: `pc-best-<modo>` en el Bosque (los de siempre) y `pc-best-<modo>-<mundo>` en los demás. Cada mundo define plataformas (`pl`, `cv` = cinta transportadora en px/s), física (`phys`: gravedad, salto, aceleración en suelo y aire, caída máxima, recorte del salto), calendario (`sched`, y `after` para los alternos a partir del último), el obstáculo que cae (`faller`) y el aspecto de las minas.
+
+| Mundo | Mecánica | Obstáculos propios | Calendario (zanahorias) |
+|---|---|---|---|
+| Bosque | — | flechas, sierra, mina, maza, cañón | §4.3 |
+| Fábrica | cintas que arrastran (±30–38 px/s) | tornillos que caen (como las flechas), prensa, engranaje | 5 prensa · 14 engranaje · 24 sierra · 34 prensa · 44 cañón · 54 engranaje · 64 prensa · 74 mina · 86 sierra · 98 prensa · 110 cañón · 122 engranaje · 134 prensa |
+| Nieve | hielo: aceleración 430 en suelo (resbala al arrancar y al frenar) | carámbanos que caen, bola de nieve, ventisca | 5 bola · 12 ventisca · 20 mina de hielo · 30 bola · 40 maza · 50 ventisca · 60 mina · 72 bola · 84 cañón · 96 mina · 108 bola · 120 maza |
+| Luna | gravedad 470, salto −285 (unos 85 px), caída máxima 230 | meteoritos (en vez de flechas), láser, minas de roca | 5 láser · 14 mina · 24 láser · 34 sierra · 44 mina · 54 láser · 64 maza · 74 mina · 86 láser · 98 sierra · 110 mina |
+
+Los temas recuerdan a los mundos del juego original (Bosque, Fábrica, Nieve y Luna, según su ficha en las tiendas y en Poki), pero los obstáculos, mecánicas, plataformas y dibujos son diseño propio. Para añadir un mundo: entrada en `PCWorlds.list` y su función de pintado en `worlds.js`; si trae obstáculos nuevos, sigue la norma de §6.
 
 ## 5. Decisiones tomadas (y por qué)
 
@@ -156,7 +175,7 @@ Todos avisan antes: flechas con un triángulo rojo arriba (0,6 s), el resto con 
 
 Propuestas surgidas del desarrollo y del juego original. **Confirmar prioridades con Alejandro y Paula antes de empezar una grande.**
 
-- [ ] **Más mundos del original**: Fábrica (llaves inglesas que caen, electricidad), Nieve (carámbanos, copos gigantes) y Luna (gravedad baja, asteroides, alienígenas), con récord por mundo y selector.
+- [x] **Más mundos**: Fábrica, Nieve y Luna con diseño propio, récord por mundo y selector (§4.6). Pendiente: música y modo historia por mundo.
 - [ ] **Enemigo grande azul con dientes** que aparece en partidas largas del original (falta estudiar cómo se mueve).
 - [ ] Decidir si el precio de seguir debe subir en cada continuación de una misma partida (ahora siempre 100).
 - [ ] **Pantalla de resultados como la del original**: zanahorias y tiempo, con insignia de récord nuevo.
@@ -169,7 +188,7 @@ Propuestas surgidas del desarrollo y del juego original. **Confirmar prioridades
 
 ## 9. Glosario rápido
 
-`G` estado de la partida (`cn` continuaciones, `banked` zanahorias ya guardadas) · `BANK` banco común (copia de este ordenador) · `PEND` cambio del banco desde la última sesión online · `B` conejos · `hz` obstáculos · `gt` tiempo de juego · `q` número de partida (cambia en cada revancha) · `NET` estado de red (`role` `h` anfitrión / `g` invitado, `off` desfase de reloj, `cl` reclamaciones, `rq` peticiones de revancha) · `SCHED` calendario de obstáculos · `spot()` hueco libre · `PCNet` capa de transporte.
+`G` estado de la partida (`cn` continuaciones, `banked` zanahorias ya guardadas) · `BANK` banco común (copia de este ordenador) · `PEND` cambio del banco desde la última sesión online · `B` conejos · `hz` obstáculos · `gt` tiempo de juego · `q` número de partida (cambia en cada revancha) · `NET` estado de red (`role` `h` anfitrión / `g` invitado, `off` desfase de reloj, `cl` reclamaciones, `rq` peticiones de revancha) · `WD` mundo actual y `WORLDS` lista de mundos (`sched` calendario de obstáculos de cada uno) · `spot()` hueco libre · `PCNet` capa de transporte.
 
 ## 10. Modo historia
 
