@@ -103,7 +103,13 @@ try {
   await A.waitForFunction(score => window.PCArcade.read()[0].balance === score, scores[0]);
   await B.waitForFunction(score => window.PCArcade.read()[0].balance === score, scores[1]);
   step('cada jugador cobra solamente su puntuación al terminar');
+  await A.click('[data-a=shop]');
+  await B.waitForFunction(() => /tienda/.test(document.querySelector('#round-status')?.textContent));
   await B.click('[data-a=cont]');
+  await A.waitForFunction(() => window.__PC.NET.next?.action === 'cont');
+  assert.equal(await bankOf(A), bank, 'la continuación espera a que se cierre la tienda');
+  assert.equal(await A.locator('.arcade-shop').isVisible(), true);
+  await A.click('[data-a=shop-back]');
   await A.waitForFunction(() => window.__PC.G.ph === 'play', null, { timeout: 5000 });
   await B.waitForFunction(() => window.__PC.B[1].mode === 0 && window.__PC.G.ph === 'play', null, { timeout: 5000 });
   bank = await paid(bank);
@@ -133,8 +139,29 @@ try {
   await bothDie();
   assert.equal(await A.isDisabled('[data-a=cont]'), true);
   assert.equal(await B.isDisabled('[data-a=cont]'), true); step('sin 100 zanahorias no se puede seguir');
+  await Promise.all([A.click('[data-a=shop]'), B.click('[data-a=shop]')]);
+  for (const p of [A,B]) {
+    assert.equal(await p.locator('[data-a=profile-1]').count(), 0, 'online solo presenta el perfil del jugador local');
+    await p.locator('.shop-collection summary').click();
+    await p.click('[data-a=equip-0]');
+    await p.waitForFunction(() => PCArcade.read()[0].equipped === 0);
+  }
+  await A.waitForFunction(() => window.__PC.NET.otherShopping === true);
+  await A.click('[data-a=again]');
+  await B.waitForFunction(() => window.__PC.NET.nextAction === 'again');
+  assert.equal(await A.evaluate(() => window.__PC.G.ph), 'over');
+  assert.equal(await B.locator('.arcade-shop').isVisible(), true);
+  await B.click('[data-a=shop-back]');
+  for (const p of [A,B]) {
+    await p.waitForFunction(() => window.__PC.G.ph === 'play' && window.__PC.B.every(b => b.skin === 0));
+    assert.equal(await p.evaluate(() => window.__PC.NET.code), code);
+  }
+  step('los dos pasan por la tienda y vuelven a jugar con sus skins en la misma sala');
+
+  await bothDie();
+  await B.click('[data-a=shop]');
   await B.click('[data-a=again]');
-  await A.waitForFunction(() => window.__PC.G.ph === 'play', null, { timeout: 5000 }); step('revancha pedida por el invitado');
+  await A.waitForFunction(() => window.__PC.G.ph === 'play', null, { timeout: 5000 }); step('revancha pedida por el invitado desde la tienda');
 
   await B.close();
   await A.waitForFunction(() => /se ha ido/.test(document.querySelector('#toast').textContent), null, { timeout: 8000 });
