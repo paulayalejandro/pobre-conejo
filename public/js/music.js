@@ -1,12 +1,18 @@
 /* Pobre Conejo · música chiptune generada en vivo con WebAudio (sin archivos de audio).
    window.PCMusic, lo usa game.js:
-     update(ctx, on, {scene:'menu'|'play'|'over', n, danger, seed})  cada fotograma
+     update(ctx, on, {scene:'menu'|'play'|'over', n, danger, seed, world})  cada fotograma
      setOn(ctx, on)        botón Música / tecla M (fundido)
      end(ctx, on, record)  remate al acabar (fanfarria si hay récord nuevo)
      cont(ctx, on)         remate al pagar para seguir
    Pistas: menú «Madriguera» y cuatro actos que cambian con las zanahorias
    (0 «Pradera nerviosa» o «Brincos», alternas por partida · 20 «Tormenta» ·
    50 «Frenesí» · 90 «Última zanahoria», que sube de tono en cada vuelta).
+   Cada mundo nuevo tiene su música, con su propio kit de batería, timbres y ambiente:
+   Fábrica «Cadena de montaje» → 30 «Turno de noche» (metal, vapor), Nieve «Copos» →
+   30 «Ventisca» (cascabeles, campanitas, viento), Luna «Mar de la Tranquilidad» →
+   30 «Lluvia de meteoritos» (sintes con deslizamiento, eco largo, sónar). Desde 80
+   zanahorias la segunda canción sube de tono en cada vuelta. En el menú de Arcade y en
+   la sala suena la primera canción del mundo elegido.
    Dentro de cada acto las capas entran por intensidad (bajo y batería → arpegio
    y caja → melodía → colchón, contramelodía y platillos). Los cambios de acto
    esperan al final de una frase de 4 compases y llevan redoble. Con un conejo
@@ -63,9 +69,12 @@ const BASS = {
   bounce: i => i % 2 ? null : [0, 0, 12, 0, 0, 12, 7, 12][i >> 1],
   drive: i => i % 2 ? null : [0, 0, 0, 12, 0, 0, 7, 12][i >> 1],
   gallop: i => [0, null, 12, 7][i % 4],
+  pump: i => i % 2 ? null : [0, 0, 12, 0, 0, 0, 10, 12][i >> 1],
+  float: i => i % 8 ? null : [0, 7][i >> 3],
+  octs: i => i % 2 ? null : (i >> 1) % 2 ? 12 : 0,
   epic: i => i % 2 ? null : [0, 12, 0, 12, 0, 12, 7, 10][i >> 1],
 };
-const ARP = { up: [0, 1, 2, 1], climb: [0, 1, 2, 3, 4, 3, 2, 1], wide: [0, 2, 4, 2, 1, 3, 5, 3] };
+const ARP = { up: [0, 1, 2, 1], climb: [0, 1, 2, 3, 4, 3, 2, 1], wide: [0, 2, 4, 2, 1, 3, 5, 3], machine: [0, 0, 1, 0, 2, 0, 1, 0] };
 const SONGS = {
   menu: {
     bpm: 108, up: 0, tr: 0, bass: 'walk', arp: 'up', ar: 2, lead: .25, cnt: false,
@@ -134,12 +143,107 @@ const SONGS = {
     },
   },
 };
+/* Canciones de los mundos nuevos. Campos extra: kit (batería), bw/bv (onda y volumen del bajo),
+   aw/av (arpegio), lv (volumen de la melodía), vib, glide (desliza entre notas), send (eco),
+   fb (realimentación del eco), bell (campanita una octava arriba), pad/pw/pv (colchón desde el
+   nivel 1), amb (ambiente: steam, wind, space). */
+Object.assign(SONGS, {
+  fab1: { // «Cadena de montaje», Mi menor: riff mecánico, notas repetidas
+    bpm: 132, up: 10, tr: 0, bass: 'pump', bw: .5, bv: .17, arp: 'machine', ar: 1, lead: .125, vib: false, send: .25, cnt: true, kit: 'metal', amb: 'steam',
+    k: 'x.......x.......', k2: 'x.x.....x.x.....', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.',
+    form: 'AABA', parts: {
+      A: part('Em Em C D Em Em C B', `
+        e5 . e5 . g5 . e5 . | b5 . a5 . g5 . f#5 . | e5 . e5 . g5 . c6 . | b5 - a5 - f#5 - d5 . |
+        e5 . e5 . g5 . b5 . | e6 . d6 . b5 . g5 . | a5 . g5 . e5 . c5 . | d#5 - f#5 - b5 - . .`),
+      B: part('Am Am Em Em C D B B', `
+        a4 a4 c5 a4 e5 - d5 c5 | b4 - a4 - e4 - . . | g4 g4 b4 g4 e5 - f#5 g5 | f#5 - e5 - b4 - . . |
+        c5 c5 e5 c5 g5 - a5 g5 | f#5 - d5 - a5 - f#5 - | d#5 - f#5 - b5 - a5 - | g5 - f#5 - d#5 - b4 .`),
+    },
+  },
+  fab2: { // «Turno de noche», Sol menor: más rápida, martillo y vapor
+    bpm: 150, up: 10, tr: 0, bass: 'pump', bw: .5, bv: .17, arp: 'machine', ar: 1, lead: .25, vib: false, send: .3, cnt: true, kit: 'metal', amb: 'steam',
+    k: 'x...x...x...x...', k2: 'x...x...x...x.xx', s: '....x.......x...', h: 'x.xxx.xxx.xxx.xx',
+    form: 'AB', parts: {
+      A: part('Gm Gm Eb F Gm Gm Eb D', `
+        g4 . bb4 . d5 . g5 . | f5 . d5 . bb4 . a4 . | g4 . bb4 . eb5 . g5 . | f5 - eb5 - d5 - c5 . |
+        d5 . g5 . bb5 . d6 . | c6 . bb5 . a5 . g5 . | bb5 . g5 . eb5 . g5 . | f#5 - - - a5 - d5 .`),
+      B: part('Cm D Gm Gm Eb F D D', `
+        eb5 - g5 - c6 - bb5 - | a5 - f#5 - d5 - . . | g5 - bb5 - d6 - c6 bb5 | a5 - g5 - d5 - . . |
+        eb5 - g5 - bb5 - c6 - | d6 - c6 - a5 - f5 - | f#5 - a5 - d6 - c6 - | a5 - f#5 - d5 - . .`),
+    },
+  },
+  nie1: { // «Copos», Mi menor: caja de música con campanitas y cascabeles
+    bpm: 116, up: 10, tr: 0, bass: 'walk', arp: 'up', ar: 2, aw: 'triangle', av: .035, lead: 'triangle', lv: .09, bell: true, send: .55, cnt: false,
+    kit: 'bells', amb: 'wind', pad: true, pw: 'triangle', pv: .018, sv: .25,
+    k: 'x.......x.......', k2: 'x.....x.x.......', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.',
+    form: 'AABA', parts: {
+      A: part('Em C G D Em C D B', `
+        b5 - g5 - e5 - g5 - | c6 - - - g5 - e5 - | d6 - b5 - g5 - b5 - | a5 - - - f#5 - d5 - |
+        e5 - g5 - b5 - e6 - | e6 - d6 - c6 - b5 - | a5 - f#5 - d5 - f#5 - | b5 - - - - - . .`),
+      B: part('Am D G C Am B Em Em', `
+        c6 - b5 - a5 - e5 - | f#5 - a5 - d6 - c6 - | b5 - - - g5 - d5 - | e5 - g5 - c6 - - - |
+        a5 - c6 - e6 - d6 - | d#6 - - - b5 - f#5 - | g5 - f#5 - e5 - b4 - | e5 - - - - - . .`),
+    },
+  },
+  nie2: { // «Ventisca», Si menor: rachas de viento y cascabeles a toda prisa
+    bpm: 146, up: 10, tr: 0, bass: 'drive', arp: 'climb', ar: 1, aw: .25, lead: 'triangle', lv: .09, bell: true, send: .5, cnt: true, kit: 'bells', amb: 'wind',
+    k: 'x...x...x...x...', k2: 'x...x...x...x.x.', s: '....x.......x...', h: 'xxxxxxxxxxxxxxxx',
+    form: 'AB', parts: {
+      A: part('Bm G D A Bm G A F#', `
+        f#5 - - - b5 - a5 f#5 | g5 - - - d5 - b4 - | a5 - - - d6 - c#6 a5 | e5 - - - c#5 - a4 - |
+        b4 - d5 - f#5 - b5 - | d6 - c#6 - b5 - g5 - | a5 - c#6 - e6 - d6 c#6 | a#5 - - - f#5 - c#5 .`),
+      B: part('Em F# Bm Bm G A F# F#', `
+        e5 - g5 - b5 - - . | a#5 - c#6 - f#5 - - . | d6 - c#6 - b5 - f#5 - | - - - - d5 c#5 b4 . |
+        b4 - d5 - g5 - b5 - | c#6 - - - a5 - e5 - | f#5 - a#5 - c#6 - f#6 - | e6 - c#6 - a#5 - f#5 .`),
+    },
+  },
+  lun1: { // «Mar de la Tranquilidad», escrita en La menor y tocada en Fa# menor: flota, batería a medio tiempo
+    bpm: 108, up: 8, tr: -3, bass: 'float', bw: 'sine', bv: .24, arp: 'wide', ar: 2, aw: 'sine', av: .03, lead: 'sine', lv: .08, glide: true, send: .7, fb: .5, cnt: false,
+    kit: 'space', amb: 'space', pad: true, pw: 'triangle', pv: .013,
+    k: 'x.........x.....', k2: 'x.........x...x.', s: '........x.......', h: '..x...x...x...x.',
+    form: 'AB', parts: {
+      A: part('Am7 Fmaj7 Dm7 Esus4 Am7 Fmaj7 G E', `
+        e5 - - - - - a5 - | g5 - - - e5 - c5 - | f5 - - - a5 - c6 - | b5 - - - - - . . |
+        c6 - - - b5 - a5 - | g5 - - - - - e5 - | d5 - g5 - b5 - d6 - | g#5 - - - - - . .`),
+      B: part('Dm7 G Cmaj7 Fmaj7 Dm7 E Am7 Am7', `
+        a5 - - - f5 - d5 - | b5 - - - d6 - b5 - | e6 - - - - - b5 - | a5 - - - - - . . |
+        f5 - a5 - c6 - f6 - | e6 - - - d6 - b5 - | c6 - - - a5 - e5 - | - - - - - - . .`),
+    },
+  },
+  lun2: { // «Lluvia de meteoritos», escrita en La menor y tocada en Do menor: arpegios de ordenador
+    bpm: 136, up: 10, tr: 3, bass: 'octs', bw: 'sine', bv: .24, arp: 'climb', ar: 1, lead: .25, lv: .06, glide: true, send: .6, fb: .48, cnt: true,
+    kit: 'space', amb: 'space', pad: true, pv: .011,
+    k: 'x...x...x...x...', k2: 'x...x...x..xx...', s: '....x.......x...', h: 'x.x.x.x.x.x.x.x.',
+    form: 'AB', parts: {
+      A: part('Am F G Em Am F E E', `
+        a5 - e5 - a5 - c6 - | a5 - f5 - c6 - - - | b5 - g5 - d6 - b5 - | g5 - - - e5 - - - |
+        a5 - c6 - e6 - c6 - | f6 - e6 - c6 - a5 - | g#5 - b5 - e6 - d6 - | b5 - g#5 - e5 - . .`),
+      B: part('Dm Am F G Dm E Am Am', `
+        d6 - - - a5 - f5 - | e6 - - - c6 - a5 - | f5 - a5 - c6 - f6 - | d6 - - - b5 - g5 - |
+        f5 - a5 - d6 - f6 - | e6 - - - g#5 - b5 - | a5 - - - e5 - c6 - | a5 - - - - - . .`),
+    },
+  },
+});
+SONGS.fab3 = { ...SONGS.fab2, bpm: 162, up: 6, mod: [0, 1, 3] };
+SONGS.nie3 = { ...SONGS.nie2, bpm: 156, up: 6, mod: [0, 2, 3] };
+SONGS.lun3 = { ...SONGS.lun2, bpm: 146, up: 6, mod: [0, 2, 5] };
+
 const ACTS = [[90, 'a4'], [50, 'a3'], [20, 'a2']];
-const actOf = (n, seed) => { for (const [f, s] of ACTS) if (n >= f) return s; return seed % 2 ? 'a1b' : 'a1'; };
-const actFrom = s => ({ a4: 90, a3: 50, a2: 20 })[s] || 0;
-function levelOf(song, n) {
+const WORLD_ACTS = {
+  fabrica: [[80, 'fab3'], [30, 'fab2'], [0, 'fab1']],
+  nieve: [[80, 'nie3'], [30, 'nie2'], [0, 'nie1']],
+  luna: [[80, 'lun3'], [30, 'lun2'], [0, 'lun1']],
+};
+function actOf(n, seed, world) {
+  for (const [f, s] of WORLD_ACTS[world] || ACTS) if (n >= f) return s;
+  return seed % 2 ? 'a1b' : 'a1';
+}
+const FROM = { a4: 90, a3: 50, a2: 20, fab3: 80, fab2: 30, nie3: 80, nie2: 30, lun3: 80, lun2: 30 };
+const actFrom = s => FROM[s] || 0;
+function levelOf(song, n, menu) {
   if (song === 'menu') return 3;
-  if (song === 'a1' || song === 'a1b') return n < 2 ? 0 : n < 6 ? 1 : n < 12 ? 2 : 3;
+  if (menu) return 2; // vista previa del mundo en el menú de Arcade
+  if (!actFrom(song)) return n < 2 ? 0 : n < 6 ? 1 : n < 12 ? 2 : 3;
   const d = n - actFrom(song);
   return d < 4 ? 1 : d < 10 ? 2 : 3;
 }
@@ -177,7 +281,8 @@ function pulse(d) {
 function voice(t, m, dur, o) {
   const ac = M.ac, os = ac.createOscillator(), g = ac.createGain(), f = mf(m);
   if (typeof o.w === 'number') os.setPeriodicWave(pulse(o.w)); else os.type = o.w;
-  os.frequency.setValueAtTime(f, t);
+  if (o.from && o.from !== m) { os.frequency.setValueAtTime(mf(o.from), t); os.frequency.exponentialRampToValueAtTime(f, t + .07); }
+  else os.frequency.setValueAtTime(f, t);
   if (o.det) os.detune.setValueAtTime(o.det, t);
   const a = o.a || .005, r = o.r || .06, v = o.v, sus = o.sus == null ? .6 : o.sus, end = t + dur + r;
   if (o.vib && dur > .2) {
@@ -209,40 +314,66 @@ const snare = (t, v = .3) => { noise(t, .15, v, 'bandpass', 1900, .9); drop(t, 2
 const hat = (t, v = .06, open) => noise(t, open ? .18 : .035, v, 'highpass', 7500);
 const crash = (t, v = .15) => noise(t, 1.2, v, 'highpass', 4200);
 const tom = (t, f, v = .35) => drop(t, f, f * .55, .16, v);
+const clank = (t, v) => { drop(t, 1650, 1600, .12, v, 'square'); drop(t, 2470, 2400, .09, v * .7, 'triangle'); };
+const jingle = (t, v) => { for (let k = 0; k < 3; k++) noise(t + k * .018, .03, v * (1 - k * .2), 'highpass', 6500); };
+const zap = (t, v) => { drop(t, 1800, 180, .14, v * .35, 'square'); noise(t, .1, v * .4, 'bandpass', 2500, 2); };
+function sweep(t, dur, v, f0, f1) { // ráfaga de viento: ruido con filtro que sube y baja
+  const ac = M.ac, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = M.noise; s.loop = true; f.type = 'bandpass'; f.Q.value = 1.2;
+  f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur * .5); f.frequency.exponentialRampToValueAtTime(f0, t + dur);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + dur * .5); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  s.connect(f); f.connect(g); g.connect(M.in); s.start(t); s.stop(t + dur + .05);
+}
+// kits de batería: bombo, caja y charles
+const KITS = {
+  std: { k: kick, s: snare, h: hat },
+  metal: { k: (t, v) => drop(t, 190, 48, .11, v), s: (t, v) => { noise(t, .08, v * .9, 'bandpass', 3200, 6); clank(t, v * .45); }, h: (t, v) => noise(t, .02, v * 1.1, 'highpass', 9500) },
+  bells: { k: (t, v) => drop(t, 120, 45, .18, v * .75), s: (t, v) => noise(t, .22, v * .6, 'bandpass', 1300, .6), h: (t, v) => jingle(t, v) },
+  space: { k: (t, v) => drop(t, 95, 34, .32, v), s: zap, h: (t, v) => drop(t, 5200, 4800, .03, v * .5) },
+};
 
 /* ---------- secuenciador ---------- */
 function stepAt(t) {
   const S = SONGS[M.cur], P = S.parts[S.form[M.pi]], bar = M.bar, i = M.step, ch = P.ch[bar], lv = M.lvl, sp = M.sp;
   const tr = S.tr + (S.mod ? S.mod[M.loop % S.mod.length] : 0);
-  const fill = bar % 4 === 3 && i >= 12 && M.want !== M.cur && M.scene === 'play';
-  if (i === 0 && M.big) { crash(t, .17); kick(t, .7); M.big = false; }
+  const fill = bar % 4 === 3 && i >= 12 && M.want !== M.cur && M.scene === 'play', K = KITS[S.kit] || KITS.std;
+  if (i === 0 && M.big) { crash(t, .17); K.k(t, .7); M.big = false; }
   else if (i === 0 && bar === 0 && lv >= 3 && M.cur !== 'menu') crash(t, .11);
   // batería
-  if (fill) { snare(t, .16 + .05 * (i - 12)); tom(t, [220, 180, 150, 120][i - 12]); }
+  if (fill) { K.s(t, .16 + .05 * (i - 12)); tom(t, [220, 180, 150, 120][i - 12]); }
   else {
-    if (S.k[i] === 'x' || (lv >= 3 && S.k2[i] === 'x')) kick(t, M.cur === 'menu' ? .4 : .6);
-    if (lv >= 1 && S.s[i] === 'x') snare(t, S.sv || .3);
-    if (S.h[i] === 'x' || (lv >= 3 && M.cur !== 'menu') || M.dg) hat(t, i % 4 === 0 ? .075 : .045, i === 14 && lv >= 2);
+    if (S.k[i] === 'x' || (lv >= 3 && S.k2[i] === 'x')) K.k(t, M.cur === 'menu' ? .4 : .6);
+    if (lv >= 1 && S.s[i] === 'x') K.s(t, S.sv || .3);
+    if (S.h[i] === 'x' || (lv >= 3 && M.cur !== 'menu') || M.dg) K.h(t, i % 4 === 0 ? .075 : .045, i === 14 && lv >= 2);
   }
+  // ambiente de cada mundo
+  if (S.amb === 'steam') { if (lv >= 2 && bar % 2 === 1 && i === 10) noise(t, .5, .07, 'bandpass', 650, .7); if (lv >= 1 && i === 6) clank(t, .09); }
+  if (S.amb === 'wind') {
+    if (lv >= 1 && bar % 4 === 0 && i === 0) sweep(t, sp * 64, .06, 280, 1500);
+    if (lv >= 1 && i % 4 === 2 && Math.random() < .3) voice(t, ch.v[(Math.random() * 3) | 0] + tr + 24, sp * 6, { w: 'sine', v: .022, sus: .15, send: .6, r: .3 });
+  }
+  if (S.amb === 'space' && bar % 2 === 0 && i === 6) voice(t, ch.v[0] + tr + 24, .25, { w: 'sine', v: .035, sus: .1, send: .9 });
   // latido y sirena cuando hay un conejo caído
   if (M.dg) { if (i === 3 || i === 11) kick(t, .38); if (i % 4 === 2) voice(t, ch.v[0] + tr + 24, sp * 1.2, { w: .125, v: .025, sus: .3 }); }
   // bajo
   const bo = BASS[S.bass](i);
-  if (bo != null) voice(t, ch.b + tr + bo, sp * (S.bass === 'walk' ? 3.4 : 1.7), { w: 'triangle', v: .3, sus: .85, r: .03 });
+  if (bo != null) voice(t, ch.b + tr + bo, sp * (S.bass === 'walk' ? 3.4 : S.bass === 'float' ? 7.5 : 1.7), { w: S.bw || 'triangle', v: S.bv || .3, sus: .85, r: .03 });
   // arpegio
   if (lv >= 1 && i % S.ar === 0) {
     const k = ARP[S.arp][(i / S.ar) % ARP[S.arp].length], L = ch.v.length;
-    voice(t, ch.v[k % L] + 12 * Math.floor(k / L) + tr + 12, sp * S.ar * .8, { w: .125, v: .03, sus: .35 });
+    voice(t, ch.v[k % L] + 12 * Math.floor(k / L) + tr + 12, sp * S.ar * .8, { w: S.aw || .125, v: S.av || .03, sus: .35 });
   }
   // melodía (con eco y vibrato) y contramelodía una octava abajo
   const nt = P.mel[bar][i];
   if (lv >= 2 && nt) {
-    voice(t, nt.m + tr, sp * nt.len * .95, { w: S.lead, v: .065, vib: true, send: .45, sus: .7 });
+    voice(t, nt.m + tr, sp * nt.len * .95, { w: S.lead, v: S.lv || .065, vib: S.vib !== false, send: S.send ?? .45, sus: .7, from: S.glide ? M.prev : 0 });
+    if (S.bell) voice(t, nt.m + tr + 12, sp * nt.len * .6, { w: 'sine', v: .025, sus: .3, send: .4 });
+    M.prev = nt.m + tr;
     if (lv >= 3 && S.cnt) voice(t, nt.m + tr - 12, sp * nt.len * .9, { w: .5, v: .028, sus: .6 });
   }
   // colchón de acordes
-  if (lv >= 3 && i === 0) for (const m of ch.v.slice(0, 3)) for (const det of [-9, 9])
-    voice(t, m + tr, sp * 15.5, { w: 'sawtooth', v: .013, a: .25, sus: .8, r: .2, det, dst: M.padf });
+  if ((lv >= 3 || (S.pad && lv >= 1)) && i === 0) for (const m of ch.v.slice(0, 3)) for (const det of [-9, 9])
+    voice(t, m + tr, sp * 15.5, { w: S.pw || 'sawtooth', v: S.pv || .013, a: .25, sus: .8, r: .2, det, dst: M.padf });
 }
 function advance() {
   const S = SONGS[M.cur];
@@ -260,14 +391,16 @@ function update(ac, on, st) {
   if (!ac || ac.state !== 'running' || !on || st.scene === 'over') { M.run = false; return; }
   if (!bus(ac)) return;
   const play = st.scene === 'play';
-  M.want = play ? actOf(st.n | 0, st.seed | 0) : 'menu';
+  const wa = WORLD_ACTS[st.world];
+  M.want = play ? actOf(st.n | 0, st.seed | 0, st.world) : wa ? wa[wa.length - 1][1] : 'menu';
   setDanger(play && !!st.danger);
   const now = ac.currentTime;
-  if (!M.run || M.scene !== st.scene || M.next < now - .25) {
+  if (!M.run || M.scene !== st.scene || M.next < now - .25 || (!play && M.want !== M.cur)) {
     M.run = true; M.scene = st.scene; M.cur = M.want; M.bar = M.step = M.pi = M.loop = 0; M.next = now + .08; M.big = play;
   }
   const S = SONGS[M.cur];
-  M.lvl = levelOf(M.cur, st.n | 0);
+  M.lvl = levelOf(M.cur, st.n | 0, !play);
+  const fb = S.fb || .33; if (M.fbv !== fb) { M.fbv = fb; M.fb.gain.setTargetAtTime(fb, now, .2); }
   const sp = 60 / (S.bpm + Math.min(S.up, Math.max(0, (st.n | 0) - actFrom(M.cur)) * .5)) / 4;
   if (Math.abs(sp - M.sp) > .0005) { M.sp = sp; M.dl.delayTime.setTargetAtTime(sp * 3, now, .1); }
   while (M.next < now + .15) { stepAt(M.next); M.next += M.sp; advance(); }

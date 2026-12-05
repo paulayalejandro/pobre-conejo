@@ -111,8 +111,9 @@ function tone(type,f0,f1,dur,vol,delay=0){try{if(!ac())return;const t=AC.current
 function sfx(n){if(!sfxOn)return;if(n==='jump')tone('square',380,620,.08,.045);else if(n==='car')tone('square',880,1400,.08,.06);else if(n==='gold'){tone('square',660,900,.08,.06);tone('square',990,1300,.08,.06,.08);tone('square',1320,1800,.1,.06,.16)}
   else if(n==='hit')tone('sawtooth',300,50,.4,.09);else if(n==='rev'){tone('triangle',400,800,.1,.07);tone('triangle',600,1200,.12,.07,.1)}else if(n==='warn')tone('square',520,520,.07,.035);else if(n==='bub')tone('sine',300,700,.25,.06)}
 
-/* ---------- music: public/js/music.js (window.PCMusic): menu theme, four acts that change with the carrots, danger filter and stings ---------- */
-function music(){PCMusic.update(AC,musOn,{scene:G.ph==='play'?'play':G.ph==='over'?'over':'menu',n:level(),danger:G.ph==='play'&&B.some(b=>b.act&&b.mode!==0),seed:G.q})}
+/* ---------- music: public/js/music.js (window.PCMusic): menu theme, songs per world that change with the carrots, danger filter and stings ---------- */
+function music(){PCMusic.update(AC,musOn,{scene:G.ph==='play'?'play':G.ph==='over'?'over':'menu',n:level(),danger:G.ph==='play'&&B.some(b=>b.act&&b.mode!==0),seed:G.q,
+  world:story.active?'':G.ph==='play'||G.ph==='over'||['arcade','host','wait'].includes(ovState)?WD.id:''})}
 function sting(rec){PCMusic.end(ac(),musOn,rec)}
 
 /* ---------- input ---------- */
