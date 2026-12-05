@@ -302,7 +302,9 @@ const recKey=(mode,w=WD)=>'pc-best-'+mode+(w.id==='bosque'?'':'-'+w.id);
 const bestKey=()=>recKey(G.kind);
 const bestNow=()=>G.kind==='vs'?Math.max(G.sc[0],G.sc[1]):total();
 function gameOver(){G.ph='over';settleArcade();sting(saveBest());show('over')}
-function saveBest(){const v=bestNow(),r=v>+store.get(bestKey(),0);if(r)store.set(bestKey(),v);return r&&v>0}
+function saveBest(){const v=bestNow(),r=v>+store.get(bestKey(),0);if(r)store.set(bestKey(),v);bestMemo={};return r&&v>0}
+let bestMemo={};const bestShown=()=>{const k=bestKey();if(bestMemo.k!==k)bestMemo={k,v:store.get(k,0)};return bestMemo.v};
+function claimScore(v){const to=G.sc[1]+v;NET.claim={to,at:performance.now()/1000};G.sc[1]=to}
 function award(i,v,x,y){G.sc[i]+=v;pops.push({x,y,s:'+'+v,t:.9})}
 function die(b){b.mode=1;b.rm=1;b.dt=0;b.vy=-260;b.vx=0;puff(b.x,b.y-6);burst(b.x,b.y-5,'#fff59d',8);if(b.loc)shake=.3;sfx('hit')}
 let puffs=[];function puff(x,y){for(let i=0;i<5;i++)puffs.push({x:x+rand(-6,6),y:y+rand(-5,5),r:rand(4,7),t:.7+rand(0,.2)})}
@@ -339,9 +341,9 @@ function stepB(b,dt){
   if(b.inv<=0)for(const h of G.hz)if(hits(b,h,hzPos(h,G.gt))){die(b);return}
   const guest=G.net&&NET.role==='g';
   if(G.car&&!(guest&&NET.cl[0]===G.car.id)&&Math.hypot(b.x-G.car.x,b.y-6-G.car.y)<10){burst(G.car.x,G.car.y,'#f28c28',8);sfx('car');
-    if(guest){NET.cl[0]=G.car.id;pops.push({x:G.car.x,y:G.car.y-6,s:'+1',t:.9})}else{award(b.i,1,G.car.x,G.car.y-6);spawnCarrot()}}
+    if(guest){NET.cl[0]=G.car.id;claimScore(1);pops.push({x:G.car.x,y:G.car.y-6,s:'+1',t:.9})}else{award(b.i,1,G.car.x,G.car.y-6);spawnCarrot()}}
   if(G.gd&&!(guest&&NET.cl[1]===G.gd.id)&&Math.hypot(b.x-G.gd.x,b.y-6-G.gd.y)<11){burst(G.gd.x,G.gd.y,'#ffd23f',14);sfx('gold');
-    if(guest){NET.cl[1]=G.gd.id;pops.push({x:G.gd.x,y:G.gd.y-6,s:'+3',t:.9})}else{award(b.i,3,G.gd.x,G.gd.y-6);G.gd=null;G.ng=G.gt+rand(12,20)}}}
+    if(guest){NET.cl[1]=G.gd.id;claimScore(3);pops.push({x:G.gd.x,y:G.gd.y-6,s:'+3',t:.9})}else{award(b.i,3,G.gd.x,G.gd.y-6);G.gd=null;G.ng=G.gt+rand(12,20)}}}
 
 function stepEffects(dt){
   for(const p of parts){p.vy+=400*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.l-=dt}parts=parts.filter(p=>p.l>0);
@@ -556,8 +558,8 @@ function drawScr(){const on=G.ph==='play'||G.ph==='over',t=Math.max(0,G.gt),m=Ma
 let hudCache='';
 function drawHud(){const two=B[1].act,pl=i=>`<span class="pl"><span class="chip" style="background:${COL[i].c}"></span>${esc(B[i].nm||'…')} <span class="arcade-score">${carrotIcon}<strong class="n">${G.sc[i]}</strong><span class="arcade-sr"> zanahorias en esta partida</span></span></span>`,tm=fmtT(G.gt);
   let h;if(G.ph==='menu'||G.ph==='lobby')h=G.net?`<span class="pl">Sala ${esc(NET.code)}</span>`:'';
-  else if(!two)h=pl(0)+`<span class="mid">${WD.name} · ${tm} · récord ${store.get(bestKey(),0)}</span>`;
-  else h=pl(0)+`<span class="mid">${WD.name} · ${tm} · ${G.kind==='coop'?'juntos '+total()+' · récord '+store.get(bestKey(),0):'versus'}${G.net?' · sala '+esc(NET.code):''}</span>`+pl(1);
+  else if(!two)h=pl(0)+`<span class="mid">${WD.name} · ${tm} · récord ${bestShown()}</span>`;
+  else h=pl(0)+`<span class="mid">${WD.name} · ${tm} · ${G.kind==='coop'?'juntos '+total()+' · récord '+bestShown():'versus'}${G.net?' · sala '+esc(NET.code):''}</span>`+pl(1);
   if(h!==hudCache){hud.innerHTML=h;hudCache=h}}
 let ovState=null;
 function show(st,extra){ovState=st;if(!st){ov.hidden=true;ov.innerHTML='';return}ov.hidden=false;ov.innerHTML=`<div class="card">${screens[st](extra)}</div>`;
@@ -885,7 +887,7 @@ function applyB(b,a,now,snap=false){if(!Array.isArray(a))return;const x=clamp(nu
     else if(lag<b.lagMin)b.lagMin=lag;else b.lagMin+=(lag-b.lagMin)*.002;
     b.jit+=(Math.min(.3,lag-b.lagMin)-b.jit)*.08;
     const t=ts+b.lagMin,buf=b.buf||(b.buf=[]);
-    if(!buf.length||t>buf[buf.length-1].t){buf.push({t,x,y,vx:b.netVx,vy:b.netVy});if(buf.length>24)buf.shift()}}
+    if(!buf.length||t>buf[buf.length-1].t){buf.push({t,x,y,vx:b.netVx,vy:b.netVy,f:b.f,st:b.st});if(buf.length>24)buf.shift()}}
   else b.buf=null;
 }
 function stepRemoteB(b,dt,now){
@@ -893,9 +895,12 @@ function stepRemoteB(b,dt,now){
   let x=b.tx,y=b.ty;const buf=b.buf;
   if(buf&&buf.length){
     const rt=now-clamp(.04+b.jit*2.2,.05,.3),last=buf[buf.length-1];
-    if(rt>=last.t){const a=b.mode===0?Math.min(rt-last.t,.1):0;x=last.x+last.vx*a;y=last.y+last.vy*a}
-    else if(rt<=buf[0].t){x=buf[0].x;y=buf[0].y}
-    else{let i=buf.length-2;while(i>0&&buf[i].t>rt)i--;const p=buf[i],q=buf[i+1],u=(rt-p.t)/(q.t-p.t||1);x=p.x+(q.x-p.x)*u;y=p.y+(q.y-p.y)*u}
+    let shown;
+    if(rt>=last.t){const a=b.mode===0?Math.min(rt-last.t,.1):0;x=last.x+last.vx*a;y=last.y+last.vy*a;shown=last}
+    else if(rt<=buf[0].t){x=buf[0].x;y=buf[0].y;shown=buf[0]}
+    else{let i=buf.length-2;while(i>0&&buf[i].t>rt)i--;const p=buf[i],q=buf[i+1],u=(rt-p.t)/(q.t-p.t||1);x=p.x+(q.x-p.x)*u;y=p.y+(q.y-p.y)*u;shown=u<.5?p:q}
+    // facing and animation frame follow the delayed position, not the newest message
+    if(b.mode===0){b.f=shown.f;b.st=shown.st}
     x=clamp(x,0,320);y=Math.min(y,GY);
   }else if(b.mode===0){const ahead=Math.min(now-b.sampleAt,.065);x=clamp(b.tx+b.netVx*ahead,AL+5,AR-5);y=clamp(b.ty+b.netVy*ahead,14,GY)}
   const k=1-Math.exp(-dt*(buf&&buf.length?45:28));
@@ -933,6 +938,8 @@ function applyW(w,now){if(!w||typeof w!=='object')return;const prev=G.ph,ph=['lo
   if(!sameRound&&ph!=='lobby'){G.q=num(w.q);G.cn=cn;G.banked=[0,0];G.reward=[];if(ph==='play'){resetB(B[1]);NET.cl=[0,0];parts=[];pops=[]}}
   else if(cn!==G.cn&&ph==='play'){G.cn=cn;reviveB(B[1]);pops.push({x:160,y:90,s:'+',t:1});sfx('rev');PCMusic.cont(ac(),musOn)}
   G.ph=ph;G.sc=[0,1].map(i=>clamp(Math.floor(num(w.s?.[i])),0,1e7));
+  // keep showing our own carrot until the host's score includes it (or it turns out the host took it first)
+  if(NET.claim){if(ph!=='play'||!sameRound||G.sc[1]>=NET.claim.to||now-NET.claim.at>1.2)NET.claim=null;else G.sc[1]=NET.claim.to}
   if(!sameRound&&ph==='play'&&prev==='lobby')G.banked[1]=G.sc[1];
   G.car=Array.isArray(w.c)?{id:num(w.c[0]),x:num(w.c[1]),y:num(w.c[2])}:null;
   G.gd=Array.isArray(w.g)?{id:num(w.g[0]),x:num(w.g[1]),y:num(w.g[2]),u:num(w.g[3])}:null;
@@ -947,7 +954,7 @@ function applyW(w,now){if(!w||typeof w!=='object')return;const prev=G.ph,ph=['lo
   if(ph==='over'&&prev!=='over'){if(prev==='play'&&sameRound)settleArcade();sting(saveBest());show('over')}
   if(ph==='lobby'&&ovState!=='wait'&&ovState!=='msg')show('wait');
   refreshRoundOptions()}
-function netIn(now){const ps=NET.nr.peers(),others=ps.filter(p=>!p.sameTab&&p.kind==='viewer'&&p.presence);
+function netIn(now){const gap=NET.tIn?clamp(now-NET.tIn,0,.25):0;NET.tIn=now;const ps=NET.nr.peers(),others=ps.filter(p=>!p.sameTab&&p.kind==='viewer'&&p.presence);
   if(NET.role==='h'){const gp=others.find(p=>p.presence.r==='g')||null,cur=()=>NET.gq===G.q&&NET.gcn===G.cn;
     if(gp){NET.miss=0;if(!NET.gp){NET.gp=gp;B[1].nm=cleanName(gp.presence.nm)||'Invitado';toast(B[1].nm+' ha entrado en la sala');refreshLobby()}NET.gp=gp;
       const pr=gp.presence;if(pr!==NET.lastPr){NET.lastPr=pr;const nm=cleanName(pr.nm)||'Invitado';if(nm!==B[1].nm){B[1].nm=nm;refreshLobby()}NET.gq=num(pr.q);NET.gcn=num(pr.cn);
@@ -967,10 +974,10 @@ function netIn(now){const ps=NET.nr.peers(),others=ps.filter(p=>!p.sameTab&&p.ki
           if(G.car&&pr.cl[0]===G.car.id){award(1,1,G.car.x,G.car.y-6);burst(G.car.x,G.car.y,'#f28c28',8);spawnCarrot()}
           if(G.gd&&pr.cl[1]===G.gd.id){award(1,3,G.gd.x,G.gd.y-6);burst(G.gd.x,G.gd.y,'#ffd23f',14);G.gd=null;G.ng=G.gt+rand(12,20)}}}
       B[1].gone=0;B[1].mode=cur()?B[1].rm:0}
-    else if(NET.gp){NET.miss+=1/60;if(NET.miss>3){toast((B[1].nm||'El invitado')+' se ha ido');NET.gp=null;NET.lastPr=null;NET.lastRq=null;NET.lastCt=null;NET.lastMr=null;NET.mg=0;NET.next=null;NET.otherShopping=false;refreshRoundOptions();B[1].gone=1;B[1].mode=1;refreshLobby()}else B[1].mode=cur()?B[1].rm:0}
+    else if(NET.gp){NET.miss+=gap;if(NET.miss>3){toast((B[1].nm||'El invitado')+' se ha ido');NET.gp=null;NET.lastPr=null;NET.lastRq=null;NET.lastCt=null;NET.lastMr=null;NET.mg=0;NET.next=null;NET.otherShopping=false;refreshRoundOptions();B[1].gone=1;B[1].mode=1;refreshLobby()}else B[1].mode=cur()?B[1].rm:0}
     else if(B[1].act){B[1].mode=1;B[1].gone=1}}
   else{const hp=others.find(p=>p.presence.r==='h');
-    if(!hp){if(NET.hostSeen){NET.miss+=1/60;if(NET.miss>3&&ovState!=='msg'){const n=B[0].nm||'el anfitrión';leaveNet();G.ph='menu';show('msg','Se ha perdido la conexión con la partida de '+n+'. Puede que haya salido de la sala o que su pestaña esté en segundo plano.')}}return}
+    if(!hp){if(NET.hostSeen){NET.miss+=gap;if(NET.miss>3&&ovState!=='msg'){const n=B[0].nm||'el anfitrión';leaveNet();G.ph='menu';show('msg','Se ha perdido la conexión con la partida de '+n+'. Puede que haya salido de la sala o que su pestaña esté en segundo plano.')}}return}
     NET.miss=0;const pr=hp.presence;if(pr!==NET.lastPr){NET.lastPr=pr;NET.hostSeen=true;B[0].nm=cleanName(pr.nm)||'Anfitrión';
       const newRun=pr.w?.ph==='play'&&(G.ph!=='play'||G.q!==pr.w.q||G.cn!==pr.w.cn);
       applyB(B[0],pr.b,now,newRun);B[0].mode=B[0].rm;chkSv(pr,B[1]);applyW(pr.w,now);if(G.ph==='lobby')refreshWait()}}}
@@ -981,7 +988,7 @@ function netOut(now){
   NET.nextSend=Math.max(now-1/60,NET.nextSend||now)+1/30;
   let p;
   if(NET.role==='h')p={r:'h',nm:myName(),b:packB(B[0],now),w:packW(),sv:NET.sv||0};else p={r:'g',nm:myName(),b:packB(B[1],now),cl:NET.cl,rq:NET.rq,mr:NET.mr||0,q:G.q,sv:NET.sv||0,ct:NET.ct||0,cn:G.cn,shop:roundShop(),ready:guestReady()?NET.nextAction:'',bk:BANK,pd:PEND,tk:NET.tk};
-  const j=JSON.stringify(p);if(j===NET.lastJ&&now-NET.sent<1)return;NET.lastJ=j;NET.sent=now;NET.nr.presence(p).catch(()=>{})}
+  NET.sent=now;NET.nr.presence(p).catch(()=>{})}
 addEventListener('pagehide',leaveNet);
 
 const story=PCStory({cx,W,H,BK,heroArt:BS[0].r[0],CAR,ARROW,ANCH,LINK,mkB,drawB,drawSaw,blit,ballSpr,
@@ -1002,13 +1009,24 @@ addEventListener('pagehide',story.closeOnline);
 
 /* ---------- loop ---------- */
 let last=performance.now();
-function frame(t){const dt=Math.min(.033,Math.max(0,(t-last)/1000));last=t;try{
+// Arcade runs in real time: a slow or uneven frame is split into steps of at most 1/60 s instead of slowing the game down,
+// so the host's clock (and with it every obstacle on the guest's screen) never drifts from real time.
+function runFrame(t,paint=true){const raw=Math.max(0,(t-last)/1000);last=t;try{
   if(story.active){
+    const dt=Math.min(.033,raw);
     setRenderScale(1);
     story.step(dt,t/1000);music();story.draw();story.drawHud(BANK);
     clearScr();
-  }else{tick(dt,t/1000);music();draw();drawHud()}
-}catch(e){console.error(e)}requestAnimationFrame(frame)}
+  }else{const span=Math.min(raw,.25),n=Math.max(1,Math.ceil(span*60-.01)),h=span/n,now=t/1000;
+    for(let i=1;i<=n;i++)tick(h,now-span+h*i);
+    music();if(paint){draw();drawHud()}}
+}catch(e){console.error(e)}}
+function frame(t){runFrame(t);requestAnimationFrame(frame)}
+// Browsers stop requestAnimationFrame in a hidden tab. In an online game the other player still needs this tab to move
+// (the host runs the world), so a worker timer keeps the game ticking 30 times a second without painting.
+(function(){let w=null;const onTick=()=>{if(document.hidden&&G.net&&!story.active)runFrame(performance.now(),false)};
+  try{w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'],{type:'text/javascript'})));w.onmessage=onTick}
+  catch{setInterval(onTick,33)}})();
 if(PCNet.debug)window.__PC={get world(){return WD.id},setWorld:id=>setWorld(worldOf(id)),G,get story(){return story.run},get B(){return B},die,addHz,restart,get NET(){return NET},get BANK(){return BANK}};
 setWorld(pickedWorld());prewarm(WD);PCNet.getRoom();show('menu');requestAnimationFrame(frame);
 }

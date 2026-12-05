@@ -63,7 +63,7 @@ function createServer({ log = () => {} } = {}) {
   const broadcast = (room, from, msg) => {
     const peers = rooms.get(room);
     if (!peers) return;
-    const text = JSON.stringify(msg);
+    const text = typeof msg === 'string' ? msg : JSON.stringify(msg);
     for (const [peer, c] of peers) if (peer !== from) c.send(text);
   };
   const leaveRoom = conn => {
@@ -109,9 +109,10 @@ function createServer({ log = () => {} } = {}) {
       } else if (m.t === 'presence') {
         if (!conn.room) return err('invalid_argument', 'join a room first');
         if (!m.p || typeof m.p !== 'object' || Array.isArray(m.p)) return err('invalid_argument', 'presence must be an object');
-        if (Buffer.byteLength(JSON.stringify(m.p)) > MAX_PRESENCE) return err('invalid_argument', 'presence too big');
+        const pj = JSON.stringify(m.p); // serialized once: size check and relay
+        if (Buffer.byteLength(pj) > MAX_PRESENCE) return err('invalid_argument', 'presence too big');
         conn.presence = m.p;
-        broadcast(conn.room, conn.peer, { t: 'presence', peer: conn.peer, p: m.p });
+        broadcast(conn.room, conn.peer, `{"t":"presence","peer":"${conn.peer}","p":${pj}}`);
       } else if (m.t === 'leave') {
         leaveRoom(conn);
       }
