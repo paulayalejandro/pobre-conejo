@@ -89,7 +89,9 @@ El **banco común** conserva el saldo anterior y las zanahorias de Historia. Se 
 
 1. Uno pulsa **Jugar online → Crear sala** y recibe un código de 4 letras.
 2. El otro abre la **misma dirección**, entra en **Jugar online**, escribe el código y pulsa **Unirse**.
-3. Quien creó la sala elige **Cooperativo** o **Versus** y pulsa **Empezar**.
+3. Quien creó la sala elige el mapa y el modo (**Cooperativo** o **Versus**) y pulsa **Empezar**.
+
+Al terminar una partida de Arcade, cualquiera puede pulsar **Cambiar mapa**. Ambos vuelven a la misma sala y el anfitrión elige el mapa siguiente. El código de la sala se conserva.
 
 Quien crea la sala es el anfitrión y la partida corre en su navegador: debe mantener la pestaña visible (si el navegador la manda a segundo plano, la partida se congela).
 

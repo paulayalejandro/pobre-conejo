@@ -168,7 +168,49 @@ try {
   await bothDie();
   await B.click('[data-a=shop]');
   await B.click('[data-a=again]');
-  await A.waitForFunction(() => window.__PC.G.ph === 'play', null, { timeout: 5000 }); step('revancha pedida por el invitado desde la tienda');
+  await Promise.all([A, B].map(page => page.waitForFunction(() => window.__PC.G.ph === 'play', null, { timeout: 5000 })));
+  step('revancha pedida por el invitado desde la tienda');
+
+  const sameRoom = async () => {
+    for (const page of [A, B]) assert.equal(await page.evaluate(() => window.__PC.NET.code), code);
+  };
+
+  await bothDie();
+  await B.click('[data-a=change-world]');
+  await A.waitForSelector('[data-a=hworld-nieve]');
+  await B.waitForSelector('#ws');
+  await sameRoom();
+  assert.equal(await A.locator('.code').innerText(), code);
+  assert.match(await B.locator('#ov h2').innerText(), new RegExp(code));
+  assert.match(await A.locator('#pls').innerText(), /Paula/);
+  assert.equal(await A.locator('[data-a=hworld-bosque]').getAttribute('aria-pressed'), 'true');
+  await A.click('[data-a=hworld-nieve]');
+  await B.waitForFunction(() => window.__PC.world === 'nieve' && /Nieve/.test(document.querySelector('#ws')?.textContent || ''));
+  await A.click('#go');
+  await B.waitForFunction(() => window.__PC.G.ph === 'play');
+  for (const page of [A, B]) {
+    const next = await page.evaluate(() => ({ world: window.__PC.world, scores: window.__PC.G.sc }));
+    assert.deepEqual(next, { world: 'nieve', scores: [0, 0] });
+  }
+  await sameRoom();
+  step('el invitado pide otro mapa y los dos juegan en Nieve con el mismo código');
+
+  await bothDie();
+  await B.click('[data-a=shop]');
+  await A.waitForFunction(() => window.__PC.NET.otherShopping === true);
+  await A.click('[data-a=change-world]');
+  await B.waitForFunction(() => window.__PC.NET.nextAction === 'lobby');
+  assert.equal(await A.evaluate(() => window.__PC.G.ph), 'over');
+  assert.equal(await B.locator('.arcade-shop').isVisible(), true);
+  await B.click('[data-a=shop-back]');
+  await A.waitForSelector('[data-a=hworld-fabrica]');
+  await A.click('[data-a=hworld-fabrica]');
+  await B.waitForFunction(() => window.__PC.G.ph === 'lobby' && window.__PC.world === 'fabrica');
+  await A.click('#go');
+  await B.waitForFunction(() => window.__PC.G.ph === 'play');
+  await sameRoom();
+  assert.deepEqual(await Promise.all([bankOf(A), bankOf(B)]), [bank, bank]);
+  step('el anfitrión cambia a Fábrica tras salir de la tienda, sin gastar ni cambiar de sala');
 
   await B.close();
   await A.waitForFunction(() => /se ha ido/.test(document.querySelector('#toast').textContent), null, { timeout: 8000 });
