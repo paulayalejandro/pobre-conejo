@@ -253,3 +253,82 @@ button,input{font:inherit}
   .scr:has(.arcade-shop){min-height:clamp(290px,calc(100dvh - 148px),440px)}
   .scr:has(.arcade-shop) #cv{object-fit:cover}
 }
+
+/* Botones con dibujo en las pantallas de Arcade (antes y después de jugar y salas online) y ajustes de sonido */
+.pxi{width:1.25em;height:auto;image-rendering:pixelated;vertical-align:-.2em;flex:0 0 auto}
+.mute{display:inline-flex;align-items:center;gap:6px}
+.mute b,.set-btn b{font-size:12px;border-radius:6px;padding:1px 6px;background:#3fbf4f;color:#10231a}
+.mute[aria-pressed="false"] b,.set-btn[aria-pressed="false"] b{background:#8a3b3b;color:#ffe9cf}
+.mute[aria-pressed="false"] .pxi,.set-btn[aria-pressed="false"] .pxi{opacity:.45;filter:grayscale(1)}
+.ov:has(.room) .card{width:min(620px,100%)}
+.room{display:grid;gap:clamp(6px,1.4cqw,12px)}
+.room h2{margin:0}
+.card .room p{margin:0}
+.tiles{display:grid;gap:clamp(6px,1.2cqw,12px)}
+.tiles.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tiles.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tiles.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ov .tile{display:grid;justify-items:center;align-content:center;gap:3px;min-height:clamp(74px,13cqw,118px);padding:clamp(6px,1.2cqw,12px);
+  border:2px solid #76957a;border-radius:12px;background:#1a3b2b;color:#fff9e6;box-shadow:0 4px #081c13;line-height:1.15;text-align:center}
+.ov .tile:hover:not(:disabled),.ov .tile:focus-visible{background:#2b5740;border-color:#c3d7a1}
+.ov .tile.hot{background:var(--car);border-color:#ffd8a8;color:#2a1406;box-shadow:0 4px #9b4f0c}
+.ov .tile.hot:hover:not(:disabled){background:#ff9d40}
+.ov .tile[aria-pressed="true"]{background:#3a5530;border-color:var(--gold);box-shadow:0 0 0 2px #ffd23f55,0 4px #081c13}
+.ov .tile[aria-pressed="true"] strong::before{content:"✓ ";color:var(--gold)}
+.tile-ico{display:flex;align-items:center;justify-content:center;gap:2px;width:clamp(30px,6cqw,52px);height:clamp(30px,6cqw,52px);border-radius:9px;background:#10291e}
+.tile.hot .tile-ico{background:#a8520f}
+.tile-ico img{width:78%;height:auto;image-rendering:pixelated}
+.tile strong{font-size:clamp(14px,2.2cqw,19px);font-weight:800}
+.tile small{font-size:clamp(11px,1.5cqw,13px);opacity:.85}
+.join-tile{gap:6px}.join-tile label{margin:0;text-align:center;color:inherit;font-size:inherit}
+.join-tile .row{width:100%}.join-tile input{min-height:40px;padding:4px 6px;font-family:Silkscreen,monospace;letter-spacing:.2em}
+.ov .tile.join-tile{cursor:default}
+.ov button.start{display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;font-size:clamp(16px,2.4cqw,20px);font-weight:800}
+.ov button.start .pxi{filter:brightness(.35)}
+.foot,.menu-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.menu-foot{justify-content:space-between}.menu-foot .menu-records{flex:1}
+.foot>button,.arcade-back{display:inline-flex;align-items:center;gap:8px}
+.quick-set{display:flex;gap:6px;margin-inline-start:auto}
+.menu-foot .quick-set{margin-inline-start:0}
+.ov .set-btn{display:inline-flex;align-items:center;gap:6px;background:#3c1f0d;box-shadow:0 3px #1d0e05;color:#ffe9cf;padding:6px 10px}
+.ov .set-btn:hover{background:#5b3219}
+.who{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.who-p{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;padding:6px;border-radius:10px;background:#10291ecc;font-weight:700}
+.who-p img,.name-row img{width:26px;image-rendering:pixelated}
+.keys{display:inline-flex;gap:3px}
+kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 4px;border-radius:5px;background:#f3e2bd;color:#2a1406;box-shadow:0 2px #9b7a4c;font:700 12px Rubik,system-ui,sans-serif}
+.name-row{display:flex;align-items:center;gap:10px}.name-row input{flex:1}
+.ov .name-row label{margin:0;display:flex;align-items:center;gap:6px;font-size:15px;font-weight:700;color:#ffe4a0;white-space:nowrap}
+.room-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:stretch}
+.code-box{display:grid;place-content:center;gap:2px;padding:6px;border-radius:12px;background:#0f2219;font-size:13px;color:var(--mute)}
+.room-top .code{margin:0;font-size:clamp(26px,5cqw,44px)}
+.room-top .pls{margin:0;display:grid;align-content:center;gap:6px}
+.room-top .pls li{margin:0}
+.card .room .world-picker{margin:0}
+.wait-box{display:flex;align-items:center;gap:12px;padding:12px;border-radius:12px;background:#10291ecc;text-align:left}
+.wait-box .pxi{width:34px}
+.spin{animation:pcspin 1.6s steps(8) infinite}
+@keyframes pcspin{to{transform:rotate(1turn)}}
+.results .arcade-wallets{margin:0}
+.bank-note{text-align:center}
+@container (max-width:520px){
+  .tiles.three,.tiles.four{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .room-top,.who{grid-template-columns:1fr}
+  .foot{justify-content:center}.quick-set{margin-inline-start:0}
+  .tile small{display:none}
+}
+/* La sala del anfitrión tiene mucho: botones de modo en horizontal y más compactos */
+.ov .tiles.mode .tile{grid-template-columns:auto 1fr;grid-template-rows:auto auto;justify-items:start;text-align:left;column-gap:10px;min-height:56px;padding:6px 10px}
+.tiles.mode .tile-ico{grid-row:span 2;width:38px;height:38px}
+.room-top .code-box{padding:4px}
+.card .room-top .code{font-size:clamp(24px,4.2cqw,38px);padding:2px 8px}
+.ov:has(.room) .world-card img{aspect-ratio:2/1}
+/* Menú de Arcade más compacto para que se vean también los ajustes sin desplazarse */
+.main-menu.arcade-menu{gap:clamp(6px,1.3cqw,14px)}
+.card .arcade-menu .menu-title h2{font-size:clamp(20px,4.6cqw,52px)}
+.ov .arcade-menu .menu-option{min-height:clamp(46px,7cqw,78px);padding:clamp(5px,1cqw,12px)}
+.arcade-menu .menu-option-copy strong{font-size:clamp(13px,1.9cqw,20px)}
+.arcade-menu .menu-icon{width:clamp(22px,4.6cqw,50px);height:clamp(22px,4.6cqw,50px)}
+.arcade-menu .arcade-wallet{padding-block:4px}
+.menu-foot .menu-records{gap:0 10px;font-size:13px}
+.main-menu .world-desc{margin-top:2px}
