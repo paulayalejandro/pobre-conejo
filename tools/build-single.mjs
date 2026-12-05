@@ -15,7 +15,7 @@ const css = await readFile(pub('styles.css'), 'utf8');
 const favicon = await readFile(pub('favicon.svg'), 'utf8');
 html = html.replace('<link rel="stylesheet" href="styles.css">', () => `<style>\n${css}</style>`);
 html = html.replace('href="favicon.svg"', () => `href="data:image/svg+xml,${encodeURIComponent(favicon)}"`);
-for (const name of ['net.js', 'music.js', 'levels.js', 'story-room.js', 'story-map.js', 'story-art.js', 'story.js', 'arcade-art.js', 'game.js']) {
+for (const name of ['net.js', 'music.js', 'levels.js', 'story-room.js', 'story-map.js', 'story-art.js', 'story.js', 'arcade-wardrobe.js', 'arcade-art.js', 'game.js']) {
   const js = await readFile(pub('js/' + name), 'utf8');
   html = html.replace(`<script src="js/${name}"></script>`, () => `<script>\n${scriptSafe(js)}</script>`);
 }

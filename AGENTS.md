@@ -26,6 +26,7 @@ Sin paso de compilación y sin dependencias. El navegador carga scripts clásico
 |---|---|
 | `public/js/net.js` | `window.PCNet`: elige transporte y expone una API de "sala". |
 | `public/js/music.js` | `window.PCMusic`: música generada con WebAudio (canciones, secuenciador, remates). |
+| `public/js/arcade-wardrobe.js` | Catálogo de skins y perfiles locales de Arcade. |
 | `public/js/game.js` | El núcleo del juego dentro de un único bloque `{ … }` (ámbito léxico compartido, sin globales salvo `window.__PC` en depuración). |
 | `public/index.html` / `styles.css` | Marcado (cabecera, mueble de la máquina, canvas, superposiciones, ayuda) y estilos. |
 | `server/server.js` | Servidor HTTP de `public/` + relé de presencia por WebSocket. |
@@ -60,7 +61,7 @@ Formatos (cambiar uno obliga a cambiar `pack*` y `apply*` a la vez y a actualiza
 |---|---|
 | Anfitrión | `{r:'h', nm, b, sv, w:{bk, mg, ph, k, q, cn, cp, gt, s:[s0,s1], c:[id,x,y]\|0, g:[id,x,y,u]\|0, h:[[id,k,t0,a,b,c,d],…]}}` |
 | Invitado | `{r:'g', nm, b, cl:[idZanahoria, idDorada], rq, q, sv, ct, cn, bk, pd, tk}` (`rq` sube al pedir revancha; `q` = partida que cree estar jugando; `sv` sube cada vez que revienta la burbuja del otro; `ct` sube al pagar para seguir; `cn` = continuación que cree estar jugando; `bk`/`pd` su copia del banco y su cambio pendiente, `tk` identificador de esta sesión para la fusión) |
-| Conejo `b` | `[x, y, dir, fotograma, mode, invulnerable?1:0]` |
+| Conejo `b` | `[x, y, dir, fotograma, mode, invulnerable?1:0, skinId] (0 u omitido = clásico)` |
 
 ### 3.3 Transportes (`net.js`)
 
@@ -98,10 +99,9 @@ Todos avisan antes: flechas con un triángulo rojo arriba (0,6 s), el resto con 
 - **Cooperativo**: el conejo golpeado sale despedido; a los 5 s reaparece dentro de una **burbuja** que flota (su dueño puede guiarla despacio) y vuelve al juego cuando el compañero la toca. Si los dos están fuera (cayendo o en burbuja) a la vez, se acaba.
 - **Versus**: un golpe elimina; gana quien tenga más zanahorias cuando caen los dos.
 - La partida termina 1,3 s después de que no quede nadie vivo (para ver la caída). Récords por modo en `localStorage` (`pc-best-solo|coop|vs`).
-- **Banco común de zanahorias y seguir pagando** (idea de los jugadores, como el "ver un anuncio para seguir" de otros juegos):
-  - Hay **un solo banco para los dos jugadores**: suman las zanahorias de ambos (`total()`), no las de cada uno. Cada ordenador guarda una copia en `localStorage` (`pc-bank`) y en `pc-pend` el cambio hecho desde la última sesión online (zanahorias ganadas o gastadas jugando sin el otro).
-  - Fuera de línea (solo o dos en un ordenador), `bankSync()` añade al banco las zanahorias de la partida (de todos los conejos) y `bankAdd()` anota el cambio en `PEND`.
-  - Online, el **anfitrión es el dueño del banco**. Al ver por primera vez al invitado (`tk` de su presencia) lo fusiona con `bankMerge(bancoInvitado, pendInvitado)`: `max(miBanco − miPend, suBanco − suPend) + miPend + suPend`, es decir, la última cifra común más lo que cada uno ganó o gastó por su cuenta, sin contar nada dos veces. Después publica `bk` (banco) y `mg` (el `tk` fusionado); el invitado copia `bk` y deja de sumar por su cuenta.
+- **Carteras personales de Arcade**: al terminar, cada ordenador acredita el marcador individual a sus jugadores locales. En cooperativo se conserva el total para el récord y para los obstáculos. Tras una continuación solo se acredita la diferencia nueva. En online, el anfitrión manda las puntuaciones y cada ordenador guarda solo la de su propio jugador, sin enviar la cartera.
+- **Tienda de Arcade**: `pc-arcade-profiles` guarda saldos y colecciones separados para Jugador 1 (también solitario y online) y Jugador 2 local. Cada compra cuesta 100 zanahorias de Arcade, equipa una skin aleatoria de las que faltan y no cobra si la colección está completa.
+- **Banco común y continuaciones**: se mantienen `pc-bank` y `pc-pend` para Historia, zanahorias guardadas antes de la tienda y para pagar continuaciones. Al enlazar ambos ordenadores, el anfitrión combina el último saldo común con los cambios pendientes de cada uno y publica el saldo compartido.
   - En la pantalla final, **Seguir esta partida** cuesta `CONT_COST = 100` del banco común: se mantienen puntuación, tiempo y obstáculos permanentes, se borran las flechas en el aire, los conejos vuelven a su sitio con 3 s de invulnerabilidad y `G.cn` sube. Sin límite de continuaciones. También **Empezar de nuevo** o **Menú**.
   - Online cualquiera puede pulsar: el invitado sube `ct` en su presencia y el anfitrión llama a `doContinue(1)`; el cobro siempre lo hace el anfitrión. El anfitrión trata al invitado como vivo hasta que su presencia trae el mismo `q` y `cn`.
 
@@ -156,7 +156,6 @@ Propuestas surgidas del desarrollo y del juego original. **Confirmar prioridades
 
 - [ ] **Más mundos del original**: Fábrica (llaves inglesas que caen, electricidad), Nieve (carámbanos, copos gigantes) y Luna (gravedad baja, asteroides, alienígenas), con récord por mundo y selector.
 - [ ] **Enemigo grande azul con dientes** que aparece en partidas largas del original (falta estudiar cómo se mueve).
-- [ ] **Conejos desbloqueables** comprándolos con las zanahorias guardadas (el banco común ya existe).
 - [ ] Decidir si el precio de seguir debe subir en cada continuación de una misma partida (ahora siempre 100).
 - [ ] **Pantalla de resultados como la del original**: zanahorias y tiempo, con insignia de récord nuevo.
 - [ ] **Enlace de invitación** (`?sala=ABCD`) que entre directamente en la sala.
