@@ -211,9 +211,29 @@ button,input{font:inherit}
 .ov .skin-grid button{display:grid;justify-items:center;align-content:space-between;gap:4px;padding:8px;font-size:13px;line-height:1.2}
 .skin-grid img{width:44px;height:auto;image-rendering:pixelated}
 .card .arcade-shop > p{margin:0}
-.arcade-rewards{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin:6px 0}
-.arcade-rewards span{padding:3px 9px;border-radius:6px;background:#1a3b2b}
-.arcade-rewards b{color:#ffe0a2}
+.arcade-wallets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:8px}
+.arcade-wallets:empty{display:none}
+.arcade-wallet{
+  display:grid;justify-items:start;gap:4px;padding:8px 10px;
+  color:#fff9e6;background:#17382a;border:1px solid #6d9477;border-radius:10px;text-align:left;
+}
+.wallet-name{display:flex;align-items:center;gap:6px;font-weight:600;overflow-wrap:anywhere}
+.wallet-player{flex:0 0 8px;height:8px;border:1px solid #28251c;border-radius:50%;background:#ff7781}
+.wallet-player[data-player="1"]{background:#7ee7ff}
+.arcade-count,.arcade-score{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.arcade-count strong{font-size:clamp(18px,3cqw,26px);line-height:1;font-variant-numeric:tabular-nums}
+.arcade-wallet strong{color:#ffe0a2}
+.arcade-count > span,.wallet-earned{font-size:12px}
+.arcade-carrot{width:20px;height:20px;image-rendering:pixelated}
+.arcade-score{flex-wrap:nowrap;padding:1px 5px;background:#402719;border-radius:6px}
+.arcade-score .arcade-carrot{width:16px;height:16px}
+.arcade-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ov .shop-profiles button{display:grid;justify-items:start;gap:5px;text-align:left}
+#arcade-rewards{margin:8px 0}
+.wallet-earned{color:#b4ed9e;font-weight:600}
+@media (max-width:550px) and (orientation:portrait){
+  .scr:has(.arcade-menu){min-height:clamp(320px,calc(100dvh - 148px),435px)}
+}
 @media (max-width:550px) and (orientation:portrait){
   .scr:has(.arcade-shop){min-height:clamp(290px,calc(100dvh - 148px),440px)}
   .scr:has(.arcade-shop) #cv{object-fit:cover}

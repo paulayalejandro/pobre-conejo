@@ -192,10 +192,13 @@ function settleArcade(){
     const earned=Math.max(0,Math.floor(G.sc[b.i])-G.banked[b.i]);
     G.banked[b.i]+=earned;
     amounts[slot]=earned;
-    receipts.push({name:b.nm,earned});
+    receipts.push({name:b.nm,earned,slot,player:b.i});
   }
   G.reward=receipts;
   if(amounts.some(Boolean))arcadeCredit=PCArcade.credit(amounts);
+  void arcadeCredit.then(()=>{
+    if(G.reward===receipts&&ovState==='over')$('#arcade-rewards').innerHTML=arcadeRewards();
+  });
 }
 function reviveB(b){Object.assign(b,{trail:[],x:B[1].act?(b.i?230:90):160,y:GY,vx:0,vy:0,on:1,mode:0,rm:0,dt:0,inv:3,co:0,jb:0,drop:0,st:0})}
 // Authoritative side (solo, same computer, or online host). payer: 0 this device pays, 1 the online guest paid.
@@ -368,7 +371,7 @@ function drawScr(){const on=G.ph==='play'||G.ph==='over',t=Math.max(0,G.gt),m=Ma
 
 /* ---------- HUD & overlays ---------- */
 let hudCache='';
-function drawHud(){const two=B[1].act,pl=i=>`<span class="pl"><span class="chip" style="background:${COL[i].c}"></span>${esc(B[i].nm||'…')} <span class="n">${G.sc[i]}</span></span>`,tm=fmtT(G.gt);
+function drawHud(){const two=B[1].act,pl=i=>`<span class="pl"><span class="chip" style="background:${COL[i].c}"></span>${esc(B[i].nm||'…')} <span class="arcade-score">${carrotIcon}<strong class="n">${G.sc[i]}</strong><span class="arcade-sr"> zanahorias en esta partida</span></span></span>`,tm=fmtT(G.gt);
   let h;if(G.ph==='menu'||G.ph==='lobby')h=G.net?`<span class="pl">Sala ${esc(NET.code)}</span>`:'';
   else if(!two)h=pl(0)+`<span class="mid">${tm} · récord ${store.get(bestKey(),0)}</span>`;
   else h=pl(0)+`<span class="mid">${tm} · ${G.kind==='coop'?'juntos '+total()+' · récord '+store.get(bestKey(),0):'versus'}${G.net?' · sala '+esc(NET.code):''}</span>`+pl(1);
@@ -381,6 +384,19 @@ const menuArt={
   partner:BS[1].l[0].toDataURL(),
   carrot:CAR.toDataURL()
 };
+const carrotIcon=`<img class="arcade-carrot" src="${menuArt.carrot}" alt="">`;
+const carrotCount=amount=>`<span class="arcade-count">${carrotIcon}<strong>${amount.toLocaleString('es-ES')}</strong><span>zanahorias</span></span>`;
+const playerLabel=slot=>'Jugador '+(slot+1);
+const walletLabel=(name,player)=>`<span class="wallet-name"><i class="wallet-player" data-player="${player}" aria-hidden="true"></i>${esc(name)}</span>`;
+function arcadeRewards(){
+  const profiles=PCArcade.read();
+  return G.reward.map(({name,earned,slot,player})=>`
+    <div class="arcade-wallet">
+      ${walletLabel(name,player)}
+      ${carrotCount(profiles[slot].balance)}
+      <span class="wallet-earned">+${earned.toLocaleString('es-ES')} en esta ronda</span>
+    </div>`).join('');
+}
 const menuRecord=mode=>esc(store.get('pc-best-'+mode,0));
 const menuOption=(action,title,description,icon)=>`
   <button class="menu-option" data-a="${action}">
@@ -403,8 +419,14 @@ const screens={
       </div>
     </div>`,
   arcade:()=>`
-    <div class="main-menu">
+    <div class="main-menu arcade-menu">
       <div class="menu-title"><h2>Arcade</h2></div>
+      <div class="arcade-wallets" role="group" aria-label="Saldos personales en este ordenador">
+        ${PCArcade.read().map(({balance},slot)=>`<div class="arcade-wallet">
+          ${walletLabel(playerLabel(slot),slot)}
+          ${carrotCount(balance)}
+        </div>`).join('')}
+      </div>
       <div class="menu-options">
         ${menuOption('solo','Un jugador','Bate tu récord',`<img src="${menuArt.bunny}" alt="">`)}
         ${menuOption('local','Dos en el mismo ordenador','Cooperativo o versus',`<img src="${menuArt.bunny}" alt=""><img src="${menuArt.partner}" alt="">`)}
@@ -420,21 +442,24 @@ const screens={
       <button class="arcade-back" data-a="back">Volver al inicio</button>
     </div>`,
   shop:result=>{
-    const {balance,owned,equipped}=PCArcade.read()[shopSlot];
+    const profiles=PCArcade.read();
+    const {balance,owned,equipped}=profiles[shopSlot];
     const current=PCArcade.skin(equipped);
     const complete=owned.length===PCArcade.catalogue.length;
     return `<div class="arcade-shop">
       <div class="shop-header"><h2>Tienda de Arcade</h2>
       <button data-a="arcade">Volver</button></div>
       <div class="shop-profiles" aria-label="Perfiles de este ordenador">
-        <button data-a="profile-0" aria-pressed="${shopSlot===0}">Jugador 1</button>
-        <button data-a="profile-1" aria-pressed="${shopSlot===1}">Jugador 2</button>
+        ${profiles.map(({balance},slot)=>`<button data-a="profile-${slot}" aria-pressed="${shopSlot===slot}">
+          ${walletLabel(playerLabel(slot),slot)}
+          ${carrotCount(balance)}
+        </button>`).join('')}
       </div>
       <div class="shop-offer">
         <img class="shop-preview" src="${arcadePreview(equipped,shopSlot)}" alt="">
         <div>
           <strong>${current?.name||'Conejo clásico'}</strong>
-          <p class="shop-balance">${balance} zanahorias · ${owned.length} de ${PCArcade.catalogue.length} skins</p>
+          <p class="shop-balance">${owned.length} de ${PCArcade.catalogue.length} skins</p>
           <p class="small" role="status">${result?`Has desbloqueado ${result.name} y ya la llevas puesta.`:complete?'¡Colección completa!':'Recibe una skin al azar de las que te faltan.'}</p>
           <button class="hot" data-a="buy-skin" ${complete||balance<PCArcade.COST?'disabled':''}>Desbloquear · ${PCArcade.COST} zanahorias</button>
         </div>
@@ -461,8 +486,7 @@ const screens={
     else if(G.kind==='coop'){h='Fin de la partida';p=`<div class="big">${total()} zanahorias</div><p>${tm} juntos · ${esc(B[0].nm)}: ${G.sc[0]} · ${esc(B[1].nm)}: ${G.sc[1]} · récord: ${store.get(bestKey(),0)}</p>`}
     else{const w=G.sc[0]===G.sc[1]?-1:G.sc[0]>G.sc[1]?0:1;h=w<0?'¡Empate!':'¡Gana '+esc(B[w].nm)+'!';p=`<div class="big">${G.sc[0]} – ${G.sc[1]}</div><p>${esc(B[0].nm)} contra ${esc(B[1].nm)} · ${tm}</p>`}
     const g=G.net&&NET.role==='g',ctW=g&&NET.ctPending,can=BANK>=CONT_COST&&!ctW;
-    const rewards=G.reward.map(({name,earned})=>`<span>${esc(name)} <b>+${earned}</b></span>`).join('');
-    return`<h2>${h}</h2>${p}<div class="arcade-rewards" aria-label="Zanahorias personales guardadas">${rewards}</div><div class="btns"><button class="hot" data-a="cont" ${can?'':'disabled'}>${ctW?'Esperando…':'Seguir esta partida · '+CONT_COST+' zanahorias'}</button><p class="small" style="margin:0">Banco común para continuar · ${BANK} zanahorias${BANK>=CONT_COST?'.':`: ${two?'os':'te'} faltan ${CONT_COST-BANK} para seguir.`}</p><button data-a="again" id="ag">${g&&NET.rq!==NET.rqAt?'Esperando…':'Empezar de nuevo'}</button><button data-a="quit">Volver a Arcade</button><button data-a="shop">Tienda de skins</button></div>${G.net?`<p class="small">${g?'Cualquiera de los dos puede pagar con el banco común o pedir otra partida.':'Cualquiera de los dos puede pagar con el banco común.'}</p>`:''}`},
+    return`<h2>${h}</h2>${p}<div id="arcade-rewards" class="arcade-wallets" role="group" aria-label="Saldos personales">${arcadeRewards()}</div><div class="btns"><button class="hot" data-a="cont" ${can?'':'disabled'}>${ctW?'Esperando…':'Seguir esta partida · '+CONT_COST+' zanahorias'}</button><p class="small" style="margin:0">Banco común para continuar · ${BANK} zanahorias${BANK>=CONT_COST?'.':`: ${two?'os':'te'} faltan ${CONT_COST-BANK} para seguir.`}</p><button data-a="again" id="ag">${g&&NET.rq!==NET.rqAt?'Esperando…':'Empezar de nuevo'}</button><button data-a="quit">Volver a Arcade</button><button data-a="shop">Tienda de skins</button></div>${G.net?`<p class="small">${g?'Cualquiera de los dos puede pagar con el banco común o pedir otra partida.':'Cualquiera de los dos puede pagar con el banco común.'}</p>`:''}`},
   msg:(m)=>`<h2>Vaya</h2><p>${esc(m)}</p><div class="btns"><button class="hot" data-a="quit">Volver a Arcade</button></div>`};
 let toastT=0;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)}
 function refreshLobby(){if(ovState!=='host')return;const gp=NET.gp,pls=$('#pls'),chip=i=>`<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${COL[i].c}"></span>`;
