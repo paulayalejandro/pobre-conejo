@@ -186,7 +186,7 @@ let NET=null,shake=0,parts=[],pops=[];
 const myName=()=>(NET&&NET.nm)||cleanName(store.get('pc-name',''))||'Conejo';
 function mkB(i){return{i,x:i?230:90,y:GY,vx:0,vy:0,f:i?-1:1,on:1,mode:0,rm:0,dt:0,inv:1.2,co:0,jb:0,held:0,drop:0,st:0,an:0,bvx:0,bvy:0,loc:0,act:0,set:'all',nm:'',tx:null,ty:null,gone:0}}
 let B=[mkB(0),mkB(1)];
-function resetB(b){Object.assign(b,{trail:[],x:B[1].act?(b.i?230:90):160,y:GY,vx:0,vy:0,f:b.i?-1:1,on:1,mode:0,rm:0,dt:0,inv:1.2,co:0,jb:0,drop:0,st:0})}
+function resetB(b){Object.assign(b,{trail:[],x:B[1].act?(b.i?230:90):160,y:GY,vx:0,vy:0,f:b.i?-1:1,on:1,mode:0,rm:0,dt:0,inv:1.2,co:0,jb:0,drop:0,st:0,tx:null})}
 const auth=()=>!G.net||NET.role==='h';
 const total=()=>G.sc[0]+G.sc[1];
 const platOf=b=>PL.findIndex(p=>Math.abs(p.y-b.y)<1.5&&b.x>p.x-4&&b.x<p.x+p.w+4);
@@ -291,10 +291,10 @@ function reviveB(b){Object.assign(b,{trail:[],x:B[1].act?(b.i?230:90):160,y:GY,v
 // Authoritative side (solo, same computer, or online host). payer: 0 this device pays, 1 the online guest paid.
 function doContinue(payer){if(G.ph!=='over'||BANK<CONT_COST)return;bankAdd(-CONT_COST);loadArcadeSkins();
   G.cn++;G.cp=payer;G.ph='play';G.endAt=0;G.hz=G.hz.filter(h=>h.k!==0&&h.k!==9);G.nt=G.gt+1.5;
-  for(const b of B)if(b.act&&(b.loc||!G.net))reviveB(b);if(G.net&&NET.role==='h'&&!B[1].gone){B[1].mode=0;B[1].rm=0}
+  for(const b of B)if(b.act&&!b.gone){reviveB(b);b.tx=null}
   pops.push({x:160,y:90,s:'+',t:1});sfx('rev');PCMusic.cont(ac(),musOn);show(null)}
 function restart(){loadArcadeSkins();G.q++;G.cn=0;G.cp=0;G.banked=[0,0];G.reward=[];G.ph='play';G.gt=0;G.hz=[];G.lv=0;G.sc=[0,0];G.nt=1;G.ng=rand(10,16);G.gd=null;G.endAt=0;parts=[];pops=[];
-  for(const b of B)if(b.act&&(b.loc||!G.net))resetB(b);if(G.net&&NET.role==='h'){B[1].mode=0;B[1].rm=0;B[1].gone=0}
+  for(const b of B)if(b.act)resetB(b);if(G.net&&NET.role==='h')B[1].gone=0;
   spawnCarrot();show(null)}
 function start(kind,two){leaveNet();setWorld(pickedWorld());G.kind=kind;B=[mkB(0),mkB(1)];B[0].act=1;B[0].loc=1;B[0].nm=two?'Jugador 1':myName();
   if(two){B[0].set='wasd';B[1].act=1;B[1].loc=1;B[1].set='arr';B[1].nm='Jugador 2'}restart()}
@@ -352,9 +352,9 @@ function stepEffects(dt){
 function tick(dt,now){
   if(G.net)netIn(now);
   if(G.ph==='play'){
-    const pg=G.gt;if(auth())G.gt+=dt;else G.gt=now+NET.off;
+    const pg=G.gt;if(auth())G.gt+=dt;else stepGuestClock(dt,now);
     for(const h of G.hz)if(h.k!==0&&h.k!==9&&pg<h.t0+1&&G.gt>=h.t0&&Math.floor((G.gt-h.t0)*3)!==Math.floor((pg-h.t0)*3))sfx('warn');
-    for(const b of B){if(!b.act)continue;if(b.loc)stepB(b,dt);else if(b.tx!==null){const k=Math.min(1,dt*18);b.x+=(b.tx-b.x)*k;b.y+=(b.ty-b.y)*k;b.an+=dt}}
+    for(const b of B){if(!b.act)continue;if(b.loc)stepB(b,dt);else stepRemoteB(b,dt,now)}
     // online: the rescuer pops the partner's bubble on its own screen and tells the other side (presence field sv)
     if(G.net)for(const b of B)if(b.loc&&b.act&&b.mode===0)for(const o of B)if(o!==b&&!o.loc&&o.act&&!o.gone&&o.mode===2&&Math.hypot(o.x-b.x,o.y-6-(b.y-6))<RESCUE&&now-(NET.svT||0)>.6){NET.sv=(NET.sv||0)+1;NET.svT=now;o.mode=0;o.rm=0;o.saveT=now;burst(o.x,o.y-6,'#bff3ff',16);sfx('rev')}
     if(auth()){const n=level();
@@ -538,10 +538,19 @@ function draw(){
     for(const h of G.hz)drawHz(h,1);for(const b of B)drawB(b);for(const h of G.hz)drawHz(h,2)}
   drawEffects();
   cx.restore();drawScr()}
-const scr=$('#scrhud');let scrCache='';
+const scr=$('#scrhud');let scrClock=null,scrScore=null;
+function clearScr(){if(scrClock){scr.replaceChildren();scrClock=scrScore=null}}
 function drawScr(){const on=G.ph==='play'||G.ph==='over',t=Math.max(0,G.gt),m=Math.floor(t/60),ss=Math.floor(t%60),cs=Math.floor(t*100%100);
-  const h=on?`<span class="bx"><i class="clk"></i>${m}:${String(ss).padStart(2,'0')}:${String(cs).padStart(2,'0')}</span><span class="bx"><i class="crt"></i>${G.kind==='vs'?G.sc[0]+' · '+G.sc[1]:total()}</span>`:'';
-  if(h!==scrCache){scr.innerHTML=h;scrCache=h}}
+  if(!on){clearScr();return}
+  if(!scrClock){
+    scr.innerHTML='<span class="bx"><i class="clk"></i>0</span><span class="bx"><i class="crt"></i>0</span>';
+    scrClock=scr.firstChild.lastChild;scrScore=scr.lastChild.lastChild;
+  }
+  const time=`${m}:${String(ss).padStart(2,'0')}:${String(cs).padStart(2,'0')}`;
+  const score=G.kind==='vs'?G.sc[0]+' · '+G.sc[1]:String(total());
+  if(scrClock.data!==time)scrClock.data=time;
+  if(scrScore.data!==score)scrScore.data=score;
+}
 
 /* ---------- HUD & overlays ---------- */
 let hudCache='';
@@ -850,21 +859,44 @@ function resetArcadeLobby(){
 function freshGame(){G.net=1;resetArcadeLobby();B=[mkB(0),mkB(1)]}
 async function netCreate(){const st=$('#st');if(st)st.textContent='Creando sala…';const L='ABCDEFGHJKMNPQRSTUVWXYZ';let code='';for(let i=0;i<4;i++)code+=L[Math.floor(Math.random()*L.length)];
   const nr=await joinRoom(code);if(!nr)return;leaveNet();
-  NET={nm:myName(),nr,role:'h',code,kind:'coop',off:0,gp:null,lastPr:null,lastRq:null,gq:-1,miss:0,sent:0};freshGame();setWorld(pickedWorld());G.q=0;
+  NET={nm:myName(),nr,role:'h',code,kind:'coop',gp:null,lastPr:null,lastRq:null,gq:-1,miss:0,sent:0};freshGame();setWorld(pickedWorld());G.q=0;
   B[0].act=1;B[0].loc=1;B[0].nm=myName();B[0].skin=PCArcade.read()[0].equipped;show('host');refreshLobby()}
 async function netJoin(code){if(!/^[A-Z]{4}$/.test(code)){const st=$('#st');if(st)st.textContent='El código son 4 letras.';return}
   const st=$('#st');if(st)st.textContent='Entrando…';const nr=await joinRoom(code);if(!nr)return;leaveNet();
-  NET={nm:myName(),tk:Math.random().toString(36).slice(2,12),nr,role:'g',code,off:0,cl:[0,0],rq:0,rqAt:0,lastPr:null,hostSeen:false,miss:0,tries:0,sent:0};freshGame();G.q=-1;
+  NET={nm:myName(),tk:Math.random().toString(36).slice(2,12),nr,role:'g',code,cl:[0,0],rq:0,rqAt:0,lastPr:null,hostSeen:false,miss:0,tries:0,sent:0};freshGame();G.q=-1;
   B[1].act=1;B[1].loc=1;B[1].nm=myName();B[1].skin=PCArcade.read()[0].equipped;B[0].act=1;show('wait');
   const iv=setInterval(()=>{if(!NET||NET.nr!==nr){clearInterval(iv);return}NET.tries++;refreshWait();if(NET.tries>12)clearInterval(iv)},800)}
 function leaveNet(){if(NET&&NET.nr){try{NET.nr.leave().catch(()=>{})}catch{}}NET=null;G.net=0}
-const packB=b=>[r1(b.x),r1(b.y),b.f,b.st,b.mode,b.inv>0?1:0,b.skin||0];
-function applyB(b,a){if(!Array.isArray(a))return;const x=clamp(num(a[0]),0,320),y=clamp(num(a[1]),-40,260),m0=clamp(num(a[4])|0,0,2),m=m0===2&&b.saveT&&performance.now()/1000-b.saveT<1.5?0:m0;
-  if(b.tx===null||m!==b.rm||Math.hypot(x-b.x,y-b.y)>60){b.x=x;b.y=y}b.tx=x;b.ty=y;b.f=a[2]<0?-1:1;b.st=clamp(num(a[3])|0,0,2);b.rm=m;b.inv=a[5]?.5:0;b.skin=PCArcade.skin(a[6])?.id||0}
+function packB(b){
+  const moving=G.ph==='play'&&b.mode===0;
+  const vx=moving?b.vx+(b.on?(PL[platOf(b)]?.cv||0):0)+windAt():0;
+  return [r1(b.x),r1(b.y),b.f,b.st,b.mode,b.inv>0?1:0,b.skin||0,r1(vx),moving?r1(b.vy):0];
+}
+function applyB(b,a,now,snap=false){if(!Array.isArray(a))return;const x=clamp(num(a[0]),0,320),y=clamp(num(a[1]),-40,260),m0=clamp(num(a[4])|0,0,2),m=m0===2&&b.saveT&&now-b.saveT<1.5?0:m0;
+  if(snap||b.tx===null||m!==b.rm||Math.hypot(x-b.x,y-b.y)>60){b.x=x;b.y=y}
+  b.tx=x;b.ty=y;b.sampleAt=now;b.netVx=clamp(num(a[7]),-230,230);b.netVy=clamp(num(a[8]),-500,550);
+  b.f=a[2]<0?-1:1;b.st=clamp(num(a[3])|0,0,2);b.rm=m;b.inv=a[5]?.5:0;b.skin=PCArcade.skin(a[6])?.id||0;
+}
+function stepRemoteB(b,dt,now){
+  if(b.tx===null)return;
+  // Predict only a short stretch of ordinary movement between snapshots.
+  const ahead=b.mode===0?Math.min(now-b.sampleAt,.065):0;
+  const x=b.netVx?clamp(b.tx+b.netVx*ahead,AL+5,AR-5):b.tx;
+  const y=b.netVy?clamp(b.ty+b.netVy*ahead,14,GY):b.ty;
+  const k=1-Math.exp(-dt*28);
+  b.x+=(x-b.x)*k;b.y+=(y-b.y)*k;b.an+=dt;
+}
+function stepGuestClock(dt,now){
+  const age=now-NET.clockAt;
+  // Once updates stall, stop advancing hazards until the host sends fresh state.
+  if(age>.12)return;
+  const error=NET.clockGt+age-G.gt-dt;
+  G.gt+=dt*clamp(1+error*4,.8,1.3);
+}
 function packW(){const lob=G.ph==='lobby';return{wd:WORLDS.indexOf(WD),bk:BANK,mg:NET.mg||0,ph:G.ph,k:lob?NET.kind:G.kind,q:G.q,cn:G.cn,cp:G.cp,mapChange:true,shop:roundShop(),next:NET.next?.action||'',gt:r2(G.gt),s:G.sc,c:G.car?[G.car.id,G.car.x,G.car.y]:0,g:G.gd?[G.gd.id,G.gd.x,G.gd.y,r2(G.gd.u)]:0,
   h:G.hz.map(h=>[h.id,h.k,r2(h.t0),r2(h.a),r2(h.b),r2(h.c),r2(h.d)])}}
 function applyW(w,now){if(!w||typeof w!=='object')return;const prev=G.ph,ph=['lobby','play','over'].includes(w.ph)?w.ph:'lobby';G.kind=w.k==='vs'?'vs':'coop';setWorld(WORLDS[clamp(Math.floor(num(w.wd)),0,WORLDS.length-1)]);
-  if(w.mg&&w.mg===NET.tk&&typeof w.bk==='number'){bankSet(w.bk);PEND=0;store.set('pc-pend',0)}
+  if(w.mg&&w.mg===NET.tk&&typeof w.bk==='number'&&(w.bk!==BANK||PEND)){bankSet(w.bk);PEND=0;store.set('pc-pend',0)}
   const cn=num(w.cn),sameRound=num(w.q)===G.q;
   NET.mapChange=w.mapChange===true;
   NET.otherShopping=w.shop===true;
@@ -888,7 +920,10 @@ function applyW(w,now){if(!w||typeof w!=='object')return;const prev=G.ph,ph=['lo
   G.gd=Array.isArray(w.g)?{id:num(w.g[0]),x:num(w.g[1]),y:num(w.g[2]),u:num(w.g[3])}:null;
   G.hz=(Array.isArray(w.h)?w.h:[]).slice(0,80).filter(Array.isArray).map(a=>({id:num(a[0]),k:num(a[1]),t0:num(a[2]),a:num(a[3]),b:num(a[4]),c:num(a[5]),d:num(a[6])}))
     .filter(h=>Number.isInteger(h.k)&&h.k>=0&&h.k<=10&&(h.k!==0||h.b>0)&&(h.k!==4||(h.c>.5&&h.d>0))&&(![5,8,10].includes(h.k)||h.c>2));
-  if(ph==='play'){const smp=num(w.gt)-now;if(prev!=='play'||Math.abs(smp-NET.off)>.35)NET.off=smp;else NET.off+=(smp-NET.off)*.1}
+  if(ph==='play'){
+    NET.clockAt=now;NET.clockGt=Math.max(0,num(w.gt));
+    if(prev!=='play'||!sameRound||NET.clockGt-G.gt>.5)G.gt=NET.clockGt;
+  }else if(ph==='over')G.gt=Math.max(0,num(w.gt));
   if(ph==='play'&&(prev!=='play'||ovState))show(null);
   if(ph==='over'&&prev!=='over'){if(prev==='play'&&sameRound)settleArcade();sting(saveBest());show('over')}
   if(ph==='lobby'&&ovState!=='wait'&&ovState!=='msg')show('wait');
@@ -896,7 +931,8 @@ function applyW(w,now){if(!w||typeof w!=='object')return;const prev=G.ph,ph=['lo
 function netIn(now){const ps=NET.nr.peers(),others=ps.filter(p=>!p.sameTab&&p.kind==='viewer'&&p.presence);
   if(NET.role==='h'){const gp=others.find(p=>p.presence.r==='g')||null,cur=()=>NET.gq===G.q&&NET.gcn===G.cn;
     if(gp){NET.miss=0;if(!NET.gp){NET.gp=gp;B[1].nm=cleanName(gp.presence.nm)||'Invitado';toast(B[1].nm+' ha entrado en la sala');refreshLobby()}NET.gp=gp;
-      const pr=gp.presence;if(pr!==NET.lastPr){NET.lastPr=pr;const nm=cleanName(pr.nm)||'Invitado';if(nm!==B[1].nm){B[1].nm=nm;refreshLobby()}applyB(B[1],pr.b);NET.gq=num(pr.q);NET.gcn=num(pr.cn);chkSv(pr,B[0]);
+      const pr=gp.presence;if(pr!==NET.lastPr){NET.lastPr=pr;const nm=cleanName(pr.nm)||'Invitado';if(nm!==B[1].nm){B[1].nm=nm;refreshLobby()}NET.gq=num(pr.q);NET.gcn=num(pr.cn);
+        if(cur()||G.ph==='lobby')applyB(B[1],pr.b,now);chkSv(pr,B[0]);
         if(typeof pr.tk==='string'&&pr.tk!==NET.mg){bankMerge(clamp(num(pr.bk),0,1e7),clamp(num(pr.pd),-1e7,1e7));NET.mg=pr.tk.slice(0,16)}
         NET.otherShopping=cur()&&pr.shop===true;
         const ct=num(pr.ct),rq=num(pr.rq),mr=num(pr.mr);
@@ -916,9 +952,15 @@ function netIn(now){const ps=NET.nr.peers(),others=ps.filter(p=>!p.sameTab&&p.ki
     else if(B[1].act){B[1].mode=1;B[1].gone=1}}
   else{const hp=others.find(p=>p.presence.r==='h');
     if(!hp){if(NET.hostSeen){NET.miss+=1/60;if(NET.miss>3&&ovState!=='msg'){const n=B[0].nm||'el anfitrión';leaveNet();G.ph='menu';show('msg','Se ha perdido la conexión con la partida de '+n+'. Puede que haya salido de la sala o que su pestaña esté en segundo plano.')}}return}
-    NET.miss=0;const pr=hp.presence;if(pr!==NET.lastPr){NET.lastPr=pr;NET.hostSeen=true;B[0].nm=cleanName(pr.nm)||'Anfitrión';applyB(B[0],pr.b);B[0].mode=B[0].rm;chkSv(pr,B[1]);applyW(pr.w,now);if(G.ph==='lobby')refreshWait()}}}
+    NET.miss=0;const pr=hp.presence;if(pr!==NET.lastPr){NET.lastPr=pr;NET.hostSeen=true;B[0].nm=cleanName(pr.nm)||'Anfitrión';
+      const newRun=pr.w?.ph==='play'&&(G.ph!=='play'||G.q!==pr.w.q||G.cn!==pr.w.cn);
+      applyB(B[0],pr.b,now,newRun);B[0].mode=B[0].rm;chkSv(pr,B[1]);applyW(pr.w,now);if(G.ph==='lobby')refreshWait()}}}
 function chkSv(pr,me){const v=num(pr.sv);if(NET.lastSv==null)NET.lastSv=v;else if(v!==NET.lastSv){NET.lastSv=v;if(me.mode===2)freeB(me)}}
-function netOut(now){if(!NET||now-NET.sent<1/30)return;let p;
+function netOut(now){
+  if(!NET||now<(NET.nextSend||0))return;
+  // Carry at most half an interval so rounding to a display frame doesn't drop a send every other frame.
+  NET.nextSend=Math.max(now-1/60,NET.nextSend||now)+1/30;
+  let p;
   if(NET.role==='h')p={r:'h',nm:myName(),b:packB(B[0]),w:packW(),sv:NET.sv||0};else p={r:'g',nm:myName(),b:packB(B[1]),cl:NET.cl,rq:NET.rq,mr:NET.mr||0,q:G.q,sv:NET.sv||0,ct:NET.ct||0,cn:G.cn,shop:roundShop(),ready:guestReady()?NET.nextAction:'',bk:BANK,pd:PEND,tk:NET.tk};
   const j=JSON.stringify(p);if(j===NET.lastJ&&now-NET.sent<1)return;NET.lastJ=j;NET.sent=now;NET.nr.presence(p).catch(()=>{})}
 addEventListener('pagehide',leaveNet);
@@ -945,7 +987,7 @@ function frame(t){const dt=Math.min(.033,Math.max(0,(t-last)/1000));last=t;try{
   if(story.active){
     setRenderScale(1);
     story.step(dt,t/1000);music();story.draw();story.drawHud(BANK);
-    if(scrCache){scr.innerHTML='';scrCache=''}
+    clearScr();
   }else{tick(dt,t/1000);music();draw();drawHud()}
 }catch(e){console.error(e)}requestAnimationFrame(frame)}
 if(PCNet.debug)window.__PC={get world(){return WD.id},setWorld:id=>setWorld(worldOf(id)),G,get story(){return story.run},get B(){return B},die,addHz,restart,get NET(){return NET},get BANK(){return BANK}};
