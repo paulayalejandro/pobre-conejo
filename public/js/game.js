@@ -148,7 +148,7 @@ const platOf=b=>PL.findIndex(p=>Math.abs(p.y-b.y)<1.5&&b.x>p.x-4&&b.x<p.x+p.w+4)
 // k: 0 arrow (a=x,b=speed) · 1 edge saw (a=start,b=dir,c=speed) · 2 bouncing mine (a,b=start,c,d=velocity)
 //    3 spinning mace (a=start angle,b=angular speed) · 4 cannon (a=side,b=y,c=period,d=ball speed)
 //    5 press (a=x,b=surface y,c=period) · 6 rolling gear (a=x,c=speed) · 7 snowball (a=x,c=speed) · 8 blizzard (a=dir,c=period)
-//    9 meteor (a=start x,b=target x) · 10 laser (a=y,c=period). Rectangles in s.r are lethal too.
+//    9 meteor (a=start x,b=target x) · 10 laser (a=y,c=period). Collision rectangles are stored in s.rects.
 const PER=2*((AR-AL)+GY);
 function perim(s){s=((s%PER)+PER)%PER;const h=GY,w=AR-AL;if(s<h)return[AL,GY-s];s-=h;if(s<w)return[AL+s,0];s-=w;if(s<h)return[AR,s];s-=h;return[AR-s,GY]}
 function refl(v,a,b){const L=b-a,u=((v-a)%(2*L)+2*L)%(2*L);return a+(u>L?2*L-u:u)}
@@ -162,12 +162,12 @@ function hzPos(h,g){const age=g-h.t0,wn=h.k===0?.6:1;if(age<wn)return{w:1,age};c
     const nxt=ts<0?-ts:h.c-(ts%h.c);return{x:x0,y:h.b,c,flash:nxt<.35}}
   if(h.k===5){const c=h.c,u=(t+.45)%c,top=12,b=h.b;let hy=top,wr=0;
     if(u<.45)hy=b-(b-top)*(u/.45);else if(u<c-1.1)hy=top;else if(u<c-.3){hy=top+(Math.floor(u*20)%2);wr=1}else if(u<c-.2)hy=top+(b-top)*((u-(c-.3))/.1);else hy=b;
-    return{x:h.a,y:hy,hy,wr,c:[],r:[[h.a-11,hy-7,22,7],[h.a-3,0,6,Math.max(0,hy-7)]]}}
+    return{x:h.a,y:hy,hy,wr,c:[],rects:[[h.a-11,hy-7,22,7],[h.a-3,0,6,Math.max(0,hy-7)]]}}
   if(h.k===6){const x=refl(h.a+h.c*t,AL+10,AR-10);return{x,y:GY-9,rot:x/9,c:[[x,GY-9,8]]}}
-  if(h.k===7){const r=Math.min(10,6+t/8),x=refl(h.a+h.c*t,AL+r+1,AR-r-1),y=GY-r-Math.abs(Math.sin(t*3.2))*16;return{x,y,r,c:[[x,y,r]]}}
+  if(h.k===7){const radius=Math.min(10,6+t/8),x=refl(h.a+h.c*t,AL+radius+1,AR-radius-1),y=GY-radius-Math.abs(Math.sin(t*3.2))*16;return{x,y,radius,c:[[x,y,radius]]}}
   if(h.k===8){const u=t%h.c,on=u>=h.c-3,k=on?Math.min(1,(u-(h.c-3))/.3,(h.c-u)/.3):0;return{x:160,y:-300,c:[],wind:h.a*62*k,ww:!on&&u>=h.c-4.2}}
   if(h.k===9){const T=1.25;if(t>T+.4)return null;if(t>T)return{x:h.b,y:GY-2,c:[],boom:t-T};const p=t/T,x=h.a+(h.b-h.a)*p,y=-12+(GY+10)*p;return{x,y,c:[[x,y,6]]}}
-  if(h.k===10){const c=h.c,u=(t+.3)%c,fire=u>=c-.7;return{x:160,y:h.a,ch:!fire&&u>=c-1.7,fire,c:[],r:fire?[[AL,h.a-2,AR-AL,4]]:[]}}
+  if(h.k===10){const c=h.c,u=(t+.3)%c,fire=u>=c-.7;return{x:160,y:h.a,ch:!fire&&u>=c-1.7,fire,c:[],rects:fire?[[AL,h.a-2,AR-AL,4]]:[]}}
   return null}
 const hzWarnAt=h=>h.k===0?[h.a,4]:h.k===1?perim(h.a):h.k===2?[h.a,h.b]:h.k===3?[h.c||MX,h.d||MY]:h.k===4?[h.a<0?AL+10:AR-10,h.b]:
   h.k===5?[h.a,24]:h.k===6||h.k===7?[h.a,GY-10]:h.k===8?[h.a<0?AL+12:AR-12,80]:h.k===9?[h.b,GY-4]:[AL+12,h.a];
@@ -175,7 +175,7 @@ const windAt=()=>{let w=0;for(const h of G.hz)if(h.k===8){const s=hzPos(h,G.gt);
 function hits(b,h,s){if(!s||s.w)return false;const L=b.x-3.5,R=b.x+3.5,T=b.y-10,Bt=b.y-1;
   if(h.k===0)return s.x+1>L&&s.x-1<R&&s.y>T&&s.y-13<Bt&&s.y<GY+2;
   for(const[x,y,r]of s.c){const nx=clamp(x,L,R),ny=clamp(y,T,Bt);if((nx-x)**2+(ny-y)**2<(r-1)**2)return true}
-  for(const[x,y,w,hh]of s.r||[])if(x<R&&x+w>L&&y<Bt&&y+hh>T)return true;return false}
+  for(const[x,y,w,hh]of s.rects||[])if(x<R&&x+w>L&&y<Bt&&y+hh>T)return true;return false}
 const level=()=>G.kind==='solo'?G.sc[0]:total();
 const MACE_ANCHORS=[[96,64],[128,84],[MX,MY],[192,84],[224,64]];
 function far(x,y){let d=1e9;for(const b of B)if(b.act&&b.mode===0)d=Math.min(d,Math.hypot(b.x-x,b.y-6-y));return d}
@@ -385,7 +385,7 @@ function drawHz(h,layer){const s=hzPos(h,G.gt);if(!s)return;
   if(layer!==1)return;
   if(h.k===2){blit(MINE[WD.mine]||ballSpr(5,4),s.x,s.y);return}
   if(h.k===6){cx.save();cx.translate(Math.round(s.x),Math.round(s.y));cx.rotate(Math.round(s.rot*8)/8);drawSprite(GEAR,-11,-11);cx.restore();return}
-  if(h.k===7){blit(orb(Math.round(s.r),PAL.snow),s.x,s.y);return}
+  if(h.k===7){blit(orb(Math.round(s.radius),PAL.snow),s.x,s.y);return}
   if(h.k===9){drawMeteor(h,s);return}
   if(h.k===10){drawLaser(h,s);return}
   if(h.k===3){for(let i=1;i<6;i++)blit(LINK,s.ax+(s.x-s.ax)*i/6.6,s.ay+(s.y-s.ay)*i/6.6);blit(ANCH,s.ax,s.ay);blit(ballSpr(12,0),s.x,s.y);return}
