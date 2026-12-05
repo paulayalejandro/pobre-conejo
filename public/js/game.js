@@ -867,31 +867,49 @@ async function netJoin(code){if(!/^[A-Z]{4}$/.test(code)){const st=$('#st');if(s
   B[1].act=1;B[1].loc=1;B[1].nm=myName();B[1].skin=PCArcade.read()[0].equipped;B[0].act=1;show('wait');
   const iv=setInterval(()=>{if(!NET||NET.nr!==nr){clearInterval(iv);return}NET.tries++;refreshWait();if(NET.tries>12)clearInterval(iv)},800)}
 function leaveNet(){if(NET&&NET.nr){try{NET.nr.leave().catch(()=>{})}catch{}}NET=null;G.net=0}
-function packB(b){
+function packB(b,now){
   const moving=G.ph==='play'&&b.mode===0;
   const vx=moving?b.vx+(b.on?(PL[platOf(b)]?.cv||0):0)+windAt():0;
-  return [r1(b.x),r1(b.y),b.f,b.st,b.mode,b.inv>0?1:0,b.skin||0,r1(vx),moving?r1(b.vy):0];
+  return [r1(b.x),r1(b.y),b.f,b.st,b.mode,b.inv>0?1:0,b.skin||0,r1(vx),moving?r1(b.vy):0,r2(now%1e5)];
 }
+// The other bunny is drawn from a small buffer of its recent positions, slightly in the past, so uneven message arrival
+// (normal on the internet) still gives smooth movement. Samples carry the sender's clock (index 9); the delay adapts to the jitter.
 function applyB(b,a,now,snap=false){if(!Array.isArray(a))return;const x=clamp(num(a[0]),0,320),y=clamp(num(a[1]),-40,260),m0=clamp(num(a[4])|0,0,2),m=m0===2&&b.saveT&&now-b.saveT<1.5?0:m0;
-  if(snap||b.tx===null||m!==b.rm||Math.hypot(x-b.x,y-b.y)>60){b.x=x;b.y=y}
+  const jump=snap||b.tx===null||m!==b.rm||Math.hypot(x-b.tx,y-b.ty)>60;
+  if(jump){b.x=x;b.y=y;b.buf=[]}
   b.tx=x;b.ty=y;b.sampleAt=now;b.netVx=clamp(num(a[7]),-230,230);b.netVy=clamp(num(a[8]),-500,550);
   b.f=a[2]<0?-1:1;b.st=clamp(num(a[3])|0,0,2);b.rm=m;b.inv=a[5]?.5:0;b.skin=PCArcade.skin(a[6])?.id||0;
+  const ts=num(a[9]);
+  if(ts>0){const lag=now-ts;
+    if(b.lagMin==null||Math.abs(lag-b.lagMin)>5)b.lagMin=lag,b.jit=.03;
+    else if(lag<b.lagMin)b.lagMin=lag;else b.lagMin+=(lag-b.lagMin)*.002;
+    b.jit+=(Math.min(.3,lag-b.lagMin)-b.jit)*.08;
+    const t=ts+b.lagMin,buf=b.buf||(b.buf=[]);
+    if(!buf.length||t>buf[buf.length-1].t){buf.push({t,x,y,vx:b.netVx,vy:b.netVy});if(buf.length>24)buf.shift()}}
+  else b.buf=null;
 }
 function stepRemoteB(b,dt,now){
   if(b.tx===null)return;
-  // Predict only a short stretch of ordinary movement between snapshots.
-  const ahead=b.mode===0?Math.min(now-b.sampleAt,.065):0;
-  const x=b.netVx?clamp(b.tx+b.netVx*ahead,AL+5,AR-5):b.tx;
-  const y=b.netVy?clamp(b.ty+b.netVy*ahead,14,GY):b.ty;
-  const k=1-Math.exp(-dt*28);
+  let x=b.tx,y=b.ty;const buf=b.buf;
+  if(buf&&buf.length){
+    const rt=now-clamp(.04+b.jit*2.2,.05,.3),last=buf[buf.length-1];
+    if(rt>=last.t){const a=b.mode===0?Math.min(rt-last.t,.1):0;x=last.x+last.vx*a;y=last.y+last.vy*a}
+    else if(rt<=buf[0].t){x=buf[0].x;y=buf[0].y}
+    else{let i=buf.length-2;while(i>0&&buf[i].t>rt)i--;const p=buf[i],q=buf[i+1],u=(rt-p.t)/(q.t-p.t||1);x=p.x+(q.x-p.x)*u;y=p.y+(q.y-p.y)*u}
+    x=clamp(x,0,320);y=Math.min(y,GY);
+  }else if(b.mode===0){const ahead=Math.min(now-b.sampleAt,.065);x=clamp(b.tx+b.netVx*ahead,AL+5,AR-5);y=clamp(b.ty+b.netVy*ahead,14,GY)}
+  const k=1-Math.exp(-dt*(buf&&buf.length?45:28));
   b.x+=(x-b.x)*k;b.y+=(y-b.y)*k;b.an+=dt;
 }
+// Guest world clock. The host's clock runs in real time, so the guest follows "now + offset", where the offset comes from the
+// least-delayed recent update (delayed messages would otherwise make obstacles speed up and slow down). Without news it
+// keeps going for a moment and then eases to a stop, in case the host's tab is frozen.
 function stepGuestClock(dt,now){
-  const age=now-NET.clockAt;
-  // Once updates stall, stop advancing hazards until the host sends fresh state.
-  if(age>.12)return;
-  const error=NET.clockGt+age-G.gt-dt;
-  G.gt+=dt*clamp(1+error*4,.8,1.3);
+  const age=now-NET.clockAt,rate=age<.08?1:Math.max(0,1-(age-.08)/.2);
+  if(!rate)return;
+  const err=now+NET.clkOff-G.gt;
+  if(Math.abs(err)>.5&&age<.08){G.gt=now+NET.clkOff;return}
+  G.gt+=dt*rate*clamp(1+err*2,.9,1.1);
 }
 function packW(){const lob=G.ph==='lobby';return{wd:WORLDS.indexOf(WD),bk:BANK,mg:NET.mg||0,ph:G.ph,k:lob?NET.kind:G.kind,q:G.q,cn:G.cn,cp:G.cp,mapChange:true,shop:roundShop(),next:NET.next?.action||'',gt:r2(G.gt),s:G.sc,c:G.car?[G.car.id,G.car.x,G.car.y]:0,g:G.gd?[G.gd.id,G.gd.x,G.gd.y,r2(G.gd.u)]:0,
   h:G.hz.map(h=>[h.id,h.k,r2(h.t0),r2(h.a),r2(h.b),r2(h.c),r2(h.d)])}}
@@ -921,8 +939,9 @@ function applyW(w,now){if(!w||typeof w!=='object')return;const prev=G.ph,ph=['lo
   G.hz=(Array.isArray(w.h)?w.h:[]).slice(0,80).filter(Array.isArray).map(a=>({id:num(a[0]),k:num(a[1]),t0:num(a[2]),a:num(a[3]),b:num(a[4]),c:num(a[5]),d:num(a[6])}))
     .filter(h=>Number.isInteger(h.k)&&h.k>=0&&h.k<=10&&(h.k!==0||h.b>0)&&(h.k!==4||(h.c>.5&&h.d>0))&&(![5,8,10].includes(h.k)||h.c>2));
   if(ph==='play'){
-    NET.clockAt=now;NET.clockGt=Math.max(0,num(w.gt));
-    if(prev!=='play'||!sameRound||NET.clockGt-G.gt>.5)G.gt=NET.clockGt;
+    NET.clockAt=now;NET.clockGt=Math.max(0,num(w.gt));const off=NET.clockGt-now,fresh=prev!=='play'||!sameRound||cn!==G.cn;
+    if(fresh||NET.clkOff==null||off>NET.clkOff||NET.clkOff-off>.5)NET.clkOff=off;else NET.clkOff+=(off-NET.clkOff)*.01;
+    if(fresh||NET.clockGt-G.gt>.5)G.gt=NET.clockGt;
   }else if(ph==='over')G.gt=Math.max(0,num(w.gt));
   if(ph==='play'&&(prev!=='play'||ovState))show(null);
   if(ph==='over'&&prev!=='over'){if(prev==='play'&&sameRound)settleArcade();sting(saveBest());show('over')}
@@ -961,7 +980,7 @@ function netOut(now){
   // Carry at most half an interval so rounding to a display frame doesn't drop a send every other frame.
   NET.nextSend=Math.max(now-1/60,NET.nextSend||now)+1/30;
   let p;
-  if(NET.role==='h')p={r:'h',nm:myName(),b:packB(B[0]),w:packW(),sv:NET.sv||0};else p={r:'g',nm:myName(),b:packB(B[1]),cl:NET.cl,rq:NET.rq,mr:NET.mr||0,q:G.q,sv:NET.sv||0,ct:NET.ct||0,cn:G.cn,shop:roundShop(),ready:guestReady()?NET.nextAction:'',bk:BANK,pd:PEND,tk:NET.tk};
+  if(NET.role==='h')p={r:'h',nm:myName(),b:packB(B[0],now),w:packW(),sv:NET.sv||0};else p={r:'g',nm:myName(),b:packB(B[1],now),cl:NET.cl,rq:NET.rq,mr:NET.mr||0,q:G.q,sv:NET.sv||0,ct:NET.ct||0,cn:G.cn,shop:roundShop(),ready:guestReady()?NET.nextAction:'',bk:BANK,pd:PEND,tk:NET.tk};
   const j=JSON.stringify(p);if(j===NET.lastJ&&now-NET.sent<1)return;NET.lastJ=j;NET.sent=now;NET.nr.presence(p).catch(()=>{})}
 addEventListener('pagehide',leaveNet);
 

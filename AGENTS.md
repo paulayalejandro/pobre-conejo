@@ -53,8 +53,8 @@ Sin paso de compilación y sin dependencias. El navegador carga scripts clásico
 
 - **Todo viaja como "presencia"**: cada pestaña publica un objeto con su estado completo (~30 veces/s, solo si cambió o cada segundo). No hay eventos sueltos; así una pérdida de mensajes o una reconexión no rompe nada.
 - **Anfitrión autoritativo del mundo** (obstáculos, zanahorias, puntuación, fases, fin de partida). **Cada cliente es autoritativo de su propio conejo** (física, colisiones, muerte, burbuja). El invitado reclama zanahorias y el anfitrión las concede.
-- **Obstáculos deterministas**: solo se envían sus parámetros y su `t0`; cada lado calcula la posición con `hzPos(h, G.gt)`. El invitado ajusta gradualmente el ritmo de su reloj hacia el del anfitrión. Si no recibe novedades durante 120 ms detiene el reloj del mundo y puede seguir moviendo a su conejo. Al volver los mensajes, se sincroniza de golpe si va más de medio segundo por detrás.
-- **Movimiento remoto**: entre mensajes se usa la última velocidad conocida para estimar la posición hasta 65 ms por delante. El dibujo converge suavemente a esa posición. Los cambios de estado (golpe, burbuja, rescate) se aplican al recibirlos.
+- **Obstáculos deterministas**: solo se envían sus parámetros y su `t0`; cada lado calcula la posición con `hzPos(h, G.gt)`. El invitado sigue `ahora + desfase`, con el desfase de la actualización que llegó con menos retraso (`NET.clkOff`): así los mensajes que llegan tarde no aceleran ni frenan los obstáculos. Corrige el ritmo como mucho un 10 %. Sin novedades sigue 80 ms y luego frena del todo en 200 ms (por si la pestaña del anfitrión está congelada) y puede seguir moviendo a su conejo. Si va más de medio segundo desfasado, salta.
+- **Movimiento remoto**: cada conejo `b` lleva el reloj de quien lo envía. El receptor guarda las últimas posiciones (`b.buf`) y dibuja al otro conejo un poco en el pasado (40 ms más 2,2 veces la variación del retraso, entre 50 y 300 ms), interpolando entre muestras; si se queda sin muestras, extrapola con la velocidad como mucho 100 ms. Los cambios de estado (golpe, burbuja, rescate) y los saltos de más de 60 px se aplican al recibirlos y vacían el búfer.
 - Rescate de la burbuja (radio `RESCUE = 26`): lo detectan los dos lados. El atrapado se libera si ve al compañero dentro del radio; el rescatador, si la toca en su pantalla, la revienta al momento y sube el contador `sv` de su presencia; al ver cambiar `sv`, el atrapado se libera (`freeB`). Durante 1,5 s se ignora el `mode 2` que aún llegue del otro (`saveT`), para que no parpadee.
 
 Formatos (cambiar uno obliga a cambiar `pack*` y `apply*` a la vez y a actualizar esta tabla):
@@ -63,7 +63,7 @@ Formatos (cambiar uno obliga a cambiar `pack*` y `apply*` a la vez y a actualiza
 |---|---|
 | Anfitrión | `{r:'h', nm, b, sv, w:{wd, bk, mg, ph, k, q, cn, cp, mapChange, shop, next, gt, s:[s0,s1], c:[id,x,y]\|0, g:[id,x,y,u]\|0, h:[[id,k,t0,a,b,c,d],…]}}` |
 | Invitado | `{r:'g', nm, b, cl:[idZanahoria, idDorada], rq, mr, q, sv, ct, cn, shop, ready, bk, pd, tk}` (`rq` sube al pedir revancha; `q` = partida que cree estar jugando; `sv` sube cada vez que revienta la burbuja del otro; `ct` sube al pagar para seguir; `cn` = continuación que cree estar jugando; `bk`/`pd` su copia del banco y su cambio pendiente, `tk` identificador de esta sesión para la fusión) |
-| Conejo `b` | `[x, y, dir, fotograma, mode, invulnerable?1:0, skinId, vx, vy]` (`skinId` 0 u omitido = clásico; `vx`/`vy` omitidos = 0) |
+| Conejo `b` | `[x, y, dir, fotograma, mode, invulnerable?1:0, skinId, vx, vy, t]` (`skinId` 0 u omitido = clásico; `vx`/`vy` omitidos = 0; `t` reloj del emisor en s, módulo 100 000; omitido = sin búfer) |
 
 En los resultados, `shop` indica si ese jugador está en la tienda. El anfitrión publica la acción pendiente en `next` y espera a que el invitado la confirme en `ready` para la misma ronda y continuación. Así los dos pueden cerrar sus tiendas antes de volver a jugar o regresar al selector de mapas. `mr` sube cuando el invitado pide cambiar de mapa y `mapChange` anuncia que el anfitrión admite la petición.
 
@@ -194,7 +194,7 @@ Propuestas surgidas del desarrollo y del juego original. **Confirmar prioridades
 
 ## 9. Glosario rápido
 
-`G` estado de la partida (`cn` continuaciones, `banked` zanahorias ya guardadas) · `BANK` banco común (copia de este ordenador) · `PEND` cambio del banco desde la última sesión online · `B` conejos · `hz` obstáculos · `gt` tiempo de juego · `q` número de partida (cambia en cada revancha) · `NET` estado de red (`role` `h` anfitrión / `g` invitado, `clockGt` y `clockAt` última muestra del reloj, `cl` reclamaciones, `rq` peticiones de revancha) · `WD` mundo actual y `WORLDS` lista de mundos (`sched` calendario de obstáculos de cada uno) · `spot()` hueco libre · `PCNet` capa de transporte.
+`G` estado de la partida (`cn` continuaciones, `banked` zanahorias ya guardadas) · `BANK` banco común (copia de este ordenador) · `PEND` cambio del banco desde la última sesión online · `B` conejos · `hz` obstáculos · `gt` tiempo de juego · `q` número de partida (cambia en cada revancha) · `NET` estado de red (`role` `h` anfitrión / `g` invitado, `clockGt` y `clockAt` última muestra del reloj, `clkOff` desfase estimado con el anfitrión, `cl` reclamaciones, `rq` peticiones de revancha) · `WD` mundo actual y `WORLDS` lista de mundos (`sched` calendario de obstáculos de cada uno) · `spot()` hueco libre · `PCNet` capa de transporte.
 
 ## 10. Modo historia
 
