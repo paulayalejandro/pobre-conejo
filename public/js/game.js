@@ -287,7 +287,7 @@ function warnTri(x,y,age){if(!blink(age,7))return;x=Math.round(clamp(x,AL+8,AR-8
   cx.fillStyle='#ffd23f';for(let r=1;r<12;r++)cx.fillRect(x-Math.floor(r/2),y-11+r,Math.floor(r/2)*2+1,1);cx.fillStyle='#fff7c2';cx.fillRect(x,y-9,1,2);
   cx.fillStyle=OUT;cx.fillRect(x,y-7,1,4);cx.fillRect(x,y-2,1,1)}
 // Keep arcade coordinates at 320×180 while painting to a larger canvas.
-const arcadeScale=3, enlargedSprites=new WeakMap();
+const arcadeScale=2, enlargedSprites=new WeakMap();
 let renderScale=1;
 function setRenderScale(scale){
   if(renderScale===scale)return;
@@ -308,25 +308,17 @@ function enlargeSprite(img){
   const output=new Uint32Array(data.data.buffer);
   const stride=enlarged.width;
 
-  // Scale3x keeps flat colours intact and reconstructs diagonal corners.
+  // Scale2x refines diagonal corners using only colours already in the sprite.
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-    const left=Math.max(0,x-1),right=Math.min(w-1,x+1);
     const above=Math.max(0,y-1)*w,here=y*w,below=Math.min(h-1,y+1)*w;
-    const c=input[here+x],n=input[above+x],e=input[here+right],s=input[below+x],wst=input[here+left];
+    const center=input[here+x],north=input[above+x],south=input[below+x];
+    const west=input[here+Math.max(0,x-1)],east=input[here+Math.min(w-1,x+1)];
     const out=y*arcadeScale*stride+x*arcadeScale;
-    output.fill(c,out,out+3);
-    output.fill(c,out+stride,out+stride+3);
-    output.fill(c,out+2*stride,out+2*stride+3);
-    if(n===s||wst===e)continue;
-    const nw=input[above+left],ne=input[above+right],sw=input[below+left],se=input[below+right];
-    if(wst===n)output[out]=wst;
-    if((wst===n&&c!==ne)||(n===e&&c!==nw))output[out+1]=n;
-    if(n===e)output[out+2]=e;
-    if((wst===n&&c!==sw)||(wst===s&&c!==nw))output[out+stride]=wst;
-    if((n===e&&c!==se)||(s===e&&c!==ne))output[out+stride+2]=e;
-    if(wst===s)output[out+2*stride]=wst;
-    if((wst===s&&c!==se)||(s===e&&c!==sw))output[out+2*stride+1]=s;
-    if(s===e)output[out+2*stride+2]=e;
+    const corner=north!==south&&west!==east;
+    output[out]=corner&&west===north?west:center;
+    output[out+1]=corner&&north===east?east:center;
+    output[out+stride]=corner&&west===south?west:center;
+    output[out+stride+1]=corner&&south===east?east:center;
   }
   g.putImageData(data,0,0);
   enlargedSprites.set(img,enlarged);
