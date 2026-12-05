@@ -81,7 +81,7 @@ En pantallas táctiles aparecen botones debajo del juego. Arriba a la derecha ha
 
 Las partidas fuera de Historia están en **Arcade**. Al terminar una partida, cada jugador guarda en su perfil las zanahorias que ha recogido. Si jugáis dos en el mismo ordenador, cada puesto tiene su propio perfil. En solitario y online se usa el perfil Jugador 1 de este navegador.
 
-En la **Tienda de Arcade**, 100 zanahorias personales desbloquean una de las 100 skins al azar entre las que aún te faltan. La nueva skin se equipa en el momento y puedes cambiarla desde Mi colección. El saldo, las skins y la elección se guardan en el navegador. Algunas skins llevan estelas al moverse.
+En la **Tienda de Arcade**, 100 zanahorias personales desbloquean una de las 100 skins al azar entre las que aún te faltan. La nueva skin se equipa en el momento y puedes cambiarla desde Mi colección. El saldo, las skins y la elección se guardan en el navegador. Algunas skins llevan estelas al moverse. Si abres la tienda desde los resultados, puedes volver a ellos o jugar otra vez desde la tienda. En online cada jugador puede visitar su tienda y la partida se reanuda en la misma sala cuando ambos salen de ella.
 
 El **banco común** conserva el saldo anterior y las zanahorias de Historia. Se puede gastar ese saldo en continuar una partida de Arcade por 100 zanahorias, manteniendo la puntuación. Si continuáis, al terminar solo se guardan en los perfiles las zanahorias nuevas. Online puede pulsar continuar cualquiera de los dos.
 

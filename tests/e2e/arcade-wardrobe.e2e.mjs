@@ -51,6 +51,13 @@ try {
   const partner = (await profiles())[1].equipped;
   assert.deepEqual((await profiles()).map(p => p.balance), [6,7]);
 
+  await click('shop-back');
+  assert.equal(await page.evaluate(() => window.__PC.G.ph), 'over');
+  await click('shop');
+  await click('again');
+  assert.deepEqual(await page.evaluate(() => ({ phase: window.__PC.G.ph, skins: window.__PC.B.map(b => b.skin) })),
+    { phase: 'play', skins: [second,partner] });
+
   await page.reload();
   await click('arcade');
   await click('shop');
@@ -62,6 +69,14 @@ try {
   await click('local');
   await click('lvs');
   assert.deepEqual(await page.evaluate(() => window.__PC.B.map(b => b.skin)), [first,partner]);
+
+  await page.reload();
+  await click('arcade');
+  await click('solo');
+  await page.evaluate(() => window.__PC.die(window.__PC.B[0]));
+  await click('shop');
+  await click('again');
+  assert.equal(await page.evaluate(() => window.__PC.G.ph), 'play');
 
   // A full collection displays all 100 distinct appearances and disables spending.
   await page.evaluate(() => {

@@ -59,9 +59,11 @@ Formatos (cambiar uno obliga a cambiar `pack*` y `apply*` a la vez y a actualiza
 
 | Quién | Presencia |
 |---|---|
-| Anfitrión | `{r:'h', nm, b, sv, w:{bk, mg, ph, k, q, cn, cp, gt, s:[s0,s1], c:[id,x,y]\|0, g:[id,x,y,u]\|0, h:[[id,k,t0,a,b,c,d],…]}}` |
-| Invitado | `{r:'g', nm, b, cl:[idZanahoria, idDorada], rq, q, sv, ct, cn, bk, pd, tk}` (`rq` sube al pedir revancha; `q` = partida que cree estar jugando; `sv` sube cada vez que revienta la burbuja del otro; `ct` sube al pagar para seguir; `cn` = continuación que cree estar jugando; `bk`/`pd` su copia del banco y su cambio pendiente, `tk` identificador de esta sesión para la fusión) |
+| Anfitrión | `{r:'h', nm, b, sv, w:{bk, mg, ph, k, q, cn, cp, shop, next, gt, s:[s0,s1], c:[id,x,y]\|0, g:[id,x,y,u]\|0, h:[[id,k,t0,a,b,c,d],…]}}` |
+| Invitado | `{r:'g', nm, b, cl:[idZanahoria, idDorada], rq, q, sv, ct, cn, shop, ready, bk, pd, tk}` (`rq` sube al pedir revancha; `q` = partida que cree estar jugando; `sv` sube cada vez que revienta la burbuja del otro; `ct` sube al pagar para seguir; `cn` = continuación que cree estar jugando; `bk`/`pd` su copia del banco y su cambio pendiente, `tk` identificador de esta sesión para la fusión) |
 | Conejo `b` | `[x, y, dir, fotograma, mode, invulnerable?1:0, skinId] (0 u omitido = clásico)` |
+
+En los resultados, `shop` indica si ese jugador está en la tienda. El anfitrión publica la acción pendiente en `next` y espera a que el invitado la confirme en `ready` para la misma ronda y continuación. Así los dos pueden cerrar sus tiendas antes de volver a jugar.
 
 ### 3.3 Transportes (`net.js`)
 

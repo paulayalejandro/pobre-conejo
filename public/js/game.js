@@ -200,18 +200,21 @@ function settleArcade(){
     if(G.reward===receipts&&ovState==='over')$('#arcade-rewards').innerHTML=arcadeRewards();
   });
 }
+function loadArcadeSkins(){
+  const profiles=PCArcade.read();
+  for(const b of B)if(b.act&&b.loc)b.skin=profiles[G.net?0:b.i].equipped;
+}
 function reviveB(b){Object.assign(b,{trail:[],x:B[1].act?(b.i?230:90):160,y:GY,vx:0,vy:0,on:1,mode:0,rm:0,dt:0,inv:3,co:0,jb:0,drop:0,st:0})}
 // Authoritative side (solo, same computer, or online host). payer: 0 this device pays, 1 the online guest paid.
-function doContinue(payer){if(G.ph!=='over'||BANK<CONT_COST)return;bankAdd(-CONT_COST)
+function doContinue(payer){if(G.ph!=='over'||BANK<CONT_COST)return;bankAdd(-CONT_COST);loadArcadeSkins();
   G.cn++;G.cp=payer;G.ph='play';G.endAt=0;G.hz=G.hz.filter(h=>h.k!==0);G.nt=G.gt+1.5;
   for(const b of B)if(b.act&&(b.loc||!G.net))reviveB(b);if(G.net&&NET.role==='h'&&!B[1].gone){B[1].mode=0;B[1].rm=0}
   pops.push({x:160,y:90,s:'+',t:1});sfx('rev');PCMusic.cont(ac(),musOn);show(null)}
-function restart(){G.q++;G.cn=0;G.cp=0;G.banked=[0,0];G.reward=[];G.ph='play';G.gt=0;G.hz=[];G.lv=0;G.sc=[0,0];G.nt=1;G.ng=rand(10,16);G.gd=null;G.endAt=0;parts=[];pops=[];
+function restart(){loadArcadeSkins();G.q++;G.cn=0;G.cp=0;G.banked=[0,0];G.reward=[];G.ph='play';G.gt=0;G.hz=[];G.lv=0;G.sc=[0,0];G.nt=1;G.ng=rand(10,16);G.gd=null;G.endAt=0;parts=[];pops=[];
   for(const b of B)if(b.act&&(b.loc||!G.net))resetB(b);if(G.net&&NET.role==='h'){B[1].mode=0;B[1].rm=0;B[1].gone=0}
   spawnCarrot();show(null)}
 function start(kind,two){leaveNet();G.kind=kind;B=[mkB(0),mkB(1)];B[0].act=1;B[0].loc=1;B[0].nm=two?'Jugador 1':myName();
-  const profiles=PCArcade.read();B[0].skin=profiles[0].equipped;
-  if(two){B[1].skin=profiles[1].equipped;B[0].set='wasd';B[1].act=1;B[1].loc=1;B[1].set='arr';B[1].nm='Jugador 2'}restart()}
+  if(two){B[0].set='wasd';B[1].act=1;B[1].loc=1;B[1].set='arr';B[1].nm='Jugador 2'}restart()}
 const bestKey=()=>'pc-best-'+G.kind;
 const bestNow=()=>G.kind==='vs'?Math.max(G.sc[0],G.sc[1]):total();
 function gameOver(){G.ph='over';settleArcade();sting(saveBest());show('over')}
@@ -426,6 +429,7 @@ function drawHud(){const two=B[1].act,pl=i=>`<span class="pl"><span class="chip"
   if(h!==hudCache){hud.innerHTML=h;hudCache=h}}
 let ovState=null;
 function show(st,extra){ovState=st;if(!st){ov.hidden=true;ov.innerHTML='';return}ov.hidden=false;ov.innerHTML=`<div class="card">${screens[st](extra)}</div>`;
+  if(st==='shop'||st==='over')refreshRoundOptions();
   const f=ov.querySelector('input,button.hot,button');if(f&&st!=='over'&&!matchMedia('(pointer:coarse)').matches)f.focus({preventScroll:true})}
 const menuArt={
   bunny:BS[0].r[0].toDataURL(),
@@ -453,6 +457,70 @@ const menuOption=(action,title,description,icon)=>`
     <span class="menu-arrow" aria-hidden="true">→</span>
   </button>`;
 let shopSlot=0,collectionOpen=false,shopBusy=false;
+let shopOpening=false;
+const roundShop=()=>G.ph==='over'&&(ovState==='shop'||shopOpening);
+const guestRequested=()=>NET?.role==='g'&&(NET.ctPending||NET.rq!==NET.rqAt);
+const roundPending=()=>!!(NET?.next||NET?.nextAction||guestRequested());
+const guestReady=()=>!!(NET?.nextAction&&!NET.otherShopping&&!roundShop()&&G.ph==='over');
+
+function refreshRoundOptions(){
+  if(ovState!=='over'&&ovState!=='shop')return;
+  const pending=roundPending();
+  const status=$('#round-status');
+  if(status){
+    const text=NET?.otherShopping
+      ? (pending?'La partida empezará cuando el otro jugador salga de la tienda.':'El otro jugador está en la tienda.')
+      : pending?'Preparando la partida en la misma sala…':'';
+    if(status.textContent!==text)status.textContent=text;
+    status.hidden=!text;
+  }
+  const shop=$('[data-a="shop"]');
+  if(shop)shop.disabled=shopOpening||!!NET?.next||guestReady();
+  const again=$('[data-a="again"]');
+  if(again)again.disabled=pending||shopBusy||(G.net&&NET.role==='h'&&!NET.gp);
+  const cont=$('[data-a="cont"]');
+  if(cont)cont.disabled=pending||BANK<CONT_COST||(G.net&&NET.role==='h'&&!NET.gp);
+}
+
+function requestRound(action,payer=0){
+  if(G.ph!=='over'||(action==='cont'&&BANK<CONT_COST))return;
+  if(!G.net){
+    requestRoundLocally(action,payer);
+  }else if(NET.role==='h'){
+    if(NET.gp&&!NET.next)NET.next={action,payer};
+  }else if(!roundPending()){
+    if(action==='cont'){NET.ct=(NET.ct||0)+1;NET.ctPending=true}
+    else NET.rq++;
+  }
+  refreshRoundOptions();
+}
+
+function advanceOnlineRound(pr){
+  if(G.ph!=='over'||!NET.next||roundShop()||NET.otherShopping)return;
+  // A new client acknowledges the host's proposal after leaving its shop.
+  if(typeof pr.shop==='boolean'&&pr.ready!==NET.next.action)return;
+  const {action,payer}=NET.next;
+  NET.next=null;
+  requestRoundLocally(action,payer);
+}
+
+function requestRoundLocally(action,payer){
+  if(action==='cont')doContinue(payer);
+  else restart();
+}
+
+async function openSkinShop(){
+  const from=ovState;
+  if(!['arcade','over'].includes(from)||shopOpening||
+    (from==='over'&&(NET?.next||guestReady())))return;
+  const room=NET,q=G.q,cn=G.cn;
+  shopOpening=true;
+  refreshRoundOptions();
+  try{await arcadeCredit}finally{shopOpening=false}
+  if(ovState!==from||NET!==room||G.q!==q||G.cn!==cn){refreshRoundOptions();return}
+  shopSlot=0;collectionOpen=false;show('shop');
+}
+
 const screens={
   story:()=>story.overlay(),
   menu:()=>`
@@ -494,13 +562,18 @@ const screens={
     const {balance,owned,equipped}=profiles[shopSlot];
     const current=PCArcade.skin(equipped);
     const complete=owned.length===PCArcade.catalogue.length;
+    const fromRound=G.ph==='over';
+    const slots=fromRound&&(G.net||!B[1].act)?[0]:[0,1];
     return `<div class="arcade-shop">
       <div class="shop-header"><h2>Tienda de Arcade</h2>
-      <button data-a="arcade">Volver</button></div>
+      ${fromRound?'':'<button data-a="arcade">Volver</button>'}</div>
+      ${fromRound?`<div class="row"><button data-a="shop-back">Volver a resultados</button>
+        <button class="hot" data-a="again">Jugar otra vez</button></div>
+        ${G.net?'<p class="small" id="round-status" role="status" hidden></p>':''}`:''}
       <div class="shop-profiles" aria-label="Perfiles de este ordenador">
-        ${profiles.map(({balance},slot)=>`<button data-a="profile-${slot}" aria-pressed="${shopSlot===slot}">
-          ${walletLabel(playerLabel(slot),slot)}
-          ${carrotCount(balance)}
+        ${slots.map(slot=>`<button data-a="profile-${slot}" aria-pressed="${shopSlot===slot}">
+          ${walletLabel(G.net?myName():playerLabel(slot),G.net&&NET.role==='g'?1:slot)}
+          ${carrotCount(profiles[slot].balance)}
         </button>`).join('')}
       </div>
       <div class="shop-offer">
@@ -522,7 +595,7 @@ const screens={
           </button>`;
         }).join('')}</div>
       </details>
-      <p class="small">En solitario y online se usa el perfil Jugador 1 de este ordenador.</p>
+      ${fromRound?'':'<p class="small">En solitario y online se usa el perfil Jugador 1 de este ordenador.</p>'}
     </div>`;
   },
   local:()=>`<h2>Dos en este ordenador</h2><p>Jugador 1 con W A S D · jugador 2 con las flechas.</p><div class="btns"><button class="hot" data-a="lcoop">Cooperativo</button><button data-a="lvs">Versus</button><button data-a="arcade">Volver</button></div>`,
@@ -533,8 +606,7 @@ const screens={
     if(!two){h='¡Te pillaron!';p=`<div class="big">${G.sc[0]} ${G.sc[0]===1?'zanahoria':'zanahorias'}</div><p>Aguantaste ${tm} · récord: ${store.get(bestKey(),0)}</p>`}
     else if(G.kind==='coop'){h='Fin de la partida';p=`<div class="big">${total()} zanahorias</div><p>${tm} juntos · ${esc(B[0].nm)}: ${G.sc[0]} · ${esc(B[1].nm)}: ${G.sc[1]} · récord: ${store.get(bestKey(),0)}</p>`}
     else{const w=G.sc[0]===G.sc[1]?-1:G.sc[0]>G.sc[1]?0:1;h=w<0?'¡Empate!':'¡Gana '+esc(B[w].nm)+'!';p=`<div class="big">${G.sc[0]} – ${G.sc[1]}</div><p>${esc(B[0].nm)} contra ${esc(B[1].nm)} · ${tm}</p>`}
-    const g=G.net&&NET.role==='g',ctW=g&&NET.ctPending,can=BANK>=CONT_COST&&!ctW;
-    return`<h2>${h}</h2>${p}<div id="arcade-rewards" class="arcade-wallets" role="group" aria-label="Saldos personales">${arcadeRewards()}</div><div class="btns"><button class="hot" data-a="cont" ${can?'':'disabled'}>${ctW?'Esperando…':'Seguir esta partida · '+CONT_COST+' zanahorias'}</button><p class="small" style="margin:0">Banco común para continuar · ${BANK} zanahorias${BANK>=CONT_COST?'.':`: ${two?'os':'te'} faltan ${CONT_COST-BANK} para seguir.`}</p><button data-a="again" id="ag">${g&&NET.rq!==NET.rqAt?'Esperando…':'Empezar de nuevo'}</button><button data-a="quit">Volver a Arcade</button><button data-a="shop">Tienda de skins</button></div>${G.net?`<p class="small">${g?'Cualquiera de los dos puede pagar con el banco común o pedir otra partida.':'Cualquiera de los dos puede pagar con el banco común.'}</p>`:''}`},
+    return`<h2>${h}</h2>${p}<div id="arcade-rewards" class="arcade-wallets" role="group" aria-label="Saldos personales">${arcadeRewards()}</div><div class="btns"><button class="hot" data-a="cont">Seguir esta partida · ${CONT_COST} zanahorias</button><p class="small" style="margin:0">Banco común para continuar · ${BANK} zanahorias${BANK>=CONT_COST?'.':`: ${two?'os':'te'} faltan ${CONT_COST-BANK} para seguir.`}</p><button data-a="again" id="ag">Empezar de nuevo</button><button data-a="quit">Volver a Arcade</button><button data-a="shop">Tienda de skins</button></div>${G.net?'<p class="small" id="round-status" role="status" hidden></p>':''}`},
   msg:(m)=>`<h2>Vaya</h2><p>${esc(m)}</p><div class="btns"><button class="hot" data-a="quit">Volver a Arcade</button></div>`};
 let toastT=0;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)}
 function refreshLobby(){if(ovState!=='host')return;const gp=NET.gp,pls=$('#pls'),chip=i=>`<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${COL[i].c}"></span>`;
@@ -547,13 +619,8 @@ ov.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='code'){e.pr
 function saveName(){const i=$('#nm');if(i)store.set('pc-name',cleanName(i.value))}
 function act(a){
   if(a.startsWith('story-')){story.action(a.slice(6));return}
-  if(a==='shop'){
-    const from=ovState;
-    void arcadeCredit.then(()=>{
-      if(ovState!==from)return;
-      leaveNet();G.ph='menu';shopSlot=0;collectionOpen=false;show('shop');
-    });return
-  }
+  if(a==='shop'){void openSkinShop();return}
+  if(a==='shop-back'){if(!shopBusy)show('over');return}
   if(a==='profile-0'||a==='profile-1'){
     if(shopBusy)return;
     shopSlot=Number(a.slice(-1));collectionOpen=false;show('shop');
@@ -565,8 +632,11 @@ function act(a){
   else if(a==='create'){saveName();netCreate()}else if(a==='join'){saveName();netJoin(($('#code')?.value||'').toUpperCase().replace(/[^A-Z]/g,''))}
   else if(a==='mcoop'||a==='mvs'){NET.kind=a==='mcoop'?'coop':'vs';refreshLobby()}
   else if(a==='go'){G.kind=NET.kind;B[1].act=1;restart()}
-  else if(a==='cont'){if(BANK<CONT_COST)return;if(G.net&&NET.role==='g'){NET.ct=(NET.ct||0)+1;NET.ctPending=true;show('over')}else doContinue(0)}
-  else if(a==='again'){if(G.net&&NET.role==='g'){NET.rq++;show('over')}else restart()}
+  else if(a==='cont'||a==='again'){
+    if(shopBusy||shopOpening)return;
+    if(ovState==='shop')show('over');
+    requestRound(a);
+  }
   else if(a==='quit'){leaveNet();G.ph='menu';B=[mkB(0),mkB(1)];show('arcade')}}
 
 async function changeSkin(action){
@@ -575,12 +645,20 @@ async function changeSkin(action){
   const slot=shopSlot;
   const button=ov.querySelector(`[data-a="${action}"]`);
   if(button)button.disabled=true;
+  const back=$('[data-a="shop-back"]');
+  if(back)back.disabled=true;
+  refreshRoundOptions();
   collectionOpen=ov.querySelector('.shop-collection').open;
   let result;
   try{
     if(action==='buy-skin')result=await PCArcade.buy(slot);
     else await PCArcade.equip(slot,Number(action.slice(6)));
-  }finally{shopBusy=false}
+  }finally{
+    shopBusy=false;
+    if(back)back.disabled=false;
+    loadArcadeSkins();
+    refreshRoundOptions();
+  }
   if(ovState==='shop'&&slot===shopSlot){
     show('shop',result);
     const next=ov.querySelector(`[data-a="${action}"]:enabled`)||ov.querySelector('.shop-collection summary');
@@ -605,13 +683,20 @@ function leaveNet(){if(NET&&NET.nr){try{NET.nr.leave().catch(()=>{})}catch{}}NET
 const packB=b=>[r1(b.x),r1(b.y),b.f,b.st,b.mode,b.inv>0?1:0,b.skin||0];
 function applyB(b,a){if(!Array.isArray(a))return;const x=clamp(num(a[0]),0,320),y=clamp(num(a[1]),-40,260),m0=clamp(num(a[4])|0,0,2),m=m0===2&&b.saveT&&performance.now()/1000-b.saveT<1.5?0:m0;
   if(b.tx===null||m!==b.rm||Math.hypot(x-b.x,y-b.y)>60){b.x=x;b.y=y}b.tx=x;b.ty=y;b.f=a[2]<0?-1:1;b.st=clamp(num(a[3])|0,0,2);b.rm=m;b.inv=a[5]?.5:0;b.skin=PCArcade.skin(a[6])?.id||0}
-function packW(){const lob=G.ph==='lobby';return{bk:BANK,mg:NET.mg||0,ph:G.ph,k:lob?NET.kind:G.kind,q:G.q,cn:G.cn,cp:G.cp,gt:r2(G.gt),s:G.sc,c:G.car?[G.car.id,G.car.x,G.car.y]:0,g:G.gd?[G.gd.id,G.gd.x,G.gd.y,r2(G.gd.u)]:0,
+function packW(){const lob=G.ph==='lobby';return{bk:BANK,mg:NET.mg||0,ph:G.ph,k:lob?NET.kind:G.kind,q:G.q,cn:G.cn,cp:G.cp,shop:roundShop(),next:NET.next?.action||'',gt:r2(G.gt),s:G.sc,c:G.car?[G.car.id,G.car.x,G.car.y]:0,g:G.gd?[G.gd.id,G.gd.x,G.gd.y,r2(G.gd.u)]:0,
   h:G.hz.map(h=>[h.id,h.k,r2(h.t0),r2(h.a),r2(h.b),r2(h.c),r2(h.d)])}}
 function applyW(w,now){if(!w||typeof w!=='object')return;const prev=G.ph,ph=['lobby','play','over'].includes(w.ph)?w.ph:'lobby';G.kind=w.k==='vs'?'vs':'coop';
   if(w.mg&&w.mg===NET.tk&&typeof w.bk==='number'){bankSet(w.bk);PEND=0;store.set('pc-pend',0)}
   const cn=num(w.cn),sameRound=num(w.q)===G.q;
-  if(!sameRound&&ph!=='lobby'){G.q=num(w.q);G.cn=cn;G.banked=[0,0];G.reward=[];NET.ctPending=false;if(ph==='play'){resetB(B[1]);NET.cl=[0,0];NET.rqAt=NET.rq;parts=[];pops=[]}}
-  else if(cn!==G.cn&&ph==='play'){G.cn=cn;NET.ctPending=false;reviveB(B[1]);pops.push({x:160,y:90,s:'+',t:1});sfx('rev');PCMusic.cont(ac(),musOn)}
+  NET.otherShopping=w.shop===true;
+  NET.nextAction=ph==='over'&&['again','cont'].includes(w.next)?w.next:'';
+  if(ph==='play'&&(prev!=='play'||!sameRound||cn!==G.cn)){
+    loadArcadeSkins();
+    NET.ctPending=false;
+    NET.rqAt=NET.rq;
+  }else if(ph==='over'&&BANK<CONT_COST)NET.ctPending=false;
+  if(!sameRound&&ph!=='lobby'){G.q=num(w.q);G.cn=cn;G.banked=[0,0];G.reward=[];if(ph==='play'){resetB(B[1]);NET.cl=[0,0];parts=[];pops=[]}}
+  else if(cn!==G.cn&&ph==='play'){G.cn=cn;reviveB(B[1]);pops.push({x:160,y:90,s:'+',t:1});sfx('rev');PCMusic.cont(ac(),musOn)}
   G.ph=ph;G.sc=[0,1].map(i=>clamp(Math.floor(num(w.s?.[i])),0,1e7));
   if(!sameRound&&ph==='play'&&prev==='lobby')G.banked[1]=G.sc[1];
   G.car=Array.isArray(w.c)?{id:num(w.c[0]),x:num(w.c[1]),y:num(w.c[2])}:null;
@@ -621,26 +706,33 @@ function applyW(w,now){if(!w||typeof w!=='object')return;const prev=G.ph,ph=['lo
   if(ph==='play'){const smp=num(w.gt)-now;if(prev!=='play'||Math.abs(smp-NET.off)>.35)NET.off=smp;else NET.off+=(smp-NET.off)*.1}
   if(ph==='play'&&(prev!=='play'||ovState))show(null);
   if(ph==='over'&&prev!=='over'){if(prev==='play'&&sameRound)settleArcade();sting(saveBest());show('over')}
-  if(ph==='lobby'&&ovState!=='wait'&&ovState!=='msg')show('wait')}
+  if(ph==='lobby'&&ovState!=='wait'&&ovState!=='msg')show('wait');
+  refreshRoundOptions()}
 function netIn(now){const ps=NET.nr.peers(),others=ps.filter(p=>!p.sameTab&&p.kind==='viewer'&&p.presence);
   if(NET.role==='h'){const gp=others.find(p=>p.presence.r==='g')||null,cur=()=>NET.gq===G.q&&NET.gcn===G.cn;
     if(gp){NET.miss=0;if(!NET.gp){NET.gp=gp;B[1].nm=cleanName(gp.presence.nm)||'Invitado';toast(B[1].nm+' ha entrado en la sala');refreshLobby()}NET.gp=gp;
       const pr=gp.presence;if(pr!==NET.lastPr){NET.lastPr=pr;const nm=cleanName(pr.nm)||'Invitado';if(nm!==B[1].nm){B[1].nm=nm;refreshLobby()}applyB(B[1],pr.b);NET.gq=num(pr.q);NET.gcn=num(pr.cn);chkSv(pr,B[0]);
         if(typeof pr.tk==='string'&&pr.tk!==NET.mg){bankMerge(clamp(num(pr.bk),0,1e7),clamp(num(pr.pd),-1e7,1e7));NET.mg=pr.tk.slice(0,16)}
-        if(NET.lastCt==null)NET.lastCt=pr.ct;else if(pr.ct!==NET.lastCt){NET.lastCt=pr.ct;if(G.ph==='over')doContinue(1)}
-        if(NET.lastRq===null)NET.lastRq=pr.rq;else if(pr.rq!==NET.lastRq){NET.lastRq=pr.rq;if(G.ph==='over')restart()}
+        NET.otherShopping=cur()&&pr.shop===true;
+        const ct=num(pr.ct),rq=num(pr.rq);
+        if(NET.lastCt!=null&&ct>NET.lastCt&&cur())requestRound('cont',1);
+        if(NET.lastRq!==null&&rq>NET.lastRq&&cur())requestRound('again',1);
+        NET.lastCt=ct;
+        NET.lastRq=rq;
+        if(cur())advanceOnlineRound(pr);
+        refreshRoundOptions();
         if(G.ph==='play'&&cur()&&Array.isArray(pr.cl)){
           if(G.car&&pr.cl[0]===G.car.id){award(1,1,G.car.x,G.car.y-6);burst(G.car.x,G.car.y,'#f28c28',8);spawnCarrot()}
           if(G.gd&&pr.cl[1]===G.gd.id){award(1,3,G.gd.x,G.gd.y-6);burst(G.gd.x,G.gd.y,'#ffd23f',14);G.gd=null;G.ng=G.gt+rand(12,20)}}}
       B[1].gone=0;B[1].mode=cur()?B[1].rm:0}
-    else if(NET.gp){NET.miss+=1/60;if(NET.miss>3){toast((B[1].nm||'El invitado')+' se ha ido');NET.gp=null;NET.lastPr=null;NET.lastRq=null;NET.lastCt=null;NET.mg=0;B[1].gone=1;B[1].mode=1;refreshLobby()}else B[1].mode=cur()?B[1].rm:0}
+    else if(NET.gp){NET.miss+=1/60;if(NET.miss>3){toast((B[1].nm||'El invitado')+' se ha ido');NET.gp=null;NET.lastPr=null;NET.lastRq=null;NET.lastCt=null;NET.mg=0;NET.next=null;NET.otherShopping=false;refreshRoundOptions();B[1].gone=1;B[1].mode=1;refreshLobby()}else B[1].mode=cur()?B[1].rm:0}
     else if(B[1].act){B[1].mode=1;B[1].gone=1}}
   else{const hp=others.find(p=>p.presence.r==='h');
     if(!hp){if(NET.hostSeen){NET.miss+=1/60;if(NET.miss>3&&ovState!=='msg'){const n=B[0].nm||'el anfitrión';leaveNet();G.ph='menu';show('msg','Se ha perdido la conexión con la partida de '+n+'. Puede que haya salido de la sala o que su pestaña esté en segundo plano.')}}return}
     NET.miss=0;const pr=hp.presence;if(pr!==NET.lastPr){NET.lastPr=pr;NET.hostSeen=true;B[0].nm=cleanName(pr.nm)||'Anfitrión';applyB(B[0],pr.b);B[0].mode=B[0].rm;chkSv(pr,B[1]);applyW(pr.w,now);if(G.ph==='lobby')refreshWait()}}}
 function chkSv(pr,me){const v=num(pr.sv);if(NET.lastSv==null)NET.lastSv=v;else if(v!==NET.lastSv){NET.lastSv=v;if(me.mode===2)freeB(me)}}
 function netOut(now){if(!NET||now-NET.sent<1/30)return;let p;
-  if(NET.role==='h')p={r:'h',nm:myName(),b:packB(B[0]),w:packW(),sv:NET.sv||0};else p={r:'g',nm:myName(),b:packB(B[1]),cl:NET.cl,rq:NET.rq,q:G.q,sv:NET.sv||0,ct:NET.ct||0,cn:G.cn,bk:BANK,pd:PEND,tk:NET.tk};
+  if(NET.role==='h')p={r:'h',nm:myName(),b:packB(B[0]),w:packW(),sv:NET.sv||0};else p={r:'g',nm:myName(),b:packB(B[1]),cl:NET.cl,rq:NET.rq,q:G.q,sv:NET.sv||0,ct:NET.ct||0,cn:G.cn,shop:roundShop(),ready:guestReady()?NET.nextAction:'',bk:BANK,pd:PEND,tk:NET.tk};
   const j=JSON.stringify(p);if(j===NET.lastJ&&now-NET.sent<1)return;NET.lastJ=j;NET.sent=now;NET.nr.presence(p).catch(()=>{})}
 addEventListener('pagehide',leaveNet);
 
