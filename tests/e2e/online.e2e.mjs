@@ -22,6 +22,14 @@ const step = m => console.log('✓', m);
 try {
   // Two contexts = two independent "computers" (no shared storage).
   const [A, B] = await Promise.all([browser.newContext(), browser.newContext()].map(async c => (await c).newPage()));
+  let delayed = null, guestSocket;
+  await B.routeWebSocket('**/ws', socket => {
+    guestSocket = socket;
+    socket.connectToServer().onMessage(message => {
+      if (delayed) delayed.push(message);
+      else socket.send(message);
+    });
+  });
   const errors = [];
   for (const [p, n] of [[A, 'A'], [B, 'B']]) p.on('pageerror', e => errors.push(n + ': ' + e.message));
   for (const [page, equipped] of [[A, 1], [B, 11]]) {
@@ -211,6 +219,23 @@ try {
   await sameRoom();
   assert.deepEqual(await Promise.all([bankOf(A), bankOf(B)]), [bank, bank]);
   step('el anfitrión cambia a Fábrica tras salir de la tienda, sin gastar ni cambiar de sala');
+
+  await B.waitForFunction(() => window.__PC.G.gt > 0.3);
+  delayed = [];
+  const before = await B.evaluate(() => ({ time: window.__PC.G.gt, x: window.__PC.B[1].x }));
+  await B.keyboard.down('ArrowLeft');
+  await sleep(420);
+  await B.keyboard.up('ArrowLeft');
+  const stalled = await B.evaluate(() => ({ time: window.__PC.G.gt, x: window.__PC.B[1].x }));
+  assert.ok(delayed.length >= 5, 'la prueba debe retener las actualizaciones del anfitrión');
+  assert.ok(stalled.time - before.time < 0.22, 'el reloj del invitado se adelanta sin noticias del anfitrión');
+  assert.ok(before.x - stalled.x > 20, 'el conejo local debe responder durante el retraso');
+  for (const message of delayed) guestSocket.send(message);
+  delayed = null;
+  await B.waitForFunction(time => window.__PC.G.gt > time + 0.15, stalled.time);
+  const clockGap = await A.evaluate(() => window.__PC.G.gt) - await B.evaluate(() => window.__PC.G.gt);
+  assert.ok(Math.abs(clockGap) < 0.3, `el reloj debe recuperarse al recibir actualizaciones (${clockGap})`);
+  step('un retraso de red no adelanta el reloj ni bloquea los controles locales');
 
   await B.close();
   await A.waitForFunction(() => /se ha ido/.test(document.querySelector('#toast').textContent), null, { timeout: 8000 });
