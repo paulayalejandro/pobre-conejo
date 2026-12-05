@@ -268,6 +268,15 @@ function bus(ac) {
     const n = ac.createBuffer(1, Math.floor(ac.sampleRate * 1.2), ac.sampleRate), d = n.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     M.noise = n;
+    // cascabel precalculado (tres golpecitos de ruido agudo): una sola fuente por golpe, sin filtro
+    const jb = ac.createBuffer(1, Math.floor(ac.sampleRate * .08), ac.sampleRate), jd = jb.getChannelData(0);
+    let p1 = 0, p2 = 0;
+    for (let i = 0; i < jd.length; i++) {
+      const tt = i / ac.sampleRate; let e = 0;
+      for (let k = 0; k < 3; k++) { const u = tt - k * .018; if (u >= 0 && u < .03) e += (1 - k * .2) * Math.exp(-u * 90); }
+      const x = Math.random() * 2 - 1, h1 = x - p1; p1 = x; const h2 = h1 - p2; p2 = h1; jd[i] = h2 * .3 * e;
+    }
+    M.jingle = jb;
     return true;
   } catch { M.in = null; return false; }
 }
@@ -315,7 +324,7 @@ const hat = (t, v = .06, open) => noise(t, open ? .18 : .035, v, 'highpass', 750
 const crash = (t, v = .15) => noise(t, 1.2, v, 'highpass', 4200);
 const tom = (t, f, v = .35) => drop(t, f, f * .55, .16, v);
 const clank = (t, v) => { drop(t, 1650, 1600, .12, v, 'square'); drop(t, 2470, 2400, .09, v * .7, 'triangle'); };
-const jingle = (t, v) => { for (let k = 0; k < 3; k++) noise(t + k * .018, .03, v * (1 - k * .2), 'highpass', 6500); };
+const jingle = (t, v) => { const s = M.ac.createBufferSource(), g = M.ac.createGain(); s.buffer = M.jingle; g.gain.value = v; s.connect(g); g.connect(M.in); s.start(t); };
 const zap = (t, v) => { drop(t, 1800, 180, .14, v * .35, 'square'); noise(t, .1, v * .4, 'bandpass', 2500, 2); };
 function sweep(t, dur, v, f0, f1) { // ráfaga de viento: ruido con filtro que sube y baja
   const ac = M.ac, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();

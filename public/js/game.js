@@ -16,7 +16,7 @@ const fmtT=t=>{t=Math.max(0,t);const m=Math.floor(t/60),s=Math.floor(t%60);retur
 const WORLDS=PCWorlds.list;let WD=WORLDS[0];
 const worldOf=id=>WORLDS.find(w=>w.id===id)||WORLDS[0];
 const pickedWorld=()=>worldOf(store.get('pc-world','bosque'));
-function setWorld(w){if(WD===w)return;WD=w;PL.splice(0,PL.length,...w.pl)}
+function setWorld(w){if(WD===w)return;WD=w;PL.splice(0,PL.length,...w.pl);prewarm(w)}
 const phys=()=>story.active?WORLDS[0].phys:WD.phys;
 
 /* ---------- sprites (pixel art, dark outline added automatically) ---------- */
@@ -410,6 +410,10 @@ function drawLaser(h,s){const y=Math.round(h.a),hot=s.fire||(s.ch&&blink(G.gt,10
   if(s.fire){cx.globalAlpha=.35;box('#ff4d5e',AL,y-4,AR-AL,9);cx.globalAlpha=1;box('#ff4d5e',AL,y-2,AR-AL,5);box('#ffb3bd',AL,y-1,AR-AL,3);box('#ffffff',AL,y,AR-AL,1)}
   else if(s.ch&&blink(G.gt,10))for(let x=AL+2;x<AR;x+=6)box('#ff4d5e',x,y,3,1)}
 const sceneOf=w=>w.id==='bosque'?{bk:BK,fg:FG}:PCWorlds.paint(w);
+// Prepare the world's scenery and every hazard sprite at high resolution when the world is chosen,
+// so nothing is generated (canvas readback + Scale2x) in the middle of a game when a hazard first appears.
+function prewarm(w){const sc=sceneOf(w),imgs=[sc.bk,sc.fg,ARROW,BOLT,ICICLE,GEAR,METEOR,MINE.ice,MINE.rock,SAW,ANCH,LINK,CANNON,CANNON_L,CANNON_F,CANNON_FL,ballSpr(5,4),ballSpr(12,0),ballSpr(4,0)];
+  for(let r=6;r<=10;r++)imgs.push(orb(r,PAL.snow));for(const img of imgs)enlargeSprite(img)}
 function drawWorldFx(){const vt=reducedMotion.matches?0:performance.now()/1000;
   for(const p of PL)if(p.cv){const d=p.cv>0?1:-1,off=((vt*p.cv)%6+6)%6;for(let x=p.x+5+off;x<p.x+p.w-6;x+=6){const ix=Math.round(x);box('#ffd23f',ix,p.y+1,1,1);box('#ffd23f',ix+d,p.y+2,1,1);box('#ffd23f',ix,p.y+3,1,1)}}
   if(WD.id==='nieve')for(let i=0;i<40;i++){const x=((i*71+vt*(10+i%5*4))%330)-5,y=((i*37+vt*(16+i%4*5))%175);box(i%6?'#ffffff':'#e3f2ff',Math.round(x),Math.round(y),i%7?1:2,i%7?1:2)}}
@@ -838,5 +842,5 @@ function frame(t){const dt=Math.min(.033,Math.max(0,(t-last)/1000));last=t;try{
   }else{tick(dt,t/1000);music();draw();drawHud()}
 }catch(e){console.error(e)}requestAnimationFrame(frame)}
 if(PCNet.debug)window.__PC={get world(){return WD.id},setWorld:id=>setWorld(worldOf(id)),G,get story(){return story.run},get B(){return B},die,addHz,restart,get NET(){return NET},get BANK(){return BANK}};
-setWorld(pickedWorld());PCNet.getRoom();show('menu');requestAnimationFrame(frame);
+setWorld(pickedWorld());prewarm(WD);PCNet.getRoom();show('menu');requestAnimationFrame(frame);
 }
