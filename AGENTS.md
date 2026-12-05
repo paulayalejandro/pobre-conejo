@@ -47,7 +47,7 @@ Sin paso de compilación y sin dependencias. El navegador carga scripts clásico
 9. **Dibujo**: `draw()` y ayudantes; `drawScr()` actualiza el reloj/contador HTML sobre la pantalla.
 10. **HUD y menús**: `drawHud()` (barra superior), `screens` (HTML de cada pantalla superpuesta), `act()` (acciones de botones). Las pantallas de Arcade (dos jugadores, online, sala, espera y resultados) usan botones grandes con dibujo (`tile()`, iconos en pixel art en `ICON`/`ico()`) y llevan el panel de ajustes de sonido `settingsBar()` (acciones `set-mus`/`set-sfx`, sincronizado con los botones de la barra por `setBtns()`).
 11. **Online**: `netCreate`, `netJoin`, `netIn` (leer al otro), `netOut` (publicar lo mío), `packB/applyB`, `packW/applyW`.
-12. **Bucle**: `requestAnimationFrame`; `dt` se limita a 33 ms.
+12. **Bucle**: `requestAnimationFrame` → `runFrame()`. El Arcade va en tiempo real: si un fotograma tarda, se divide en pasos de como mucho 1/60 s (hasta 0,25 s por fotograma) en vez de ir a cámara lenta. En una partida online con la pestaña oculta, un temporizador en un *worker* sigue llamando a `runFrame` 30 veces por segundo sin dibujar, para que el otro jugador no vea congelarse la partida. La historia sigue con `dt` limitado a 33 ms.
 
 ### 3.2 Modelo de red
 
@@ -164,11 +164,11 @@ Los temas recuerdan a los mundos del juego original (Bosque, Fábrica, Nieve y L
 
 ## 7. Errores y limitaciones conocidos (pendientes)
 
-1. **Pestaña del anfitrión en segundo plano**: el navegador para `requestAnimationFrame` y el mundo se congela hasta que el anfitrión vuelva.
-2. `netIn` cuenta la ausencia del otro sumando 1/60 por fotograma en vez de usar `dt`: con pocos FPS tarda más en detectar una desconexión.
-3. Con menos de 30 FPS el juego va a cámara lenta (el `dt` se limita a 33 ms).
+1. **Pestaña en segundo plano**: online sigue funcionando con el temporizador del *worker*, pero si el navegador suspende la pestaña del todo (ahorro de energía agresivo), el mundo se congela hasta que vuelva.
+2. En el modo historia, con menos de 30 FPS el juego va a cámara lenta (el `dt` se limita a 33 ms).
+3. La interpolación dibuja al otro conejo entre 50 y 300 ms en el pasado; los obstáculos van casi en tiempo real, así que a veces parece rozar un obstáculo sin que le dé (cada uno decide sus propios golpes).
 4. Un **tercer jugador** que entre en la sala no se gestiona: el anfitrión solo atiende al primer invitado y el tercero ve un estado confuso. Tampoco se comprueba si ya hay otro anfitrión con el mismo código (colisión improbable: 23⁴ códigos).
-5. La zanahoria que coge el invitado se muestra al instante (+1); si el anfitrión la cogió a la vez, el invitado ve el +1 pero no suma.
+5. La zanahoria que coge el invitado suma al instante en su pantalla (`claimScore`, `NET.claim`); si el anfitrión no la confirma en 1,2 s (la cogió él antes), el marcador vuelve atrás.
 6. Sin antitrampas (ver §5.8).
 7. Las fuentes Silkscreen y Rubik se cargan de Google Fonts; sin conexión se ve con fuentes del sistema. Pendiente: incluirlas en `public/fonts/` (licencia OFL).
 8. La etiqueta "P1/P2" tapa la punta de las orejas.
