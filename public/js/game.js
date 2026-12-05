@@ -63,6 +63,30 @@ function orb(r,p,sp=0){const key=r+p.join()+sp;if(orbCache[key])return orbCache[
     for(let i=0;i<sp;i++){const an=Math.PI/4+i*Math.PI*2/sp,tx=c+Math.cos(an)*(r+1.2),ty=c+Math.sin(an)*(r+1.2);R(p[5],Math.round(tx-1),Math.round(ty-1),2,2);R(p[5],Math.round(tx+Math.cos(an)*1.6-.5),Math.round(ty+Math.sin(an)*1.6-.5),1,1)}})}
 const PAL={snow:['#5d86b8','#b6cbe6','#dfeaf7','#f4f9ff','#ffffff'],ice:['#2f5f8f','#4f8fc4','#7cc0ec','#a8dcfb','#e6f7ff','#e6f7ff'],rock:['#3f3d58','#5e5c78','#7f7d99','#a3a1bd','#cfcde2'],met:['#5a2a1a','#8a3f22','#c0602c','#e8904a','#ffd08a']};
 const METEOR=orb(6,PAL.met),MINE={ice:orb(5,PAL.ice,4),rock:orb(6,PAL.rock)};
+// Icy highlights and veins over the same round silhouette as the arcade mace.
+const ICE_MACE=(()=>{
+  const base=orb(12,PAL.ice),img=mk(base.width,base.height),g=img.getContext('2d');
+  g.drawImage(base,0,0);
+  const frost=[
+    '.......ww......',
+    '....www..w.....',
+    '..ww......w....',
+    '.w...b.....w...',
+    '.....bb.....w..',
+    '......bb....w..',
+    '........bb.....',
+    '.........bbb...',
+    '.........b..b..',
+    '........b....b.',
+    '.......b......b',
+  ];
+  frost.forEach((row,y)=>[...row].forEach((pixel,x)=>{
+    if(pixel==='.')return;
+    g.fillStyle=pixel==='w'?'#f4fdff':'#d0f0ff';
+    g.fillRect(x+8,y+7,1,1);
+  }));
+  return img;
+})();
 const FONT={'0':'111101101101111','1':'010110010010111','2':'111001111100111','3':'111001111001111','4':'101101111001001','5':'111100111001111','6':'111100111101111','7':'111001001001001','8':'111101111101111','9':'111101111001111','P':'111101111100100','+':'000010111010000'};
 function txt(str,x,y,c){x=Math.round(x-str.length*2+.5);y=Math.round(y);for(const pass of[0,1]){cx.fillStyle=pass?c:OUT;let ox=x;
   for(const ch of str){const g=FONT[ch];if(g)for(let i=0;i<15;i++)if(g[i]==='1'){const px=ox+i%3,py=y+Math.floor(i/3);if(pass)cx.fillRect(px,py,1,1);else cx.fillRect(px-1,py-1,3,3)}ox+=4}}}
@@ -411,7 +435,7 @@ function drawHz(h,layer){const s=hzPos(h,G.gt);if(!s)return;
   if(h.k===7){blit(orb(Math.round(s.radius),PAL.snow),s.x,s.y);return}
   if(h.k===9){drawMeteor(h,s);return}
   if(h.k===10){drawLaser(h,s);return}
-  if(h.k===3){for(let i=1;i<6;i++)blit(LINK,s.ax+(s.x-s.ax)*i/6.6,s.ay+(s.y-s.ay)*i/6.6);blit(ANCH,s.ax,s.ay);blit(ballSpr(12,0),s.x,s.y);return}
+  if(h.k===3){for(let i=1;i<6;i++)blit(LINK,s.ax+(s.x-s.ax)*i/6.6,s.ay+(s.y-s.ay)*i/6.6);blit(ANCH,s.ax,s.ay);blit(WD.id==='nieve'?ICE_MACE:ballSpr(12,0),s.x,s.y);return}
   if(h.k===4){for(const[x,y]of s.c)blit(ballSpr(4,0),x,y);const f=s.flash&&blink(G.gt,16),L=h.a<0;drawSprite(L?(f?CANNON_F:CANNON):(f?CANNON_FL:CANNON_L),L?AL-6:AR-10,Math.round(h.b)-6)}}
 // new worlds: press, blizzard, meteor and laser drawings, plus the moving scenery (belts, snowfall)
 const box=(c,x,y,w,h)=>{cx.fillStyle=c;cx.fillRect(x,y,w,h)};
@@ -436,6 +460,7 @@ const sceneOf=w=>w.id==='bosque'?{bk:BK,fg:FG}:PCWorlds.paint(w);
 // Prepare the world's scenery and every hazard sprite at high resolution when the world is chosen,
 // so nothing is generated (canvas readback + Scale2x) in the middle of a game when a hazard first appears.
 function prewarm(w){const sc=sceneOf(w),imgs=[sc.bk,sc.fg,ARROW,BOLT,ICICLE,GEAR,METEOR,MINE.ice,MINE.rock,SAW,ANCH,LINK,CANNON,CANNON_L,CANNON_F,CANNON_FL,ballSpr(5,4),ballSpr(12,0),ballSpr(4,0)];
+  if(w.id==='nieve')imgs.push(ICE_MACE);
   for(let r=6;r<=10;r++)imgs.push(orb(r,PAL.snow));
   // Draw each sprite once (almost invisible, the next frame repaints everything) so the browser uploads it to the
   // graphics card now; otherwise the first frame that shows a new hazard stalls while that happens.
