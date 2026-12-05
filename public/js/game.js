@@ -283,17 +283,69 @@ function warnTri(x,y,age){if(!blink(age,7))return;x=Math.round(clamp(x,AL+8,AR-8
   cx.fillStyle=OUT;for(let r=0;r<13;r++)cx.fillRect(x-Math.floor(r/2)-1,y-11+r,Math.floor(r/2)*2+3,1);
   cx.fillStyle='#ffd23f';for(let r=1;r<12;r++)cx.fillRect(x-Math.floor(r/2),y-11+r,Math.floor(r/2)*2+1,1);cx.fillStyle='#fff7c2';cx.fillRect(x,y-9,1,2);
   cx.fillStyle=OUT;cx.fillRect(x,y-7,1,4);cx.fillRect(x,y-2,1,1)}
-function blit(img,x,y){cx.drawImage(img,Math.round(x-img.width/2),Math.round(y-img.height/2))}
-function drawSaw(s){cx.save();cx.translate(Math.round(s.x),Math.round(s.y));cx.rotate(Math.round(s.rot*8)/8);cx.drawImage(SAW,-15,-15);cx.restore()}
+// Keep arcade coordinates at 320×180 while painting to a larger canvas.
+const arcadeScale=3, enlargedSprites=new WeakMap();
+let renderScale=1;
+function setRenderScale(scale){
+  if(renderScale===scale)return;
+  renderScale=scale;
+  cv.width=W*scale;cv.height=H*scale;
+  cx.setTransform(scale,0,0,scale,0,0);
+}
+
+function enlargeSprite(img){
+  const cached=enlargedSprites.get(img);
+  if(cached)return cached;
+  const {width:w,height:h}=img;
+  const base=img.getContext('2d').getImageData(0,0,w,h);
+  const input=new Uint32Array(base.data.buffer);
+  const enlarged=mk(w*arcadeScale,h*arcadeScale);
+  const g=enlarged.getContext('2d');
+  const data=g.createImageData(enlarged.width,enlarged.height);
+  const output=new Uint32Array(data.data.buffer);
+  const stride=enlarged.width;
+
+  // Scale3x keeps flat colours intact and reconstructs diagonal corners.
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const left=Math.max(0,x-1),right=Math.min(w-1,x+1);
+    const above=Math.max(0,y-1)*w,here=y*w,below=Math.min(h-1,y+1)*w;
+    const c=input[here+x],n=input[above+x],e=input[here+right],s=input[below+x],wst=input[here+left];
+    const out=y*arcadeScale*stride+x*arcadeScale;
+    output.fill(c,out,out+3);
+    output.fill(c,out+stride,out+stride+3);
+    output.fill(c,out+2*stride,out+2*stride+3);
+    if(n===s||wst===e)continue;
+    const nw=input[above+left],ne=input[above+right],sw=input[below+left],se=input[below+right];
+    if(wst===n)output[out]=wst;
+    if((wst===n&&c!==ne)||(n===e&&c!==nw))output[out+1]=n;
+    if(n===e)output[out+2]=e;
+    if((wst===n&&c!==sw)||(wst===s&&c!==nw))output[out+stride]=wst;
+    if((n===e&&c!==se)||(s===e&&c!==ne))output[out+stride+2]=e;
+    if(wst===s)output[out+2*stride]=wst;
+    if((wst===s&&c!==se)||(s===e&&c!==sw))output[out+2*stride+1]=s;
+    if(s===e)output[out+2*stride+2]=e;
+  }
+  g.putImageData(data,0,0);
+  enlargedSprites.set(img,enlarged);
+  return enlarged;
+}
+
+function drawSprite(img,x,y){
+  if(renderScale===arcadeScale)cx.drawImage(enlargeSprite(img),x,y,img.width,img.height);
+  else cx.drawImage(img,x,y);
+}
+
+function blit(img,x,y){drawSprite(img,Math.round(x-img.width/2),Math.round(y-img.height/2))}
+function drawSaw(s){cx.save();cx.translate(Math.round(s.x),Math.round(s.y));cx.rotate(Math.round(s.rot*8)/8);drawSprite(SAW,-15,-15);cx.restore()}
 function drawHz(h,layer){const s=hzPos(h,G.gt);if(!s)return;
   if(s.w){if(layer!==2)return;if(h.k===0){if(blink(s.age,9)){const x=Math.round(h.a);cx.fillStyle=OUT;cx.fillRect(x-4,2,9,7);cx.fillStyle='#ff4d5e';cx.fillRect(x-2,4,5,1);cx.fillRect(x-1,5,3,1);cx.fillRect(x,6,1,1);cx.fillStyle='#ffffff';cx.fillRect(x-3,3,7,1)}return}
     const[x,y]=hzWarnAt(h);if(h.k===3){cx.fillStyle='#ffd23f66';for(let a=0;a<6.28;a+=.1)cx.fillRect(Math.round(x+MR*Math.cos(a)),Math.round(y+MR*Math.sin(a)),1,1)}warnTri(x,h.k===1?(y>=GY?y-8:y):y,s.age);return}
-  if(h.k===0){if(layer===0)cx.drawImage(ARROW,Math.round(s.x)-2,Math.round(s.y)-15);return}
+  if(h.k===0){if(layer===0)drawSprite(ARROW,Math.round(s.x)-2,Math.round(s.y)-15);return}
   if(h.k===1){if(layer===0)drawSaw(s);return}
   if(layer!==1)return;
   if(h.k===2){blit(ballSpr(5,4),s.x,s.y);return}
   if(h.k===3){for(let i=1;i<6;i++)blit(LINK,s.ax+(s.x-s.ax)*i/6.6,s.ay+(s.y-s.ay)*i/6.6);blit(ANCH,s.ax,s.ay);blit(ballSpr(12,0),s.x,s.y);return}
-  if(h.k===4){for(const[x,y]of s.c)blit(ballSpr(4,0),x,y);const f=s.flash&&blink(G.gt,16),L=h.a<0;cx.drawImage(L?(f?CANNON_F:CANNON):(f?CANNON_FL:CANNON_L),L?AL-6:AR-10,Math.round(h.b)-6)}}
+  if(h.k===4){for(const[x,y]of s.c)blit(ballSpr(4,0),x,y);const f=s.flash&&blink(G.gt,16),L=h.a<0;drawSprite(L?(f?CANNON_F:CANNON):(f?CANNON_FL:CANNON_L),L?AL-6:AR-10,Math.round(h.b)-6)}}
 const arcadeSprites=new Map(),arcadePreviews=new Map();
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 function arcadeSprite(id){
@@ -340,24 +392,28 @@ function drawArcadeTrail(b){
   cx.globalAlpha=1;
 }
 function drawB(b){if(!b.act||b.gone)return;const s=arcadeSprite(b.skin)||BS[b.i],fr=b.st===1?(Math.floor(b.an*12)%2?1:0):b.st,img=(b.f>0?s.r:s.l)[fr];const x=Math.round(b.x)-8,y=Math.round(b.y)-16;
-  if(b.mode===1){if(b.y>200)return;cx.save();cx.translate(x+8,y+8);cx.scale(1,-1);cx.drawImage(img,-8,-8);cx.restore();return}
-  if(b.mode===2){const bx=Math.round(b.x),by=Math.round(b.y-6+Math.sin(b.an*3)*1.5);cx.drawImage(s.r[0],bx-8,by-9);
+  if(b.mode===1){if(b.y>200)return;cx.save();cx.translate(x+8,y+8);cx.scale(1,-1);drawSprite(img,-8,-8);cx.restore();return}
+  if(b.mode===2){const bx=Math.round(b.x),by=Math.round(b.y-6+Math.sin(b.an*3)*1.5);drawSprite(s.r[0],bx-8,by-9);
     cx.globalAlpha=.28;disc(cx,bx,by,13,'#bff3ff');cx.globalAlpha=1;cx.strokeStyle='#e8fbff';cx.lineWidth=1;cx.beginPath();cx.arc(bx+.5,by+.5,13,0,7);cx.stroke();
     cx.fillStyle='#fff';cx.fillRect(bx-8,by-8,3,2);cx.fillRect(bx-9,by-6,1,2);cx.fillRect(bx+7,by+6,2,1);if(B[1].act)txt('P'+(b.i+1),bx,by-23,COL[b.i].c);return}
-  drawArcadeTrail(b);if(b.inv>0&&blink(G.gt,14))return;cx.drawImage(img,x,y);
+  drawArcadeTrail(b);if(b.inv>0&&blink(G.gt,14))return;drawSprite(img,x,y);
   if(B[1].act){const cxp=Math.round(b.x);txt('P'+(b.i+1),b.x,y-9,'#ffffff');cx.fillStyle=OUT;cx.fillRect(cxp-3,y-3,7,3);cx.fillRect(cxp-1,y,3,1);cx.fillStyle=COL[b.i].a;cx.fillRect(cxp-2,y-3,5,1);cx.fillRect(cxp-1,y-2,3,1);cx.fillRect(cxp,y-1,1,1)}}
 function drawEffects(){
   for(const p of puffs){const k=Math.max(0,p.t/.9),r=Math.round(p.r*(1.4-k*.4));disc(cx,p.x,p.y,r+1,'#c9d6e8');disc(cx,p.x-1,p.y-1,r,'#ffffff')}
   for(const p of parts){cx.fillStyle=p.c;cx.fillRect(Math.round(p.x),Math.round(p.y),2,2)}
   for(const p of pops)txt(p.s,p.x,p.y,p.s==='+3'?'#ffd23f':'#ffffff');
 }
-function draw(){cx.imageSmoothingEnabled=false;cx.save();if(shake>0)cx.translate(Math.round(rand(-2,2)),Math.round(rand(-2,2)));cx.drawImage(BK,0,0);
+function draw(){
   const playing=G.ph==='play'||G.ph==='over';
+  setRenderScale(playing?arcadeScale:1);
+  cx.imageSmoothingEnabled=false;cx.save();
+  if(shake>0)cx.translate(Math.round(rand(-2,2)),Math.round(rand(-2,2)));
+  drawSprite(BK,0,0);
   if(playing)for(const h of G.hz)drawHz(h,0);
-  cx.drawImage(FG,0,0);
+  drawSprite(FG,0,0);
   if(playing){const bob=Math.round(Math.sin(G.gt*5));
-    if(G.car&&!(G.net&&NET.role==='g'&&NET.cl[0]===G.car.id))cx.drawImage(CAR,Math.round(G.car.x)-7,Math.round(G.car.y)-8+bob);
-    if(G.gd&&!(G.net&&NET.role==='g'&&NET.cl[1]===G.gd.id)&&(G.gd.u-G.gt>1.2||blink(G.gt,8))){cx.drawImage(GOLD,Math.round(G.gd.x)-7,Math.round(G.gd.y)-8+bob);if(blink(G.gt,3)){cx.fillStyle='#fff';cx.fillRect(Math.round(G.gd.x)+5,Math.round(G.gd.y)-8,1,3);cx.fillRect(Math.round(G.gd.x)+4,Math.round(G.gd.y)-7,3,1)}}
+    if(G.car&&!(G.net&&NET.role==='g'&&NET.cl[0]===G.car.id))drawSprite(CAR,Math.round(G.car.x)-7,Math.round(G.car.y)-8+bob);
+    if(G.gd&&!(G.net&&NET.role==='g'&&NET.cl[1]===G.gd.id)&&(G.gd.u-G.gt>1.2||blink(G.gt,8))){drawSprite(GOLD,Math.round(G.gd.x)-7,Math.round(G.gd.y)-8+bob);if(blink(G.gt,3)){cx.fillStyle='#fff';cx.fillRect(Math.round(G.gd.x)+5,Math.round(G.gd.y)-8,1,3);cx.fillRect(Math.round(G.gd.x)+4,Math.round(G.gd.y)-7,3,1)}}
     for(const h of G.hz)drawHz(h,1);for(const b of B)drawB(b);for(const h of G.hz)drawHz(h,2)}
   drawEffects();
   cx.restore();drawScr()}
@@ -592,6 +648,7 @@ addEventListener('pagehide',story.closeOnline);
 let last=performance.now();
 function frame(t){const dt=Math.min(.033,Math.max(0,(t-last)/1000));last=t;try{
   if(story.active){
+    setRenderScale(1);
     story.step(dt,t/1000);music();story.draw();story.drawHud(BANK);
     if(scrCache){scr.innerHTML='';scrCache=''}
   }else{tick(dt,t/1000);music();draw();drawHud()}
