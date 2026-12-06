@@ -256,7 +256,9 @@ function spawnCarrot(){G.car={id:G.id++,...spot(70)}}
 
 /* ---------- game flow ---------- */
 /* ---------- carrot bank (saved on this device) and paid continues ---------- */
-const CONT_COST=100;
+// Continue after a fall to go on chasing the record. The price rises with each continue of the same game: 25, 50, 100, 150, 200…
+// It is paid with the Arcade carrots won by playing (the wallet already includes this game's carrots), or else with the shared bank.
+const contCost=cn=>cn<3?[25,50,100][cn]:100+50*(cn-2);
 // ONE community bank for both players. Each device keeps a copy (pc-bank) plus PEND: the change made
 // since the last online session (carrots won or spent playing without the other). When they meet online the
 // host merges both copies without counting anything twice, then owns the bank and the guest mirrors it.
@@ -280,7 +282,7 @@ function settleArcade(){
   G.reward=receipts;
   if(amounts.some(Boolean))arcadeCredit=PCArcade.credit(amounts);
   void arcadeCredit.then(()=>{
-    if(G.reward===receipts&&ovState==='over')$('#arcade-rewards').innerHTML=arcadeRewards();
+    if(G.reward===receipts&&ovState==='over'){$('#arcade-rewards').innerHTML=arcadeRewards();refreshCont()}
   });
 }
 function loadArcadeSkins(){
@@ -288,8 +290,19 @@ function loadArcadeSkins(){
   for(const b of B)if(b.act&&b.loc)b.skin=profiles[G.net?0:b.i].equipped;
 }
 function reviveB(b){Object.assign(b,{trail:[],x:B[1].act?(b.i?230:90):160,y:GY,vx:0,vy:0,on:1,mode:0,rm:0,dt:0,inv:3,co:0,jb:0,drop:0,st:0})}
-// Authoritative side (solo, same computer, or online host). payer: 0 this device pays, 1 the online guest paid.
-function doContinue(payer){if(G.ph!=='over'||BANK<CONT_COST)return;bankAdd(-CONT_COST);loadArcadeSkins();
+// What this computer would pay the next continue with: the richest local wallet that has enough, else the shared bank.
+function contPlan(){const cost=contCost(G.cn),pr=PCArcade.read(),one=G.net||!B[1].act;
+  const slots=one?[0]:[0,1].sort((a,b)=>pr[b].balance-pr[a].balance);
+  for(const slot of slots)if(pr[slot].balance>=cost)return{src:'w',slot,cost,who:one?'':playerLabel(slot),have:pr[slot].balance};
+  if(BANK>=cost)return{src:'bank',cost};
+  return null}
+const contShort=()=>{const cost=contCost(G.cn),pr=PCArcade.read(),best=Math.max(pr[0].balance,G.net||!B[1].act?0:pr[1].balance,BANK);return Math.max(0,cost-best)};
+// Authoritative side (solo, same computer, or online host). payer: 0 this computer pays (wallet or bank),
+// 1 the online guest pays with its own wallet (charged on its side), 2 the guest pays with the shared bank.
+function doContinue(payer){if(G.ph!=='over')return;const cost=contCost(G.cn);
+  if(payer===0){const plan=contPlan();if(!plan)return;if(plan.src==='w')void PCArcade.spend(plan.slot,cost);else bankAdd(-cost)}
+  else if(payer===2){if(BANK<cost)return;bankAdd(-cost)}
+  loadArcadeSkins();
   G.cn++;G.cp=payer;G.ph='play';G.endAt=0;G.hz=G.hz.filter(h=>h.k!==0&&h.k!==9);G.nt=G.gt+1.5;
   for(const b of B)if(b.act&&!b.gone){reviveB(b);b.tx=null}
   pops.push({x:160,y:90,s:'+',t:1});sfx('rev');PCMusic.cont(ac(),musOn);show(null)}
@@ -626,18 +639,18 @@ function refreshRoundOptions(){
   const map=$('[data-a="change-world"]');
   if(map)map.disabled=pending||shopOpening;
   const cont=$('[data-a="cont"]');
-  if(cont)cont.disabled=pending||BANK<CONT_COST||(G.net&&NET.role==='h'&&!NET.gp);
+  if(cont)cont.disabled=pending||!contPlan()||(G.net&&NET.role==='h'&&!NET.gp);
 }
 
 function requestRound(action,payer=0){
-  if(G.ph!=='over'||(action==='cont'&&BANK<CONT_COST)||(action==='lobby'&&!G.net))return;
+  if(G.ph!=='over'||(action==='cont'&&(payer===0?!contPlan():payer===2&&BANK<contCost(G.cn)))||(action==='lobby'&&!G.net))return;
   if(!G.net){
     requestRoundLocally(action,payer);
   }else if(NET.role==='h'){
     if(!NET.gp&&action==='lobby')requestRoundLocally(action,payer);
     else if(NET.gp&&!NET.next)NET.next={action,payer};
   }else if(!roundPending()){
-    if(action==='cont'){NET.ct=(NET.ct||0)+1;NET.ctPending=true}
+    if(action==='cont'){NET.cw=contPlan()?.src==='w'?1:0;NET.ct=(NET.ct||0)+1;NET.ctPending=true}
     else if(action==='lobby'){NET.mr=(NET.mr||0)+1;NET.mapPending=true}
     else NET.rq++;
   }
@@ -675,6 +688,13 @@ async function openSkinShop(){
   shopSlot=0;collectionOpen=false;show('shop');
 }
 
+function contTile(){const plan=contPlan(),cost=contCost(G.cn);
+  return tile('cont',G.cn?'Seguir otra vez':'Seguir',`${cost} zanahorias${plan?plan.src==='bank'?' · banco común':plan.who?' · paga '+plan.who:'':''}`,`<img src="${menuArt.carrot}" alt="">`,{hot:!!plan})}
+function contNote(){const plan=contPlan(),two=B[1].act,next=contCost(G.cn+1);
+  if(!plan)return `${two?'Os':'Te'} faltan ${contShort()} zanahorias de Arcade para seguir. Mantienes las zanahorias, el tiempo y los obstáculos.`;
+  return `Sigue donde caíste, con las mismas zanahorias, tiempo y obstáculos, para batir el récord.${G.cn?` Continuaciones: ${G.cn}.`:''} La siguiente costará ${next}.`}
+function refreshCont(){if(ovState!=='over')return;const t=$('[data-a="cont"]');if(t){const d=document.createElement('div');d.innerHTML=contTile();t.replaceWith(d.firstElementChild)}
+  const n=$('#cont-note');if(n)n.textContent=contNote();$('#ag')?.classList.toggle('hot',!contPlan());refreshRoundOptions()}
 const screens={
   story:()=>story.overlay(),
   menu:()=>`
@@ -777,15 +797,15 @@ const screens={
     if(!two){h='¡Te pillaron!';p=`<div class="big">${G.sc[0]} ${G.sc[0]===1?'zanahoria':'zanahorias'}</div><p>Aguantaste ${tm} en ${WD.name} · récord: ${store.get(bestKey(),0)}</p>`}
     else if(G.kind==='coop'){h='Fin de la partida';p=`<div class="big">${total()} zanahorias</div><p>${tm} juntos en ${WD.name} · ${esc(B[0].nm)}: ${G.sc[0]} · ${esc(B[1].nm)}: ${G.sc[1]} · récord: ${store.get(bestKey(),0)}</p>`}
     else{const w=G.sc[0]===G.sc[1]?-1:G.sc[0]>G.sc[1]?0:1;h=w<0?'¡Empate!':'¡Gana '+esc(B[w].nm)+'!';p=`<div class="big">${G.sc[0]} – ${G.sc[1]}</div><p>${esc(B[0].nm)} contra ${esc(B[1].nm)} · ${WD.name} · ${tm}</p>`}
-    const can=BANK>=CONT_COST,map=G.net&&(NET.role==='h'||NET.mapChange);
+    const can=!!contPlan(),map=G.net&&(NET.role==='h'||NET.mapChange);
     return`<div class="room results"><h2>${h}</h2>${p}<div id="arcade-rewards" class="arcade-wallets" role="group" aria-label="Saldos personales">${arcadeRewards()}</div>
     <div class="tiles ${map?'four':'three'}">
       ${tile('again','Otra vez','Empezar de nuevo',ico('again'),{hot:!can,id:'ag'})}
-      ${tile('cont','Seguir','Cuesta '+CONT_COST+' · banco '+BANK,`<img src="${menuArt.carrot}" alt="">`,{hot:can})}
+      ${contTile()}
       ${map?tile('change-world','Cambiar mapa','Elegir otro mundo',ico('map')):''}
       ${tile('shop','Tienda','Skins nuevas',ico('shop'))}
     </div>
-    ${can?'':`<p class="small bank-note">${two?'Os':'Te'} faltan ${CONT_COST-BANK} zanahorias en el banco común para seguir esta partida.</p>`}
+    <p class="small bank-note" id="cont-note">${contNote()}</p>
     ${G.net?'<p class="small" id="round-status" role="status" hidden></p>':''}
     <div class="foot"><button data-a="quit">${ico('back')} Volver a Arcade</button>${settingsBar()}</div></div>`},
   msg:(m)=>`<h2>Vaya</h2><p>${esc(m)}</p><div class="btns"><button class="hot" data-a="quit">Volver a Arcade</button></div>`};
@@ -934,9 +954,9 @@ function applyW(w,now){if(!w||typeof w!=='object')return;const prev=G.ph,ph=['lo
     NET.ctPending=false;
     NET.mapPending=false;
     NET.rqAt=NET.rq;
-  }else if(ph==='over'&&BANK<CONT_COST)NET.ctPending=false;
+  }else if(ph==='over'&&!contPlan())NET.ctPending=false;
   if(!sameRound&&ph!=='lobby'){G.q=num(w.q);G.cn=cn;G.banked=[0,0];G.reward=[];if(ph==='play'){resetB(B[1]);NET.cl=[0,0];parts=[];pops=[]}}
-  else if(cn!==G.cn&&ph==='play'){G.cn=cn;reviveB(B[1]);pops.push({x:160,y:90,s:'+',t:1});sfx('rev');PCMusic.cont(ac(),musOn)}
+  else if(cn!==G.cn&&ph==='play'){if(cn===G.cn+1&&num(w.cp)===1&&NET.paidCn!==cn){NET.paidCn=cn;void PCArcade.spend(0,contCost(G.cn))}G.cn=cn;reviveB(B[1]);pops.push({x:160,y:90,s:'+',t:1});sfx('rev');PCMusic.cont(ac(),musOn)}
   G.ph=ph;G.sc=[0,1].map(i=>clamp(Math.floor(num(w.s?.[i])),0,1e7));
   // keep showing our own carrot until the host's score includes it (or it turns out the host took it first)
   if(NET.claim){if(ph!=='play'||!sameRound||G.sc[1]>=NET.claim.to||now-NET.claim.at>1.2)NET.claim=null;else G.sc[1]=NET.claim.to}
@@ -963,7 +983,7 @@ function netIn(now){const gap=NET.tIn?clamp(now-NET.tIn,0,.25):0;NET.tIn=now;con
         NET.otherShopping=cur()&&pr.shop===true;
         const ct=num(pr.ct),rq=num(pr.rq),mr=num(pr.mr);
         if(NET.lastMr!=null&&mr>NET.lastMr&&cur())requestRound('lobby',1);
-        if(NET.lastCt!=null&&ct>NET.lastCt&&cur())requestRound('cont',1);
+        if(NET.lastCt!=null&&ct>NET.lastCt&&cur())requestRound('cont',pr.cw?1:2);
         if(NET.lastRq!==null&&rq>NET.lastRq&&cur())requestRound('again',1);
         NET.lastMr=mr;
         NET.lastCt=ct;
@@ -987,7 +1007,7 @@ function netOut(now){
   // Carry at most half an interval so rounding to a display frame doesn't drop a send every other frame.
   NET.nextSend=Math.max(now-1/60,NET.nextSend||now)+1/30;
   let p;
-  if(NET.role==='h')p={r:'h',nm:myName(),b:packB(B[0],now),w:packW(),sv:NET.sv||0};else p={r:'g',nm:myName(),b:packB(B[1],now),cl:NET.cl,rq:NET.rq,mr:NET.mr||0,q:G.q,sv:NET.sv||0,ct:NET.ct||0,cn:G.cn,shop:roundShop(),ready:guestReady()?NET.nextAction:'',bk:BANK,pd:PEND,tk:NET.tk};
+  if(NET.role==='h')p={r:'h',nm:myName(),b:packB(B[0],now),w:packW(),sv:NET.sv||0};else p={r:'g',nm:myName(),b:packB(B[1],now),cl:NET.cl,rq:NET.rq,mr:NET.mr||0,q:G.q,sv:NET.sv||0,ct:NET.ct||0,cw:NET.cw||0,cn:G.cn,shop:roundShop(),ready:guestReady()?NET.nextAction:'',bk:BANK,pd:PEND,tk:NET.tk};
   NET.sent=now;NET.nr.presence(p).catch(()=>{})}
 addEventListener('pagehide',leaveNet);
 
