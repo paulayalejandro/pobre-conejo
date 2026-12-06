@@ -104,6 +104,9 @@ Todos avisan antes: flechas con un triángulo rojo arriba (0,6 s), el resto con 
 | 11 | Respiradero (Fábrica) | `a` centro de la rejilla | Las luces y los hilos de vapor avisan de una columna de hasta 48 px. Ciclo de 4,6 s y una rejilla por hueco. |
 | 12 | Cinta electrificada (Fábrica) | `a` centro de la cinta, `b` altura de la plataforma | Las luces ámbar marcan el tramo de 32 px que se electrifica durante 0,65 s. Se esquiva saltando. Ciclo de 5,2 s y un tramo por cinta. |
 | 13 | Pinza robótica (Fábrica) | `a` centro del raíl, `b` altura de trabajo, `d` sentido (±1) | Marca su recorrido, baja, barre 48 px y vuelve arriba. La pinza golpea durante la bajada, el barrido y la subida. Ciclo de 6,4 s y una pinza por raíl. |
+| 14 | Grieta de hielo (Nieve) | `a` centro del tramo, `d` sentido (±1) | La grieta recorre tres secciones del suelo. Cada sección avisa durante 0,72 s antes de levantar el hielo. Ciclo de 5,8 s. |
+| 15 | Onda de escarcha (Nieve) | `a,b` centro del cristal | El cristal se ilumina y emite un marco cuadrado que se expande. El daño se limita a su borde. Ciclo de 6,8 s. |
+| 16 | Alud (Nieve) | `d` sentido (±1) | Una cornisa nevada marca la trayectoria. La masa cae en diagonal hacia el centro y se deshace al tocar el suelo. Ciclo de 8,2 s y un alud por ladera. |
 
 `n` = zanahorias (las del jugador en solitario; la suma de ambos en dos jugadores). Calendario del Bosque (`sched` en `worlds.js`; los otros mundos en §4.6) de obstáculos permanentes por zanahorias: 5 sierra · 14 mina · 24 maza · 34 mina · 44 cañón · 54 sierra (sentido contrario) · 64 cañón · 74 mina · 86 maza · 98 cañón · 110 mina · 122 cañón · 134 mina; después, uno más cada 12 (mina y cañón alternos). Estas cifras son estimaciones a partir de vídeos, no las del original.
 
@@ -139,7 +142,7 @@ Se elige mundo en la pantalla de Arcade (se guarda en `pc-world` y vale para un 
 |---|---|---|---|
 | Bosque | — | flechas, sierra, mina, maza, cañón | §4.3 |
 | Fábrica | cintas que arrastran (±30–38 px/s) | tornillos, prensa, engranaje, respiradero, cinta electrificada y pinza robótica | 5 prensa · 14 engranaje · 24 respiradero · 34 prensa · 44 cinta electrificada · 54 engranaje · 64 prensa · 74 pinza · 86 respiradero · 98 prensa · 110 cinta electrificada · 122 engranaje · 134 prensa · después alternan pinzas y prensas. Cuando se ocupan todos los raíles, se omiten las pinzas adicionales. |
-| Nieve | hielo: aceleración 430 en suelo (resbala al arrancar y al frenar) | carámbanos que caen, bola de nieve, ventisca | 5 bola · 12 ventisca · 20 mina de hielo · 30 bola · 40 maza · 50 ventisca · 60 mina · 72 bola · 84 cañón · 96 mina · 108 bola · 120 maza |
+| Nieve | hielo: aceleración 430 en suelo (resbala al arrancar y al frenar) | carámbanos, bola de nieve, ventisca, grieta de hielo, onda de escarcha y alud | 5 bola · 12 ventisca · 20 grieta · 30 bola · 40 onda · 50 ventisca · 60 grieta · 72 bola · 84 alud · 96 grieta · 108 bola · 120 onda · después alternan aludes y bolas. Se omiten aludes adicionales si las dos laderas ya están ocupadas. |
 | Luna | gravedad 470, salto −285 (unos 85 px), caída máxima 230 | meteoritos (en vez de flechas), láser, minas de roca | 5 láser · 14 mina · 24 láser · 34 sierra · 44 mina · 54 láser · 64 maza · 74 mina · 86 láser · 98 sierra · 110 mina |
 
 Los temas recuerdan a los mundos del juego original (Bosque, Fábrica, Nieve y Luna, según su ficha en las tiendas y en Poki), pero los obstáculos, mecánicas, plataformas y dibujos son diseño propio. Para añadir un mundo: entrada en `PCWorlds.list` y su función de pintado en `worlds.js`; si trae obstáculos nuevos, sigue la norma de §6.

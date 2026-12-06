@@ -197,6 +197,7 @@ const platOf=b=>PL.findIndex(p=>Math.abs(p.y-b.y)<1.5&&b.x>p.x-4&&b.x<p.x+p.w+4)
 //    5 press (a=x,b=surface y,c=period) · 6 rolling gear (a=x,c=speed) · 7 snowball (a=x,c=speed) · 8 blizzard (a=dir,c=period)
 //    9 meteor (a=start x,b=target x) · 10 laser (a=y,c=period). Collision rectangles are stored in s.rects.
 //    11 steam vent (a=x) · 12 electrified belt (a=x,b=surface y) · 13 robot gripper (a=rail center,b=work height,d=direction)
+//    14 ice fissure (a=patch center,d=direction) · 15 frost wave (a,b=center) · 16 avalanche (d=direction)
 const PER=2*((AR-AL)+GY);
 function perim(s){s=((s%PER)+PER)%PER;const h=GY,w=AR-AL;if(s<h)return[AL,GY-s];s-=h;if(s<w)return[AL+s,0];s-=w;if(s<h)return[AR,s];s-=h;return[AR-s,GY]}
 function refl(v,a,b){const L=b-a,u=((v-a)%(2*L)+2*L)%(2*L);return a+(u>L?2*L-u:u)}
@@ -230,10 +231,31 @@ function hzPos(h,g){const age=g-h.t0,wn=h.k===0?.6:1;if(age<wn)return{w:1,age};c
     const y=parkedY+31*clamp((u-.8)/.45,0,1)*clamp((2.85-u)/.45,0,1);
     return{x,y,ch:u<.8,c:[],rects:u>.8&&u<2.85?[[x-7,y-5,14,10]]:[]};
   }
+  if(h.k===14){
+    const u=t%5.8, rects=[], cracks=[];
+    for(let i=0;i<3;i++){
+      const phase=u-i*.42, x=h.a+h.d*(i-1)*18;
+      if(phase<0||phase>=1.55)continue;
+      if(phase<.72)cracks.push(x);
+      else rects.push([x-9,GY-12,18,12]);
+    }
+    return{x:h.a,y:GY-6,c:[],cracks,rects};
+  }
+  if(h.k===15){
+    const u=t%6.8, r=10+30*clamp((u-1)/.92,0,1), x=h.a-r, y=h.b-r, side=2*r;
+    const rects=u>=1&&u<1.92?[[x,y,side,4],[x,y+side-4,side,4],[x,y+4,4,side-8],[x+side-4,y+4,4,side-8]]:[];
+    return{x:h.a,y:h.b,c:[],ch:u<1,rects};
+  }
+  if(h.k===16){
+    const u=t%8.2, p=clamp((u-1.1)/1.2,0,1), x=160+h.d*(-118+138*p), y=36+110*p*p;
+    const rects=u>=1.1&&u<2.3?[[x-10,y-9,20,6],[x-17,y-3,34,9],[x-12,y+6,24,5]]:[];
+    return{x,y,c:[],ch:u<1.1,dust:u>=2.3&&u<2.65,rects};
+  }
   return null}
 const hzWarnAt=h=>h.k===0?[h.a,4]:h.k===1?perim(h.a):h.k===2?[h.a,h.b]:h.k===3?[h.c||MX,h.d||MY]:h.k===4?[h.a<0?AL+10:AR-10,h.b]:
   h.k===5?[h.a,24]:h.k===6||h.k===7?[h.a,GY-10]:h.k===8?[h.a<0?AL+12:AR-12,80]:h.k===9?[h.b,GY-4]:
-  h.k===11?[h.a,GY-8]:h.k===12?[h.a,h.b-7]:h.k===13?[h.a-h.d*24,h.b-28]:[AL+12,h.a];
+  h.k===11?[h.a,GY-8]:h.k===12?[h.a,h.b-7]:h.k===13?[h.a-h.d*24,h.b-28]:
+  h.k===14?[h.a-h.d*18,GY-8]:h.k===15?[h.a,h.b]:h.k===16?[160-h.d*118,36]:[AL+12,h.a];
 const windAt=()=>{let w=0;for(const h of G.hz)if(h.k===8){const s=hzPos(h,G.gt);if(s&&!s.w)w+=s.wind}return w};
 function hits(b,h,s){if(!s||s.w)return false;const L=b.x-3.5,R=b.x+3.5,T=b.y-10,Bt=b.y-1;
   if(h.k===0)return s.x+1>L&&s.x-1<R&&s.y>T&&s.y-13<Bt&&s.y<GY+2;
@@ -277,6 +299,21 @@ function addHz(k){const n=level(),h={id:G.id++,k,t0:G.gt,a:0,b:0,c:0,d:0};
     const rail=rails.find(([x,y])=>!G.hz.some(z=>z.k===13&&z.a===x&&z.b===y));
     if(!rail)return;
     [h.a,h.b,h.d]=rail;
+  }
+  else if(k===14){
+    const lane=[76,244,160].find(x=>!G.hz.some(z=>z.k===14&&z.a===x));
+    if(lane===undefined)return;
+    h.a=lane;h.d=lane===244?-1:1;
+  }
+  else if(k===15){
+    const center=[[160,87],[94,55]].find(([x])=>!G.hz.some(z=>z.k===15&&z.a===x));
+    if(!center)return;
+    [h.a,h.b]=center;
+  }
+  else if(k===16){
+    const side=[1,-1].find(d=>!G.hz.some(z=>z.k===16&&z.d===d));
+    if(side===undefined)return;
+    h.d=side;
   }
   else{const al=B.filter(b=>b.act&&b.mode===0),tg=al[Math.floor(Math.random()*al.length)];h.a=Math.round(tg&&Math.random()<.55?clamp(tg.x+rand(-12,12),AL+6,AR-6):rand(AL+6,AR-6));h.b=Math.min(36,18+n*.12)}
   G.hz.push(h)}
@@ -485,6 +522,9 @@ function drawHz(h,layer){const s=hzPos(h,G.gt);if(!s)return;
   if(h.k===11){drawSteamVent(h,s);return}
   if(h.k===12){drawElectricBelt(h,s);return}
   if(h.k===13){drawGripper(h,s);return}
+  if(h.k===14){drawFissure(s);return}
+  if(h.k===15){drawFrostWave(s);return}
+  if(h.k===16){drawAvalanche(h,s);return}
   if(h.k===3){for(let i=1;i<6;i++)blit(LINK,s.ax+(s.x-s.ax)*i/6.6,s.ay+(s.y-s.ay)*i/6.6);blit(ANCH,s.ax,s.ay);blit(WD.id==='nieve'?ICE_MACE:ballSpr(12,0),s.x,s.y);return}
   if(h.k===4){for(const[x,y]of s.c)blit(ballSpr(4,0),x,y);const f=s.flash&&blink(G.gt,16),L=h.a<0;drawSprite(L?(f?CANNON_F:CANNON):(f?CANNON_FL:CANNON_L),L?AL-6:AR-10,Math.round(h.b)-6)}}
 // new worlds: press, blizzard, meteor and laser drawings, plus the moving scenery (belts, snowfall)
@@ -546,6 +586,52 @@ function drawGripper(h,s){
   box(active?'#ff685b':'#a2bcc5',x-2,y-3,4,2);
   if(active)box('#f0b547',x-4,y+1,8,2);
   if(s.ch)for(let i=-24;i<=24;i+=6)box('#f0b547',h.a+i,h.b,3,1);
+}
+function drawFissure(s){
+  for(const x of s.cracks){
+    box('#274871',x-8,GY-2,16,3);box('#286eab',x-6,GY-4,9,2);box('#78dfff',x-2,GY-3,8,1);
+  }
+  for(const [x,y,w,hh] of s.rects){
+    box('#294e82',x,y+5,w,hh-5);
+    for(let i=0;i<w;i+=6){
+      const top=y+(i===6?0:3);
+      box('#68b8e4',x+i,top,6,GY-top);box('#b0eaff',x+i+1,top+1,3,GY-top-2);
+      box('#f1ffff',x+i+2,top+2,1,4);
+    }
+  }
+}
+function drawFrostWave(s){
+  const x=s.x,y=s.y;
+  if(s.ch){
+    for(const dx of [-11,8])for(const dy of [-11,8]){
+      box('#3768a0',x+dx,y+dy,3,3);box('#e8ffff',x+dx+1,y+dy+1,1,1);
+    }
+  }
+  box('#416d9a',x-5,y-2,11,5);box('#416d9a',x-2,y-5,5,11);
+  box('#edffff',x-4,y,9,1);box('#edffff',x,y-4,1,9);
+  for(const [rx,ry,w,h] of s.rects){
+    box('#4479bc',Math.round(rx),Math.round(ry),Math.round(w),Math.round(h));
+    box('#bff7ff',Math.round(rx)+1,Math.round(ry)+1,Math.round(w)-2,Math.round(h)-2);
+  }
+}
+function drawAvalanche(h,s){
+  const start=160-h.d*118;
+  if(s.ch){
+    for(let i=0;i<=9;i++){
+      const x=Math.round(start+h.d*138*i/9),y=36+Math.round(110*(i/9)**2);
+      box('#4979ad',x-2,y,4,3);box('#e8ffff',x-1,y,2,1);
+    }
+    box('#4979ad',start-12,30,24,8);box('#f1ffff',start-11,30,22,4);box('#8cc7ec',start-9,35,18,2);
+  }
+  for(const [rx,ry,w,hh] of s.rects){
+    const x=Math.round(rx),y=Math.round(ry);
+    box('#557fae',x,y,w,hh);box('#bad9ef',x+1,y+1,w-2,hh-2);box('#fffaff',x+3,y+1,w-6,2);
+    for(let i=3;i<w-3;i+=7)box('#e5f3ff',x+i,y+3+(i%2),4,2);
+  }
+  if(s.dust){
+    const x=160+h.d*20;
+    for(let i=-16;i<=16;i+=8)box('#e5f3ff',x+i,GY-3-(i%3)**2,5,2);
+  }
 }
 const sceneOf=w=>w.id==='bosque'?{bk:BK,fg:FG}:PCWorlds.paint(w);
 // Prepare the world's scenery and every hazard sprite at high resolution when the world is chosen,
@@ -1040,9 +1126,11 @@ function applyW(w,now){if(!w||typeof w!=='object')return;const prev=G.ph,ph=['lo
   G.car=Array.isArray(w.c)?{id:num(w.c[0]),x:num(w.c[1]),y:num(w.c[2])}:null;
   G.gd=Array.isArray(w.g)?{id:num(w.g[0]),x:num(w.g[1]),y:num(w.g[2]),u:num(w.g[3])}:null;
   G.hz=(Array.isArray(w.h)?w.h:[]).slice(0,80).filter(Array.isArray).map(a=>({id:num(a[0]),k:num(a[1]),t0:num(a[2]),a:num(a[3]),b:num(a[4]),c:num(a[5]),d:num(a[6])}))
-    .filter(h=>Number.isInteger(h.k)&&h.k>=0&&h.k<=13&&(h.k!==0||h.b>0)&&(h.k!==4||(h.c>.5&&h.d>0))&&(![5,8,10].includes(h.k)||h.c>2)
-      &&(h.k<11||(WD.id==='fabrica'&&h.a>=AL+31&&h.a<=AR-31))
-      &&(h.k!==12||(h.b>=30&&h.b<=GY))&&(h.k!==13||(h.b>=45&&h.b<=GY-5&&Math.abs(h.d)===1)));
+    .filter(h=>Number.isInteger(h.k)&&h.k>=0&&h.k<=16&&(h.k!==0||h.b>0)&&(h.k!==4||(h.c>.5&&h.d>0))&&(![5,8,10].includes(h.k)||h.c>2)
+      &&(h.k<11||h.k>13||(WD.id==='fabrica'&&h.a>=AL+31&&h.a<=AR-31))
+      &&(h.k!==12||(h.b>=30&&h.b<=GY))&&(h.k!==13||(h.b>=45&&h.b<=GY-5&&Math.abs(h.d)===1))
+      &&(h.k<14||WD.id==='nieve')&&(h.k!==14||(h.a>=AL+27&&h.a<=AR-27&&Math.abs(h.d)===1))
+      &&(h.k!==15||(h.a>=AL+40&&h.a<=AR-40&&h.b>=40&&h.b<=GY-40))&&(h.k!==16||Math.abs(h.d)===1));
   if(ph==='play'){
     NET.clockAt=now;NET.clockGt=Math.max(0,num(w.gt));const off=NET.clockGt-now,fresh=prev!=='play'||!sameRound||cn!==G.cn;
     if(fresh||NET.clkOff==null||off>NET.clkOff||NET.clkOff-off>.5)NET.clkOff=off;else NET.clkOff+=(off-NET.clkOff)*.01;

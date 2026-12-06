@@ -212,6 +212,40 @@ try {
   await sameRoom();
   step('el invitado pide otro mapa y los dos juegan en Nieve con el mismo código');
 
+  await B.evaluate(() => { window.__PC.B[1].inv = 999; });
+  await A.evaluate(() => {
+    const { G, B } = window.__PC;
+    B[0].inv = 999;
+    G.sc[0] = 132;
+  });
+  const snowOrder = [7, 8, 14, 7, 15, 8, 14, 7, 16, 14, 7, 15, 16];
+  await B.waitForFunction(count => window.__PC.G.hz.filter(h => h.k !== 0).length === count, snowOrder.length);
+  for (const page of [A, B]) {
+    const result = await page.evaluate(() => {
+      const { G, hzPos, hits } = window.__PC;
+      const at = (h, phase) => hzPos(h, h.t0 + 1 + phase);
+      const [fissure, frost, avalanche] = [14, 15, 16].map(k => G.hz.find(h => h.k === k));
+      const first = fissure.a - fissure.d * 18;
+      const wave = at(frost, 1.46), slide = at(avalanche, 1.7);
+      return {
+        order: G.hz.filter(h => h.k !== 0).map(h => h.k),
+        fissureWarns: at(fissure, .3).cracks.includes(first) && !at(fissure, .3).rects.length,
+        fissureSpreads: hits({x:first,y:152}, fissure, at(fissure, .9)) && hits({x:fissure.a,y:152}, fissure, at(fissure, 1.3)),
+        jumpOverFissure: !hits({x:first,y:136}, fissure, at(fissure, .9)),
+        frostWarns: at(frost, .5).ch && !at(frost, .5).rects.length,
+        onlyTheFrostEdgeHits: hits({x:frost.a-24,y:frost.b+5}, frost, wave) && !hits({x:frost.a,y:frost.b+5}, frost, wave),
+        avalancheWarns: at(avalanche, .7).ch && !at(avalanche, .7).rects.length,
+        avalancheMovesDownhill: slide.y > at(avalanche, 1.3).y && slide.x > at(avalanche, 1.3).x,
+        avalancheHitsAndDissolves: hits({x:slide.x,y:slide.y+5}, avalanche, slide) && !at(avalanche, 2.45).rects.length,
+      };
+    });
+    const { order, ...mechanics } = result;
+    assert.deepEqual(order, snowOrder);
+    for (const [name, passed] of Object.entries(mechanics)) assert.equal(passed, true, name);
+  }
+  await B.waitForFunction(() => window.__PC.G.gt - window.__PC.G.hz.find(h => h.k === 16).t0 > 3.3);
+  step('los tres obstáculos de Nieve avisan, chocan y se sincronizan en ambos navegadores');
+
   await bothDie();
   await B.click('[data-a=shop]');
   await A.waitForFunction(() => window.__PC.NET.otherShopping === true);
