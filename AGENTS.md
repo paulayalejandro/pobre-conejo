@@ -62,7 +62,7 @@ Formatos (cambiar uno obliga a cambiar `pack*` y `apply*` a la vez y a actualiza
 | Quién | Presencia |
 |---|---|
 | Anfitrión | `{r:'h', nm, b, sv, w:{wd, bk, mg, ph, k, q, cn, cp, mapChange, shop, next, gt, s:[s0,s1], c:[id,x,y]\|0, g:[id,x,y,u]\|0, h:[[id,k,t0,a,b,c,d],…]}}` |
-| Invitado | `{r:'g', nm, b, cl:[idZanahoria, idDorada], rq, mr, q, sv, ct, cn, shop, ready, bk, pd, tk}` (`rq` sube al pedir revancha; `q` = partida que cree estar jugando; `sv` sube cada vez que revienta la burbuja del otro; `ct` sube al pagar para seguir; `cn` = continuación que cree estar jugando; `bk`/`pd` su copia del banco y su cambio pendiente, `tk` identificador de esta sesión para la fusión) |
+| Invitado | `{r:'g', nm, b, cl:[idZanahoria, idDorada], rq, mr, q, sv, ct, cw, cn, shop, ready, bk, pd, tk}` (`rq` sube al pedir revancha; `q` = partida que cree estar jugando; `sv` sube cada vez que revienta la burbuja del otro; `ct` sube al pedir seguir; `cw` 1 si paga con su cartera de Arcade, 0 si con el banco común; `cn` = continuación que cree estar jugando; `bk`/`pd` su copia del banco y su cambio pendiente, `tk` identificador de esta sesión para la fusión) |
 | Conejo `b` | `[x, y, dir, fotograma, mode, invulnerable?1:0, skinId, vx, vy, t]` (`skinId` 0 u omitido = clásico; `vx`/`vy` omitidos = 0; `t` reloj del emisor en s, módulo 100 000; omitido = sin búfer) |
 
 En los resultados, `shop` indica si ese jugador está en la tienda. El anfitrión publica la acción pendiente en `next` y espera a que el invitado la confirme en `ready` para la misma ronda y continuación. Así los dos pueden cerrar sus tiendas antes de volver a jugar o regresar al selector de mapas. `mr` sube cuando el invitado pide cambiar de mapa y `mapChange` anuncia que el anfitrión admite la petición.
@@ -111,9 +111,10 @@ Todos avisan antes: flechas con un triángulo rojo arriba (0,6 s), el resto con 
 - La partida termina 1,3 s después de que no quede nadie vivo (para ver la caída). Récords por modo en `localStorage` (`pc-best-solo|coop|vs`).
 - **Carteras personales de Arcade**: al terminar, cada ordenador acredita el marcador individual a sus jugadores locales. En cooperativo se conserva el total para el récord y para los obstáculos. Tras una continuación solo se acredita la diferencia nueva. En online, el anfitrión manda las puntuaciones y cada ordenador guarda solo la de su propio jugador, sin enviar la cartera.
 - **Tienda de Arcade**: `pc-arcade-profiles` guarda saldos y colecciones separados para Jugador 1 (también solitario y online) y Jugador 2 local. Cada compra cuesta 100 zanahorias de Arcade, equipa una skin aleatoria de las que faltan y no cobra si la colección está completa.
-- **Banco común y continuaciones**: se mantienen `pc-bank` y `pc-pend` para Historia, zanahorias guardadas antes de la tienda y para pagar continuaciones. Al enlazar ambos ordenadores, el anfitrión combina el último saldo común con los cambios pendientes de cada uno y publica el saldo compartido.
-  - En la pantalla final, **Seguir esta partida** cuesta `CONT_COST = 100` del banco común: se mantienen puntuación, tiempo y obstáculos permanentes, se borran las flechas en el aire, los conejos vuelven a su sitio con 3 s de invulnerabilidad y `G.cn` sube. Sin límite de continuaciones. También **Empezar de nuevo** o **Menú**.
-  - Online cualquiera puede pulsar: el invitado sube `ct` en su presencia y el anfitrión llama a `doContinue(1)`; el cobro siempre lo hace el anfitrión. El anfitrión trata al invitado como vivo hasta que su presencia trae el mismo `q` y `cn`.
+- **Banco común**: se mantienen `pc-bank` y `pc-pend` para Historia, zanahorias guardadas antes de la tienda y como reserva para pagar continuaciones. Al enlazar ambos ordenadores, el anfitrión combina el último saldo común con los cambios pendientes de cada uno y publica el saldo compartido.
+- **Seguir para batir el récord**: en la pantalla final, **Seguir** continúa la misma partida: se mantienen puntuación, tiempo y obstáculos permanentes, se borran las flechas en el aire, los conejos vuelven a su sitio con 3 s de invulnerabilidad y `G.cn` sube. Sin límite de continuaciones, pero el precio sube en cada una (`contCost`): 25, 50, 100, 150, 200… zanahorias.
+  - Se paga con la **cartera de Arcade** (que ya incluye las zanahorias de la partida recién terminada). En dos jugadores locales paga quien tenga más; si ninguna cartera llega, se usa el banco común (`contPlan`). Si no alcanza nada, el botón se desactiva y se indica cuánto falta.
+  - Online cualquiera puede pulsar. El invitado sube `ct` y dice con `cw` cómo paga; el anfitrión llama a `doContinue(1)` (cartera del invitado: la descuenta el propio invitado al ver subir `cn` con `cp = 1`) o `doContinue(2)` (banco común: lo cobra el anfitrión). Si pulsa el anfitrión, `doContinue(0)` cobra de su cartera o del banco. El anfitrión trata al invitado como vivo hasta que su presencia trae el mismo `q` y `cn`.
 
 ### 4.5 Música (`music.js`)
 - **Pistas**: menú y vestíbulo «Madriguera» (Do mayor, 108 ppm). En partida, un acto según las zanahorias (`n`): 0 «Pradera nerviosa» (La menor) o «Brincos» (Mi menor), alternas según `G.q` · 20 «Tormenta» (Re menor) · 50 «Frenesí» (Fa menor) · 90 «Última zanahoria» (La menor, sube 0/+2/+4 semitonos en cada vuelta). El tempo sube un poco con las zanahorias dentro de cada acto.
@@ -183,7 +184,7 @@ Propuestas surgidas del desarrollo y del juego original. **Confirmar prioridades
 
 - [x] **Más mundos**: Fábrica, Nieve y Luna con diseño propio, récord por mundo y selector (§4.6). Pendiente: música y modo historia por mundo.
 - [ ] **Enemigo grande azul con dientes** que aparece en partidas largas del original (falta estudiar cómo se mueve).
-- [ ] Decidir si el precio de seguir debe subir en cada continuación de una misma partida (ahora siempre 100).
+- [x] El precio de seguir sube en cada continuación de una misma partida y se paga con la cartera de Arcade (§4.4).
 - [ ] **Pantalla de resultados como la del original**: zanahorias y tiempo, con insignia de récord nuevo.
 - [ ] **Enlace de invitación** (`?sala=ABCD`) que entre directamente en la sala.
 - [ ] **Reconexión a mitad de partida** y aviso claro cuando el anfitrión se congela.

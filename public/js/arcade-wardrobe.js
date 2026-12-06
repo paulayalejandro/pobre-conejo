@@ -173,9 +173,16 @@ window.PCArcade = (() => {
       return item;
     });
   }
+  // Pay from a wallet (continues). Resolves true when there was enough.
+  const spend = (slot, amount) => update(profiles => {
+    const profile = profiles[slot];
+    if (!(amount > 0) || profile.balance < amount) return false;
+    profile.balance -= amount;
+    return true;
+  });
   const equip = (slot,id) => update(profiles => {
     const profile = profiles[slot];
     if (id === 0 || profile.owned.includes(id)) profile.equipped = id;
   });
-  return { COST, catalogue, skin, dress, read, credit, buy, equip };
+  return { COST, catalogue, skin, dress, read, credit, buy, spend, equip };
 })();
