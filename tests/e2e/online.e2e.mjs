@@ -313,6 +313,58 @@ try {
   await B.waitForFunction(() => window.__PC.G.gt - window.__PC.G.hz.find(h => h.k === 13).t0 > 3.3);
   step('los obstáculos exclusivos de Fábrica avisan, chocan y se sincronizan en ambos navegadores');
 
+  await bothDie();
+  await A.click('[data-a=change-world]');
+  await A.click('[data-a=hworld-luna]');
+  await B.waitForFunction(() => window.__PC.G.ph === 'lobby' && window.__PC.world === 'luna');
+  await A.click('#go');
+  await B.waitForFunction(() => window.__PC.G.ph === 'play');
+  await B.evaluate(() => { window.__PC.B[1].inv = 999; });
+  await A.evaluate(() => {
+    const { G, B } = window.__PC;
+    B[0].inv = 999;
+    G.sc[0] = 14;
+  });
+  await A.waitForFunction(() => {
+    const { G, hzPos } = window.__PC;
+    const well = G.hz.find(h => h.k === 17);
+    return well && hzPos(well, G.gt).pull === 1;
+  });
+  await A.evaluate(() => {
+    const { G, B } = window.__PC;
+    const well = G.hz.find(h => h.k === 17);
+    Object.assign(B[0], { x: well.a + 24, y: well.b + 6, vx: 0, vy: 0, on: 0 });
+  });
+  await A.waitForFunction(() => {
+    const { G, B } = window.__PC;
+    return B[0].x < G.hz.find(h => h.k === 17).a + 20;
+  }, null, { timeout: 2500 });
+  await A.evaluate(() => { window.__PC.G.sc[0] = 122; });
+  const lunarOrder = [10, 17, 10, 18, 17, 10, 19, 17, 10, 18, 17, 19];
+  await B.waitForFunction(count => window.__PC.G.hz.filter(h => h.k !== 9).length === count, lunarOrder.length);
+  for (const page of [A, B]) {
+    const result = await page.evaluate(() => {
+      const { G, hzPos, hits } = window.__PC;
+      const at = (h, phase) => hzPos(h, h.t0 + 1 + phase);
+      const [well, gate, probe] = [17, 18, 19].map(k => G.hz.find(h => h.k === k));
+      const tunnel = at(gate, 2.4), pulse = at(probe, 1.1);
+      return {
+        order: G.hz.filter(h => h.k !== 9).map(h => h.k),
+        allWarnBeforeImpact: [well, gate, probe].every(h => at(h, .5).ch && !hits({x:at(h,.5).x,y:at(h,.5).y+5}, h, at(h,.5))),
+        wellPullsAndHasCore: at(well, 1.6).pull === 1 && hits({x:well.a,y:well.b+5}, well, at(well, 1.6)),
+        gateMovesWithSafeGap: tunnel.x > at(gate, 1.8).x && !hits({x:tunnel.x,y:gate.b+5}, gate, tunnel),
+        gateHitsOutsideGap: hits({x:tunnel.x,y:gate.b-25}, gate, tunnel) && hits({x:tunnel.x,y:152}, gate, tunnel),
+        probeHitsAndDisappears: hits({x:pulse.x,y:pulse.y+5}, probe, pulse) && !at(probe, 1.7).c.length,
+        probeTelegraphsNextStop: at(probe, 2.8).x !== pulse.x && at(probe, 2.8).ch,
+      };
+    });
+    const { order, ...mechanics } = result;
+    assert.deepEqual(order, lunarOrder);
+    for (const [name, passed] of Object.entries(mechanics)) assert.equal(passed, true, name);
+  }
+  await B.waitForFunction(() => window.__PC.G.gt - window.__PC.G.hz.find(h => h.k === 18).t0 > 3.3);
+  step('los tres obstáculos de Luna avisan y funcionan en los dos navegadores');
+
   await B.close();
   await A.waitForFunction(() => /se ha ido/.test(document.querySelector('#toast').textContent), null, { timeout: 8000 });
   step('el anfitrión detecta que el invitado se va');

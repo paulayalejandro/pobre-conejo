@@ -198,7 +198,10 @@ const platOf=b=>PL.findIndex(p=>Math.abs(p.y-b.y)<1.5&&b.x>p.x-4&&b.x<p.x+p.w+4)
 //    9 meteor (a=start x,b=target x) · 10 laser (a=y,c=period). Collision rectangles are stored in s.rects.
 //    11 steam vent (a=x) · 12 electrified belt (a=x,b=surface y) · 13 robot gripper (a=rail center,b=work height,d=direction)
 //    14 ice fissure (a=patch center,d=direction) · 15 frost wave (a,b=center) · 16 avalanche (d=direction)
+//    17 gravity well (a,b=center) · 18 orbital gate (b=gap center,d=direction) · 19 phase probe (d=route mirror)
 const PER=2*((AR-AL)+GY);
+const WELL_RANGE=40, WELL_CORE=9;
+const PHASE_STOPS=[[82,98],[160,68],[238,129]];
 function perim(s){s=((s%PER)+PER)%PER;const h=GY,w=AR-AL;if(s<h)return[AL,GY-s];s-=h;if(s<w)return[AL+s,0];s-=w;if(s<h)return[AR,s];s-=h;return[AR-s,GY]}
 function refl(v,a,b){const L=b-a,u=((v-a)%(2*L)+2*L)%(2*L);return a+(u>L?2*L-u:u)}
 function hzPos(h,g){const age=g-h.t0,wn=h.k===0?.6:1;if(age<wn)return{w:1,age};const t=age-wn;
@@ -251,12 +254,39 @@ function hzPos(h,g){const age=g-h.t0,wn=h.k===0?.6:1;if(age<wn)return{w:1,age};c
     const rects=u>=1.1&&u<2.3?[[x-10,y-9,20,6],[x-17,y-3,34,9],[x-12,y+6,24,5]]:[];
     return{x,y,c:[],ch:u<1.1,dust:u>=2.3&&u<2.65,rects};
   }
+  if(h.k===17){
+    const u=t%5.8, pull=clamp((u-1)/.25,0,1)*clamp((3.1-u)/.3,0,1);
+    return{x:h.a,y:h.b,ch:u<1,pull,c:pull>0?[[h.a,h.b,WELL_CORE]]:[]};
+  }
+  if(h.k===18){
+    const u=t%9.4, progress=clamp((u-1.25)/3.2,0,1);
+    const x=160+h.d*((AR-AL+12)*progress-(AR-AL+12)/2), top=h.b-24, bottom=h.b+24;
+    const rects=u>=1.25&&u<4.45?[[x-5,0,10,top],[x-5,bottom,10,GY+2-bottom]]:[];
+    return{x,y:h.b,ch:u<1.25,c:[],rects};
+  }
+  if(h.k===19){
+    const [sx,y]=PHASE_STOPS[Math.floor(t/2.5)%PHASE_STOPS.length];
+    const u=t%2.5, x=160+(sx-160)*h.d;
+    return{x,y,ch:u<.95,c:u>=.95&&u<1.47?[[x,y,15]]:[]};
+  }
   return null}
 const hzWarnAt=h=>h.k===0?[h.a,4]:h.k===1?perim(h.a):h.k===2?[h.a,h.b]:h.k===3?[h.c||MX,h.d||MY]:h.k===4?[h.a<0?AL+10:AR-10,h.b]:
   h.k===5?[h.a,24]:h.k===6||h.k===7?[h.a,GY-10]:h.k===8?[h.a<0?AL+12:AR-12,80]:h.k===9?[h.b,GY-4]:
   h.k===11?[h.a,GY-8]:h.k===12?[h.a,h.b-7]:h.k===13?[h.a-h.d*24,h.b-28]:
-  h.k===14?[h.a-h.d*18,GY-8]:h.k===15?[h.a,h.b]:h.k===16?[160-h.d*118,36]:[AL+12,h.a];
-const windAt=()=>{let w=0;for(const h of G.hz)if(h.k===8){const s=hzPos(h,G.gt);if(s&&!s.w)w+=s.wind}return w};
+  h.k===14?[h.a-h.d*18,GY-8]:h.k===15||h.k===17?[h.a,h.b]:h.k===16?[160-h.d*118,36]:
+  h.k===18?[h.d>0?AL+12:AR-12,h.b]:h.k===19?[160+(PHASE_STOPS[0][0]-160)*h.d,PHASE_STOPS[0][1]]:[AL+12,h.a];
+function horizontalPush(b){
+  let push=0;
+  for(const h of G.hz){
+    if(h.k!==8&&h.k!==17)continue;
+    const s=hzPos(h,G.gt);
+    if(s.w)continue;
+    if(h.k===8){push+=s.wind;continue}
+    const dx=s.x-b.x, distance=Math.hypot(dx,s.y-(b.y-6));
+    if(distance>0&&distance<WELL_RANGE)push+=Math.sign(dx)*s.pull*80*(1-distance/WELL_RANGE);
+  }
+  return push;
+}
 function hits(b,h,s){if(!s||s.w)return false;const L=b.x-3.5,R=b.x+3.5,T=b.y-10,Bt=b.y-1;
   if(h.k===0)return s.x+1>L&&s.x-1<R&&s.y>T&&s.y-13<Bt&&s.y<GY+2;
   for(const[x,y,r]of s.c){const nx=clamp(x,L,R),ny=clamp(y,T,Bt);if((nx-x)**2+(ny-y)**2<(r-1)**2)return true}
@@ -314,6 +344,17 @@ function addHz(k){const n=level(),h={id:G.id++,k,t0:G.gt,a:0,b:0,c:0,d:0};
     const side=[1,-1].find(d=>!G.hz.some(z=>z.k===16&&z.d===d));
     if(side===undefined)return;
     h.d=side;
+  }
+  else if(k===17){
+    const center=[[108,116],[212,116],[100,39],[220,39]].find(([x])=>!G.hz.some(z=>z.k===17&&z.a===x));
+    if(!center)return;
+    [h.a,h.b]=center;
+  }
+  else if(k===18||k===19){
+    const side=[1,-1].find(d=>!G.hz.some(z=>z.k===k&&z.d===d));
+    if(side===undefined)return;
+    h.d=side;
+    if(k===18)h.b=side>0?106:128;
   }
   else{const al=B.filter(b=>b.act&&b.mode===0),tg=al[Math.floor(Math.random()*al.length)];h.a=Math.round(tg&&Math.random()<.55?clamp(tg.x+rand(-12,12),AL+6,AR-6):rand(AL+6,AR-6));h.b=Math.min(36,18+n*.12)}
   G.hz.push(h)}
@@ -415,7 +456,7 @@ function stepB(b,dt){
     const o=partner(b);if(o&&Math.hypot(o.x-b.x,o.y-6-(b.y-6))<RESCUE)freeB(b);return}
   b.inv=Math.max(0,b.inv-dt);const D=moveB(b,dt);
   if(D&&b.on&&platOf(b)>0){b.drop=.2;b.on=0}b.drop-=dt;
-  const P=phys(),pi=b.on?platOf(b):-1,push=(pi>=0&&PL[pi].cv||0)+windAt(); // conveyor belts and blizzard
+  const P=phys(),pi=b.on?platOf(b):-1,push=(pi>=0&&PL[pi].cv||0)+horizontalPush(b);
   b.vy=Math.min(b.vy+P.g*dt,P.fall);const py=b.y;b.x=clamp(b.x+(b.vx+push)*dt,AL+5,AR-5);b.y+=b.vy*dt;b.on=0;
   if(b.vy>=0)for(const p of PL){if(b.drop>0&&!p.g)continue;if(b.x+4>p.x&&b.x-4<p.x+p.w&&py<=p.y+.01&&b.y>=p.y){b.y=p.y;b.vy=0;b.on=1;break}}
   if(b.y>GY){b.y=GY;b.vy=0;b.on=1}if(b.y<14){b.y=14;if(b.vy<0)b.vy=0}
@@ -525,6 +566,9 @@ function drawHz(h,layer){const s=hzPos(h,G.gt);if(!s)return;
   if(h.k===14){drawFissure(s);return}
   if(h.k===15){drawFrostWave(s);return}
   if(h.k===16){drawAvalanche(h,s);return}
+  if(h.k===17){drawGravityWell(s);return}
+  if(h.k===18){drawOrbitalGate(h,s);return}
+  if(h.k===19){drawPhaseProbe(s);return}
   if(h.k===3){for(let i=1;i<6;i++)blit(LINK,s.ax+(s.x-s.ax)*i/6.6,s.ay+(s.y-s.ay)*i/6.6);blit(ANCH,s.ax,s.ay);blit(WD.id==='nieve'?ICE_MACE:ballSpr(12,0),s.x,s.y);return}
   if(h.k===4){for(const[x,y]of s.c)blit(ballSpr(4,0),x,y);const f=s.flash&&blink(G.gt,16),L=h.a<0;drawSprite(L?(f?CANNON_F:CANNON):(f?CANNON_FL:CANNON_L),L?AL-6:AR-10,Math.round(h.b)-6)}}
 // new worlds: press, blizzard, meteor and laser drawings, plus the moving scenery (belts, snowfall)
@@ -631,6 +675,57 @@ function drawAvalanche(h,s){
   if(s.dust){
     const x=160+h.d*20;
     for(let i=-16;i<=16;i+=8)box('#e5f3ff',x+i,GY-3-(i%3)**2,5,2);
+  }
+}
+function drawGravityWell(s){
+  const {x,y,pull}=s;
+  if(s.ch||pull>0){
+    const shift=pull>0&&!reducedMotion.matches?Math.floor(G.gt*18)%12:0;
+    for(let i=0;i<12;i++){
+      const angle=i*Math.PI/6, r=WELL_RANGE-(i%3)*3-shift;
+      const dx=Math.cos(angle),dy=Math.sin(angle);
+      box('#9c81ed',Math.round(x+dx*r)-1,Math.round(y+dy*r)-1,3,3);
+      box('#e4caff',Math.round(x+dx*(r-5)),Math.round(y+dy*(r-5)),2,2);
+    }
+  }
+  disc(cx,x,y,WELL_CORE,pull>0?'#e4adff':'#7355ab');
+  disc(cx,x,y,WELL_CORE-2,'#241337');
+  box(s.ch?'#f4c8ff':'#a086f0',x-2,y-2,5,5);
+  box('#26183e',x-1,y-1,3,3);
+}
+function drawOrbitalGate(h,s){
+  const start=h.d>0?AL+2:AR-2, y=s.y;
+  if(s.ch){
+    for(let py=13;py<GY;py+=6){
+      if(py+3>y-24&&py<y+24)continue;
+      box('#ffe3a2',start-1,py,3,3);
+    }
+    box('#86ffdb',start,y-24,9*h.d,2);box('#86ffdb',start,y+24,9*h.d,2);
+  }
+  if(!s.rects.length)return;
+  cx.save();cx.beginPath();cx.rect(AL,0,AR-AL,GY+2);cx.clip();
+  for(const [rx,ry,w,h] of s.rects){
+    const x=Math.round(rx);
+    box('#28616e',x,ry,w,h);box('#9affdb',x+2,ry,2,h);box('#d8fff1',x+7,ry,1,h);
+    for(let py=ry+3;py+3<ry+h;py+=7)box('#82dbbe',x+3,py,4,2);
+  }
+  const x=Math.round(s.x);
+  for(const py of [y-28,y+24]){
+    box(OUT,x-7,py,14,4);box('#b0e1e2',x-5,py+1,10,2);
+  }
+  cx.restore();
+}
+function drawPhaseProbe(s){
+  const {x,y}=s;
+  if(s.ch){
+    for(const dx of [-16,12])for(const dy of [-16,12]){
+      box('#ffd58d',x+dx,y+dy,5,1);box('#ffd58d',x+dx+(dx<0?0:4),y+dy,1,5);
+    }
+    box('#936fa8',x-5,y-2,10,5);box('#ffe4b2',x-3,y,6,1);
+  }else if(s.c.length){
+    disc(cx,x,y,15,'#895791');disc(cx,x,y,12,'#dc9fbe');disc(cx,x,y,8,'#ffe8b1');
+    box(OUT,x-9,y-3,19,7);box('#f3d9fc',x-5,y-4,11,6);
+    box('#a2eeff',x-3,y-3,7,2);box('#ffc372',x-7,y+1,15,2);
   }
 }
 const sceneOf=w=>w.id==='bosque'?{bk:BK,fg:FG}:PCWorlds.paint(w);
@@ -1053,7 +1148,7 @@ async function netJoin(code){if(!/^[A-Z]{4}$/.test(code)){const st=$('#st');if(s
 function leaveNet(){if(NET&&NET.nr){try{NET.nr.leave().catch(()=>{})}catch{}}NET=null;G.net=0}
 function packB(b,now){
   const moving=G.ph==='play'&&b.mode===0;
-  const vx=moving?b.vx+(b.on?(PL[platOf(b)]?.cv||0):0)+windAt():0;
+  const vx=moving?b.vx+(b.on?(PL[platOf(b)]?.cv||0):0)+horizontalPush(b):0;
   return [r1(b.x),r1(b.y),b.f,b.st,b.mode,b.inv>0?1:0,b.skin||0,r1(vx),moving?r1(b.vy):0,r2(now%1e5)];
 }
 // The other bunny is drawn from a small buffer of its recent positions, slightly in the past, so uneven message arrival
@@ -1126,11 +1221,13 @@ function applyW(w,now){if(!w||typeof w!=='object')return;const prev=G.ph,ph=['lo
   G.car=Array.isArray(w.c)?{id:num(w.c[0]),x:num(w.c[1]),y:num(w.c[2])}:null;
   G.gd=Array.isArray(w.g)?{id:num(w.g[0]),x:num(w.g[1]),y:num(w.g[2]),u:num(w.g[3])}:null;
   G.hz=(Array.isArray(w.h)?w.h:[]).slice(0,80).filter(Array.isArray).map(a=>({id:num(a[0]),k:num(a[1]),t0:num(a[2]),a:num(a[3]),b:num(a[4]),c:num(a[5]),d:num(a[6])}))
-    .filter(h=>Number.isInteger(h.k)&&h.k>=0&&h.k<=16&&(h.k!==0||h.b>0)&&(h.k!==4||(h.c>.5&&h.d>0))&&(![5,8,10].includes(h.k)||h.c>2)
+    .filter(h=>Number.isInteger(h.k)&&h.k>=0&&h.k<=19&&(h.k!==0||h.b>0)&&(h.k!==4||(h.c>.5&&h.d>0))&&(![5,8,10].includes(h.k)||h.c>2)
       &&(h.k<11||h.k>13||(WD.id==='fabrica'&&h.a>=AL+31&&h.a<=AR-31))
       &&(h.k!==12||(h.b>=30&&h.b<=GY))&&(h.k!==13||(h.b>=45&&h.b<=GY-5&&Math.abs(h.d)===1))
-      &&(h.k<14||WD.id==='nieve')&&(h.k!==14||(h.a>=AL+27&&h.a<=AR-27&&Math.abs(h.d)===1))
-      &&(h.k!==15||(h.a>=AL+40&&h.a<=AR-40&&h.b>=40&&h.b<=GY-40))&&(h.k!==16||Math.abs(h.d)===1));
+      &&(h.k<14||h.k>16||WD.id==='nieve')&&(h.k!==14||(h.a>=AL+27&&h.a<=AR-27&&Math.abs(h.d)===1))
+      &&(h.k!==15||(h.a>=AL+40&&h.a<=AR-40&&h.b>=40&&h.b<=GY-40))&&(h.k!==16||Math.abs(h.d)===1)
+      &&(h.k<17||WD.id==='luna')&&(h.k!==17||(h.a>=AL+WELL_RANGE&&h.a<=AR-WELL_RANGE&&h.b>=30&&h.b<=GY-10))
+      &&(h.k<18||Math.abs(h.d)===1)&&(h.k!==18||(h.b>=65&&h.b<=GY-24)));
   if(ph==='play'){
     NET.clockAt=now;NET.clockGt=Math.max(0,num(w.gt));const off=NET.clockGt-now,fresh=prev!=='play'||!sameRound||cn!==G.cn;
     if(fresh||NET.clkOff==null||off>NET.clkOff||NET.clkOff-off>.5)NET.clkOff=off;else NET.clkOff+=(off-NET.clkOff)*.01;
