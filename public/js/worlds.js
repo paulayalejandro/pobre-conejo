@@ -19,10 +19,10 @@ const list = [
     sched: [[5, 1], [14, 2], [24, 3], [34, 2], [44, 4], [54, 1], [64, 4], [74, 2], [86, 3], [98, 4], [110, 2], [122, 4], [134, 2]], after: [4, 2],
   },
   {
-    id: 'fabrica', name: 'Fábrica', tag: 'Cintas transportadoras', desc: 'Las cintas te arrastran; caen tornillos, bajan prensas y ruedan engranajes.',
+    id: 'fabrica', name: 'Fábrica', tag: 'Cintas transportadoras', desc: 'Esquiva prensas, vapor a presión, cintas electrificadas y pinzas robóticas.',
     pl: plats([[40, 118, 48, 38], [232, 118, 48, -38], [124, 96, 72], [52, 62, 44, -30], [224, 62, 44, 30], [136, 30, 48]]),
     phys: BASE, faller: 0, mine: 'spike',
-    sched: [[5, 5], [14, 6], [24, 1], [34, 5], [44, 4], [54, 6], [64, 5], [74, 2], [86, 1], [98, 5], [110, 4], [122, 6], [134, 5]], after: [5, 2],
+    sched: [[5, 5], [14, 6], [24, 11], [34, 5], [44, 12], [54, 6], [64, 5], [74, 13], [86, 11], [98, 5], [110, 12], [122, 6], [134, 5]], after: [5, 13],
   },
   {
     id: 'nieve', name: 'Nieve', tag: 'Hielo resbaladizo', desc: 'Todo resbala; caen carámbanos, saltan bolas de nieve y sopla la ventisca.',

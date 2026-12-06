@@ -246,6 +246,39 @@ try {
   assert.ok(Math.abs(clockGap) < 0.3, `el reloj debe recuperarse al recibir actualizaciones (${clockGap})`);
   step('un retraso de red no adelanta el reloj ni bloquea los controles locales');
 
+  await B.evaluate(() => { window.__PC.B[1].inv = 999; });
+  await A.evaluate(() => {
+    const { G, B } = window.__PC;
+    B[0].inv = 999;
+    G.sc[0] = 146;
+  });
+  await B.waitForFunction(() => window.__PC.G.hz.filter(h => h.k !== 0).length === 14);
+  const expected = [5, 6, 11, 5, 12, 6, 5, 13, 11, 5, 12, 6, 5, 13];
+  for (const page of [A, B]) {
+    const result = await page.evaluate(() => {
+      const { G, hzPos, hits } = window.__PC;
+      const at = (h, phase) => hzPos(h, h.t0 + 1 + phase);
+      const [vent, belt, gripper] = [11, 12, 13].map(k => G.hz.find(h => h.k === k));
+      const [steam, charge, sweep] = [at(vent, 1.1), at(belt, 1.1), at(gripper, 1.6)];
+      return {
+        order: G.hz.filter(h => h.k !== 0).map(h => h.k),
+        announcesBeforeDamage: [vent, belt, gripper].every(h => at(h, .4).ch && !at(h, .4).rects.length),
+        steamHitsAboveFloor: hits({ x: vent.a, y: 120 }, vent, steam),
+        stepAwayFromSteam: !hits({ x: vent.a + 15, y: 120 }, vent, steam),
+        beltHitsOnSurface: hits({ x: belt.a, y: belt.b }, belt, charge),
+        jumpOverBelt: !hits({ x: belt.a, y: belt.b - 12 }, belt, charge),
+        clawSweeps: Math.abs(sweep.x - at(gripper, 2.2).x) > 20,
+        clawHitsDuringSweep: hits({ x: sweep.x, y: sweep.y + 5 }, gripper, sweep),
+        safeAfterClawRetracts: !at(gripper, 3.2).rects.length,
+      };
+    });
+    const { order, ...mechanics } = result;
+    assert.deepEqual(order, expected);
+    for (const [name, passed] of Object.entries(mechanics)) assert.equal(passed, true, name);
+  }
+  await B.waitForFunction(() => window.__PC.G.gt - window.__PC.G.hz.find(h => h.k === 13).t0 > 3.3);
+  step('los obstáculos exclusivos de Fábrica avisan, chocan y se sincronizan en ambos navegadores');
+
   await B.close();
   await A.waitForFunction(() => /se ha ido/.test(document.querySelector('#toast').textContent), null, { timeout: 8000 });
   step('el anfitrión detecta que el invitado se va');
