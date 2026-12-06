@@ -31,10 +31,10 @@ const list = [
     sched: [[5, 7], [12, 8], [20, 14], [30, 7], [40, 15], [50, 8], [60, 14], [72, 7], [84, 16], [96, 14], [108, 7], [120, 15]], after: [16, 7],
   },
   {
-    id: 'luna', name: 'Luna', tag: 'Gravedad baja', desc: 'Saltas alto y caes despacio; meteoritos y rayos láser.',
+    id: 'luna', name: 'Luna', tag: 'Gravedad baja', desc: 'Planea entre pozos gravitatorios, compuertas orbitales y saltos de fase.',
     pl: plats([[40, 122, 36], [244, 122, 36], [136, 100, 48], [60, 70, 40], [220, 70, 40], [130, 40, 60]]),
     phys: { g: 470, jv: -285, acc: 1700, air: 900, fall: 230, cut: -120 }, faller: 9, mine: 'rock',
-    sched: [[5, 10], [14, 2], [24, 10], [34, 1], [44, 2], [54, 10], [64, 3], [74, 2], [86, 10], [98, 1], [110, 2]], after: [2, 10],
+    sched: [[5, 10], [14, 17], [24, 10], [34, 18], [44, 17], [54, 10], [64, 19], [74, 17], [86, 10], [98, 18], [110, 17]], after: [10, 19],
   },
 ];
 
