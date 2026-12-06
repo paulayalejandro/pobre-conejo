@@ -25,10 +25,10 @@ const list = [
     sched: [[5, 5], [14, 6], [24, 11], [34, 5], [44, 12], [54, 6], [64, 5], [74, 13], [86, 11], [98, 5], [110, 12], [122, 6], [134, 5]], after: [5, 13],
   },
   {
-    id: 'nieve', name: 'Nieve', tag: 'Hielo resbaladizo', desc: 'Todo resbala; caen carámbanos, saltan bolas de nieve y sopla la ventisca.',
+    id: 'nieve', name: 'Nieve', tag: 'Hielo resbaladizo', desc: 'Salta sobre grietas, esquiva ondas de escarcha y busca refugio de los aludes.',
     pl: plats([[58, 118, 30], [145, 118, 30], [232, 118, 30], [96, 84, 40], [184, 84, 40], [40, 50, 34], [143, 50, 34], [246, 50, 34]]),
     phys: { ...BASE, acc: 430, air: 1000 }, faller: 0, mine: 'ice',
-    sched: [[5, 7], [12, 8], [20, 2], [30, 7], [40, 3], [50, 8], [60, 2], [72, 7], [84, 4], [96, 2], [108, 7], [120, 3]], after: [7, 2],
+    sched: [[5, 7], [12, 8], [20, 14], [30, 7], [40, 15], [50, 8], [60, 14], [72, 7], [84, 16], [96, 14], [108, 7], [120, 15]], after: [16, 7],
   },
   {
     id: 'luna', name: 'Luna', tag: 'Gravedad baja', desc: 'Saltas alto y caes despacio; meteoritos y rayos láser.',
