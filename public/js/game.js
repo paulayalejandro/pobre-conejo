@@ -202,6 +202,7 @@ const platOf=b=>PL.findIndex(p=>Math.abs(p.y-b.y)<1.5&&b.x>p.x-4&&b.x<p.x+p.w+4)
 const PER=2*((AR-AL)+GY);
 const WELL_RANGE=40, WELL_CORE=9;
 const PHASE_STOPS=[[82,98],[160,68],[238,129]];
+const METEOR_TOP=-12, METEOR_IMPACT=GY-2;
 function perim(s){s=((s%PER)+PER)%PER;const h=GY,w=AR-AL;if(s<h)return[AL,GY-s];s-=h;if(s<w)return[AL+s,0];s-=w;if(s<h)return[AR,s];s-=h;return[AR-s,GY]}
 function refl(v,a,b){const L=b-a,u=((v-a)%(2*L)+2*L)%(2*L);return a+(u>L?2*L-u:u)}
 function hzPos(h,g){const age=g-h.t0,wn=h.k===0?.6:1;if(age<wn)return{w:1,age};const t=age-wn;
@@ -218,7 +219,7 @@ function hzPos(h,g){const age=g-h.t0,wn=h.k===0?.6:1;if(age<wn)return{w:1,age};c
   if(h.k===6){const x=refl(h.a+h.c*t,AL+10,AR-10);return{x,y:GY-9,rot:x/9,c:[[x,GY-9,8]]}}
   if(h.k===7){const radius=Math.min(10,6+t/8),x=refl(h.a+h.c*t,AL+radius+1,AR-radius-1),y=GY-radius-Math.abs(Math.sin(t*3.2))*16;return{x,y,radius,c:[[x,y,radius]]}}
   if(h.k===8){const u=t%h.c,on=u>=h.c-3,k=on?Math.min(1,(u-(h.c-3))/.3,(h.c-u)/.3):0;return{x:160,y:-300,c:[],wind:h.a*62*k,ww:!on&&u>=h.c-4.2}}
-  if(h.k===9){const T=1.25;if(t>T+.4)return null;if(t>T)return{x:h.b,y:GY-2,c:[],boom:t-T};const p=t/T,x=h.a+(h.b-h.a)*p,y=-12+(GY+10)*p;return{x,y,c:[[x,y,6]]}}
+  if(h.k===9){const T=1.25;if(t>T+.4)return null;if(t>T)return{x:h.b,y:METEOR_IMPACT,c:[],boom:t-T};const p=t/T,x=h.a+(h.b-h.a)*p,y=METEOR_TOP+(METEOR_IMPACT-METEOR_TOP)*p;return{x,y,c:[[x,y,6]]}}
   if(h.k===10){const c=h.c,u=(t+.3)%c,fire=u>=c-.7;return{x:160,y:h.a,ch:!fire&&u>=c-1.7,fire,c:[],rects:fire?[[AL,h.a-2,AR-AL,4]]:[]}}
   if(h.k===11){
     const u=t%4.6, height=48*clamp((u-.8)/.18,0,1)*clamp((1.85-u)/.22,0,1);
@@ -547,8 +548,13 @@ function drawSprite(img,x,y){
 function blit(img,x,y){drawSprite(img,Math.round(x-img.width/2),Math.round(y-img.height/2))}
 function drawSaw(s){cx.save();cx.translate(Math.round(s.x),Math.round(s.y));cx.rotate(Math.round(s.rot*8)/8);drawSprite(SAW,-15,-15);cx.restore()}
 function drawHz(h,layer){const s=hzPos(h,G.gt);if(!s)return;
+  if(h.k===9){
+    if(layer!==1)return;
+    if(s.boom==null)drawMeteorGuide(h,s);
+    if(!s.w)drawMeteor(h,s);
+    return;
+  }
   if(s.w){if(layer!==2)return;if(h.k===0){if(blink(s.age,9)){const x=Math.round(h.a);cx.fillStyle=OUT;cx.fillRect(x-4,2,9,7);cx.fillStyle='#ff4d5e';cx.fillRect(x-2,4,5,1);cx.fillRect(x-1,5,3,1);cx.fillRect(x,6,1,1);cx.fillStyle='#ffffff';cx.fillRect(x-3,3,7,1)}return}
-    if(h.k===9){meteorWarn(h,s.age);return}
     const[x,y]=hzWarnAt(h);if(h.k===3){cx.fillStyle='#ffd23f66';for(let a=0;a<6.28;a+=.1)cx.fillRect(Math.round(x+MR*Math.cos(a)),Math.round(y+MR*Math.sin(a)),1,1)}warnTri(x,h.k===1?(y>=GY?y-8:y):y,s.age);return}
   if(h.k===0){const img=WD.id==='fabrica'?BOLT:WD.id==='nieve'?ICICLE:ARROW;if(layer===0)drawSprite(img,Math.round(s.x)-(img.width>>1),Math.round(s.y)-15);return}
   if(h.k===5){if(layer===0)drawPress(h,s);else if(layer===2&&s.wr)pressWarn(h,s);return}
@@ -558,7 +564,6 @@ function drawHz(h,layer){const s=hzPos(h,G.gt);if(!s)return;
   if(h.k===2){blit(MINE[WD.mine]||ballSpr(5,4),s.x,s.y);return}
   if(h.k===6){cx.save();cx.translate(Math.round(s.x),Math.round(s.y));cx.rotate(Math.round(s.rot*8)/8);drawSprite(GEAR,-11,-11);cx.restore();return}
   if(h.k===7){blit(orb(Math.round(s.radius),PAL.snow),s.x,s.y);return}
-  if(h.k===9){drawMeteor(h,s);return}
   if(h.k===10){drawLaser(h,s);return}
   if(h.k===11){drawSteamVent(h,s);return}
   if(h.k===12){drawElectricBelt(h,s);return}
@@ -581,10 +586,20 @@ function drawWind(h,s){const dir=h.a,vt=reducedMotion.matches?0:performance.now(
     for(let r=0;r<4;r++){const ox=x+dir*r;box(OUT,ox-1,y-4+r,3,2);box(OUT,ox-1,y+3-r,3,2)}for(let r=0;r<4;r++){const ox=x+dir*r;box('#ffffff',ox,y-3+r,1,1);box('#ffffff',ox,y+3-r,1,1)}}
   if(!s.wind)return;cx.globalAlpha=Math.min(.7,Math.abs(s.wind)/62*.7);
   for(let i=0;i<18;i++){const L=8+(i%3)*5,x=(((i*67+vt*280*dir)%360)+360)%360-20,y=20+(i*41)%126;box('#ffffff',Math.round(x),y,L,1)}cx.globalAlpha=1}
-function meteorWarn(h,age){const x=Math.round(h.b),y=GY-3;cx.globalAlpha=.45;for(let i=1;i<12;i++){const p=i/12;box('#ffd08a',Math.round(h.a+(h.b-h.a)*p),Math.round(-12+(GY+10)*p),1,1)}cx.globalAlpha=1;
-  if(!blink(age,8))return;box(OUT,x-7,y-1,15,3);box(OUT,x-1,y-7,3,9);box('#ff4d5e',x-6,y,13,1);box('#ff4d5e',x,y-6,1,7)}
+function drawMeteorGuide(h,s){
+  const x=Math.round(h.b), y=METEOR_IMPACT;
+  cx.save();
+  cx.beginPath();cx.moveTo(s.w?h.a:s.x,s.w?METEOR_TOP:s.y);cx.lineTo(h.b,y);
+  cx.setLineDash([8,5]);
+  cx.lineWidth=5;cx.strokeStyle=OUT;cx.stroke();
+  cx.lineWidth=2.5;cx.strokeStyle='#ffbf5b';cx.stroke();
+  cx.restore();
+  box(OUT,x-11,y-1,23,4);box(OUT,x-2,y-8,5,9);
+  box('#ff8c40',x-10,y,21,2);box('#ffbf5b',x-1,y-7,3,7);
+  box('#fff3c9',x-3,y,7,1);
+}
 function drawMeteor(h,s){if(s.boom!=null){const r=Math.round(4+s.boom*30);cx.globalAlpha=Math.max(0,1-s.boom/.4);disc(cx,s.x,s.y,r,'#ffb347');disc(cx,s.x,s.y,Math.max(1,r-4),'#fff3a6');cx.globalAlpha=1;return}
-  const L=Math.hypot(h.b-h.a,GY+10),dx=(h.b-h.a)/L,dy=(GY+10)/L;
+  const rise=METEOR_IMPACT-METEOR_TOP,L=Math.hypot(h.b-h.a,rise),dx=(h.b-h.a)/L,dy=rise/L;
   for(let i=5;i>0;i--){const c=i<2?'#fff3a6':i<4?'#ffb347':'#e8665f',r=Math.max(1,5-i);disc(cx,s.x-dx*i*4,s.y-dy*i*4,r,c)}blit(METEOR,s.x,s.y)}
 function drawLaser(h,s){const y=Math.round(h.a),hot=s.fire||(s.ch&&blink(G.gt,10));
   for(const x of[AL-9,AR]){box(OUT,x,y-4,9,9);box('#5e5c78',x+1,y-3,7,7);box(hot?'#ffb3bd':'#a3364a',x+(x<160?6:1),y-1,2,3)}
