@@ -99,7 +99,7 @@ Todos avisan antes: flechas con un triángulo rojo arriba (0,6 s), el resto con 
 | 6 | Engranaje rodante (Fábrica) | `a` x inicial, `c` velocidad | Rueda por el suelo y rebota en las columnas. |
 | 7 | Bola de nieve (Nieve) | `a` x inicial, `c` velocidad | Rueda dando botes por el suelo; crece de radio 6 a 10 en 32 s. |
 | 8 | Ventisca (Nieve) | `a` sentido, `c` periodo | No mata: cada `c` s sopla 3 s y empuja a los conejos 62 px/s; avisa 1,2 s antes con flechas en el lado del que viene. |
-| 9 | Meteorito (Luna) | `a` x de salida arriba, `b` x de impacto | Sustituye a las flechas en la Luna (mismo ritmo y límite). Avisa 1 s con una mira en el suelo y la trayectoria; cae en diagonal en 1,25 s. |
+| 9 | Meteorito (Luna) | `a` x de salida arriba, `b` x de impacto | Sustituye a las flechas en la Luna (mismo ritmo y límite). Avisa 1 s con una línea ámbar y una marca de impacto, que siguen señalando el tramo por recorrer durante la caída de 1,25 s. |
 | 10 | Láser (Luna) | `a` altura, `c` periodo | Cruza la arena entera durante 0,7 s; parpadea 1 s antes. Alturas pensadas para dar a quien está de pie: suelo, 94, 116 y 64. |
 | 11 | Respiradero (Fábrica) | `a` centro de la rejilla | Las luces y los hilos de vapor avisan de una columna de hasta 48 px. Ciclo de 4,6 s y una rejilla por hueco. |
 | 12 | Cinta electrificada (Fábrica) | `a` centro de la cinta, `b` altura de la plataforma | Las luces ámbar marcan el tramo de 32 px que se electrifica durante 0,65 s. Se esquiva saltando. Ciclo de 5,2 s y un tramo por cinta. |
