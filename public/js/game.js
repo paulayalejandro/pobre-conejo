@@ -196,6 +196,7 @@ const platOf=b=>PL.findIndex(p=>Math.abs(p.y-b.y)<1.5&&b.x>p.x-4&&b.x<p.x+p.w+4)
 //    3 spinning mace (a=start angle,b=angular speed) · 4 cannon (a=side,b=y,c=period,d=ball speed)
 //    5 press (a=x,b=surface y,c=period) · 6 rolling gear (a=x,c=speed) · 7 snowball (a=x,c=speed) · 8 blizzard (a=dir,c=period)
 //    9 meteor (a=start x,b=target x) · 10 laser (a=y,c=period). Collision rectangles are stored in s.rects.
+//    11 steam vent (a=x) · 12 electrified belt (a=x,b=surface y) · 13 robot gripper (a=rail center,b=work height,d=direction)
 const PER=2*((AR-AL)+GY);
 function perim(s){s=((s%PER)+PER)%PER;const h=GY,w=AR-AL;if(s<h)return[AL,GY-s];s-=h;if(s<w)return[AL+s,0];s-=w;if(s<h)return[AR,s];s-=h;return[AR-s,GY]}
 function refl(v,a,b){const L=b-a,u=((v-a)%(2*L)+2*L)%(2*L);return a+(u>L?2*L-u:u)}
@@ -215,9 +216,24 @@ function hzPos(h,g){const age=g-h.t0,wn=h.k===0?.6:1;if(age<wn)return{w:1,age};c
   if(h.k===8){const u=t%h.c,on=u>=h.c-3,k=on?Math.min(1,(u-(h.c-3))/.3,(h.c-u)/.3):0;return{x:160,y:-300,c:[],wind:h.a*62*k,ww:!on&&u>=h.c-4.2}}
   if(h.k===9){const T=1.25;if(t>T+.4)return null;if(t>T)return{x:h.b,y:GY-2,c:[],boom:t-T};const p=t/T,x=h.a+(h.b-h.a)*p,y=-12+(GY+10)*p;return{x,y,c:[[x,y,6]]}}
   if(h.k===10){const c=h.c,u=(t+.3)%c,fire=u>=c-.7;return{x:160,y:h.a,ch:!fire&&u>=c-1.7,fire,c:[],rects:fire?[[AL,h.a-2,AR-AL,4]]:[]}}
+  if(h.k===11){
+    const u=t%4.6, height=48*clamp((u-.8)/.18,0,1)*clamp((1.85-u)/.22,0,1);
+    return{x:h.a,y:GY-height/2,ch:u<.8,c:[],rects:height>1?[[h.a-8,GY-height,16,height]]:[]};
+  }
+  if(h.k===12){
+    const u=t%5.2, live=u>=.95&&u<1.6;
+    return{x:h.a,y:h.b-4,ch:u<.95,c:[],rects:live?[[h.a-16,h.b-8,32,8]]:[]};
+  }
+  if(h.k===13){
+    const u=t%6.4, parkedY=h.b-31;
+    const x=h.a+h.d*24*(2*clamp((u-1.25)/1.15,0,1)-1)-h.d*48*clamp((u-2.85)/.9,0,1);
+    const y=parkedY+31*clamp((u-.8)/.45,0,1)*clamp((2.85-u)/.45,0,1);
+    return{x,y,ch:u<.8,c:[],rects:u>.8&&u<2.85?[[x-7,y-5,14,10]]:[]};
+  }
   return null}
 const hzWarnAt=h=>h.k===0?[h.a,4]:h.k===1?perim(h.a):h.k===2?[h.a,h.b]:h.k===3?[h.c||MX,h.d||MY]:h.k===4?[h.a<0?AL+10:AR-10,h.b]:
-  h.k===5?[h.a,24]:h.k===6||h.k===7?[h.a,GY-10]:h.k===8?[h.a<0?AL+12:AR-12,80]:h.k===9?[h.b,GY-4]:[AL+12,h.a];
+  h.k===5?[h.a,24]:h.k===6||h.k===7?[h.a,GY-10]:h.k===8?[h.a<0?AL+12:AR-12,80]:h.k===9?[h.b,GY-4]:
+  h.k===11?[h.a,GY-8]:h.k===12?[h.a,h.b-7]:h.k===13?[h.a-h.d*24,h.b-28]:[AL+12,h.a];
 const windAt=()=>{let w=0;for(const h of G.hz)if(h.k===8){const s=hzPos(h,G.gt);if(s&&!s.w)w+=s.wind}return w};
 function hits(b,h,s){if(!s||s.w)return false;const L=b.x-3.5,R=b.x+3.5,T=b.y-10,Bt=b.y-1;
   if(h.k===0)return s.x+1>L&&s.x-1<R&&s.y>T&&s.y-13<Bt&&s.y<GY+2;
@@ -246,6 +262,22 @@ function addHz(k){const n=level(),h={id:G.id++,k,t0:G.gt,a:0,b:0,c:0,d:0};
   else if(k===9){const al=B.filter(b=>b.act&&b.mode===0),tg=al[Math.floor(Math.random()*al.length)];h.b=Math.round(tg&&Math.random()<.55?clamp(tg.x+rand(-14,14),AL+8,AR-8):rand(AL+8,AR-8));
     h.a=Math.round(clamp(h.b+(Math.random()<.5?-1:1)*rand(40,90),AL+4,AR-4))}
   else if(k===10){const used=G.hz.filter(z=>z.k===10).map(z=>z.a),lanes=[146,94,116,64].filter(y=>!used.includes(y));h.a=lanes[0]||Math.round(rand(30,140));h.c=rand(4.6,5.6)}
+  else if(k===11){
+    const vents=[108,212].filter(x=>!G.hz.some(z=>z.k===11&&z.a===x));
+    if(!vents.length)return;
+    h.a=vents.sort((a,b)=>far(b,GY-20)-far(a,GY-20))[0];
+  }
+  else if(k===12){
+    const belt=PL.find(p=>p.cv&&!G.hz.some(z=>z.k===12&&z.a===p.x+p.w/2&&z.b===p.y));
+    if(!belt)return;
+    h.a=belt.x+belt.w/2;h.b=belt.y;
+  }
+  else if(k===13){
+    const rails=[[102,82,1],[218,82,-1],[160,124,1],[160,52,-1]];
+    const rail=rails.find(([x,y])=>!G.hz.some(z=>z.k===13&&z.a===x&&z.b===y));
+    if(!rail)return;
+    [h.a,h.b,h.d]=rail;
+  }
   else{const al=B.filter(b=>b.act&&b.mode===0),tg=al[Math.floor(Math.random()*al.length)];h.a=Math.round(tg&&Math.random()<.55?clamp(tg.x+rand(-12,12),AL+6,AR-6):rand(AL+6,AR-6));h.b=Math.min(36,18+n*.12)}
   G.hz.push(h)}
 function spot(minB){let best=null,bs=-1;for(let i=0;i<40;i++){const x=rand(36,284),y=rand(22,140);
@@ -450,6 +482,9 @@ function drawHz(h,layer){const s=hzPos(h,G.gt);if(!s)return;
   if(h.k===7){blit(orb(Math.round(s.radius),PAL.snow),s.x,s.y);return}
   if(h.k===9){drawMeteor(h,s);return}
   if(h.k===10){drawLaser(h,s);return}
+  if(h.k===11){drawSteamVent(h,s);return}
+  if(h.k===12){drawElectricBelt(h,s);return}
+  if(h.k===13){drawGripper(h,s);return}
   if(h.k===3){for(let i=1;i<6;i++)blit(LINK,s.ax+(s.x-s.ax)*i/6.6,s.ay+(s.y-s.ay)*i/6.6);blit(ANCH,s.ax,s.ay);blit(WD.id==='nieve'?ICE_MACE:ballSpr(12,0),s.x,s.y);return}
   if(h.k===4){for(const[x,y]of s.c)blit(ballSpr(4,0),x,y);const f=s.flash&&blink(G.gt,16),L=h.a<0;drawSprite(L?(f?CANNON_F:CANNON):(f?CANNON_FL:CANNON_L),L?AL-6:AR-10,Math.round(h.b)-6)}}
 // new worlds: press, blizzard, meteor and laser drawings, plus the moving scenery (belts, snowfall)
@@ -471,6 +506,47 @@ function drawLaser(h,s){const y=Math.round(h.a),hot=s.fire||(s.ch&&blink(G.gt,10
   for(const x of[AL-9,AR]){box(OUT,x,y-4,9,9);box('#5e5c78',x+1,y-3,7,7);box(hot?'#ffb3bd':'#a3364a',x+(x<160?6:1),y-1,2,3)}
   if(s.fire){cx.globalAlpha=.35;box('#ff4d5e',AL,y-4,AR-AL,9);cx.globalAlpha=1;box('#ff4d5e',AL,y-2,AR-AL,5);box('#ffb3bd',AL,y-1,AR-AL,3);box('#ffffff',AL,y,AR-AL,1)}
   else if(s.ch&&blink(G.gt,10))for(let x=AL+2;x<AR;x+=6)box('#ff4d5e',x,y,3,1)}
+function drawSteamVent(h,s){
+  const x=h.a;
+  box(OUT,x-12,GY-4,24,7);box('#798999',x-11,GY-3,22,4);
+  for(let i=-9;i<=9;i+=4)box('#343847',x+i,GY-2,2,3);
+  if(s.ch){
+    box('#ffb655',x-11,GY-5,4,2);box('#ffb655',x+7,GY-5,4,2);
+    for(let i=0;i<3;i++)box('#f7efe0',x-5+i*4,GY-11-i*3,2,3);
+  }
+  if(!s.rects.length)return;
+  const top=Math.round(s.rects[0][1]);
+  box('#becedb',x-6,top,12,GY-top);
+  const drift=reducedMotion.matches?0:Math.floor(G.gt*18);
+  for(let y=top;y<GY;y+=3){
+    const side=(Math.floor((y+drift)/6)%2)*2-1;
+    box('#e0e5e9',x-7+side,y,14,Math.min(3,GY-y));
+    box('#fff9ec',x-3+side*2,y,7,Math.min(2,GY-y));
+  }
+}
+function drawElectricBelt(h,s){
+  const x=h.a,y=h.b,live=s.rects.length>0;
+  box(OUT,x-16,y,32,4);box('#546074',x-15,y,30,3);
+  const lamp=live?'#86f3ff':s.ch?'#ffbf57':'#869397';
+  for(let i=-14;i<=14;i+=7)box(lamp,x+i,y,2,2);
+  if(live){
+    box('#426ad2',x-16,y-7,32,7);box('#86f3ff',x-16,y-4,32,2);
+    for(let i=-15;i<15;i+=6){box('#daffff',x+i,y-8,3,2);box('#daffff',x+i+2,y-6,2,3)}
+  }else if(s.ch){
+    for(let i=-15;i<15;i+=6)box('#ffbf57',x+i,y-6,3,1);
+  }
+}
+function drawGripper(h,s){
+  const x=Math.round(s.x),y=Math.round(s.y),railY=h.b-39,active=s.rects.length>0;
+  box(OUT,h.a-31,railY,62,4);box('#8693a4',h.a-30,railY+1,60,2);
+  box(OUT,x-3,railY+3,6,y-railY-4);box('#8693a4',x-2,railY+3,4,y-railY-4);
+  box(OUT,x-7,y-5,14,7);box('#f0b547',x-6,y-4,12,5);
+  box(OUT,x-7,y+1,5,4);box(OUT,x+2,y+1,5,4);
+  box('#c58034',x-6,y+1,3,3);box('#c58034',x+3,y+1,3,3);
+  box(active?'#ff685b':'#a2bcc5',x-2,y-3,4,2);
+  if(active)box('#f0b547',x-4,y+1,8,2);
+  if(s.ch)for(let i=-24;i<=24;i+=6)box('#f0b547',h.a+i,h.b,3,1);
+}
 const sceneOf=w=>w.id==='bosque'?{bk:BK,fg:FG}:PCWorlds.paint(w);
 // Prepare the world's scenery and every hazard sprite at high resolution when the world is chosen,
 // so nothing is generated (canvas readback + Scale2x) in the middle of a game when a hazard first appears.
@@ -964,7 +1040,9 @@ function applyW(w,now){if(!w||typeof w!=='object')return;const prev=G.ph,ph=['lo
   G.car=Array.isArray(w.c)?{id:num(w.c[0]),x:num(w.c[1]),y:num(w.c[2])}:null;
   G.gd=Array.isArray(w.g)?{id:num(w.g[0]),x:num(w.g[1]),y:num(w.g[2]),u:num(w.g[3])}:null;
   G.hz=(Array.isArray(w.h)?w.h:[]).slice(0,80).filter(Array.isArray).map(a=>({id:num(a[0]),k:num(a[1]),t0:num(a[2]),a:num(a[3]),b:num(a[4]),c:num(a[5]),d:num(a[6])}))
-    .filter(h=>Number.isInteger(h.k)&&h.k>=0&&h.k<=10&&(h.k!==0||h.b>0)&&(h.k!==4||(h.c>.5&&h.d>0))&&(![5,8,10].includes(h.k)||h.c>2));
+    .filter(h=>Number.isInteger(h.k)&&h.k>=0&&h.k<=13&&(h.k!==0||h.b>0)&&(h.k!==4||(h.c>.5&&h.d>0))&&(![5,8,10].includes(h.k)||h.c>2)
+      &&(h.k<11||(WD.id==='fabrica'&&h.a>=AL+31&&h.a<=AR-31))
+      &&(h.k!==12||(h.b>=30&&h.b<=GY))&&(h.k!==13||(h.b>=45&&h.b<=GY-5&&Math.abs(h.d)===1)));
   if(ph==='play'){
     NET.clockAt=now;NET.clockGt=Math.max(0,num(w.gt));const off=NET.clockGt-now,fresh=prev!=='play'||!sameRound||cn!==G.cn;
     if(fresh||NET.clkOff==null||off>NET.clkOff||NET.clkOff-off>.5)NET.clkOff=off;else NET.clkOff+=(off-NET.clkOff)*.01;
@@ -1047,6 +1125,6 @@ function frame(t){runFrame(t);requestAnimationFrame(frame)}
 (function(){let w=null;const onTick=()=>{if(document.hidden&&G.net&&!story.active)runFrame(performance.now(),false)};
   try{w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'],{type:'text/javascript'})));w.onmessage=onTick}
   catch{setInterval(onTick,33)}})();
-if(PCNet.debug)window.__PC={get world(){return WD.id},setWorld:id=>setWorld(worldOf(id)),G,get story(){return story.run},get B(){return B},die,addHz,restart,get NET(){return NET},get BANK(){return BANK}};
+if(PCNet.debug)window.__PC={get world(){return WD.id},setWorld:id=>setWorld(worldOf(id)),G,get story(){return story.run},get B(){return B},die,addHz,hzPos,hits,restart,get NET(){return NET},get BANK(){return BANK}};
 setWorld(pickedWorld());prewarm(WD);PCNet.getRoom();show('menu');requestAnimationFrame(frame);
 }

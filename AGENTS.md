@@ -101,6 +101,9 @@ Todos avisan antes: flechas con un triángulo rojo arriba (0,6 s), el resto con 
 | 8 | Ventisca (Nieve) | `a` sentido, `c` periodo | No mata: cada `c` s sopla 3 s y empuja a los conejos 62 px/s; avisa 1,2 s antes con flechas en el lado del que viene. |
 | 9 | Meteorito (Luna) | `a` x de salida arriba, `b` x de impacto | Sustituye a las flechas en la Luna (mismo ritmo y límite). Avisa 1 s con una mira en el suelo y la trayectoria; cae en diagonal en 1,25 s. |
 | 10 | Láser (Luna) | `a` altura, `c` periodo | Cruza la arena entera durante 0,7 s; parpadea 1 s antes. Alturas pensadas para dar a quien está de pie: suelo, 94, 116 y 64. |
+| 11 | Respiradero (Fábrica) | `a` centro de la rejilla | Las luces y los hilos de vapor avisan de una columna de hasta 48 px. Ciclo de 4,6 s y una rejilla por hueco. |
+| 12 | Cinta electrificada (Fábrica) | `a` centro de la cinta, `b` altura de la plataforma | Las luces ámbar marcan el tramo de 32 px que se electrifica durante 0,65 s. Se esquiva saltando. Ciclo de 5,2 s y un tramo por cinta. |
+| 13 | Pinza robótica (Fábrica) | `a` centro del raíl, `b` altura de trabajo, `d` sentido (±1) | Marca su recorrido, baja, barre 48 px y vuelve arriba. La pinza golpea durante la bajada, el barrido y la subida. Ciclo de 6,4 s y una pinza por raíl. |
 
 `n` = zanahorias (las del jugador en solitario; la suma de ambos en dos jugadores). Calendario del Bosque (`sched` en `worlds.js`; los otros mundos en §4.6) de obstáculos permanentes por zanahorias: 5 sierra · 14 mina · 24 maza · 34 mina · 44 cañón · 54 sierra (sentido contrario) · 64 cañón · 74 mina · 86 maza · 98 cañón · 110 mina · 122 cañón · 134 mina; después, uno más cada 12 (mina y cañón alternos). Estas cifras son estimaciones a partir de vídeos, no las del original.
 
@@ -135,7 +138,7 @@ Se elige mundo en la pantalla de Arcade (se guarda en `pc-world` y vale para un 
 | Mundo | Mecánica | Obstáculos propios | Calendario (zanahorias) |
 |---|---|---|---|
 | Bosque | — | flechas, sierra, mina, maza, cañón | §4.3 |
-| Fábrica | cintas que arrastran (±30–38 px/s) | tornillos que caen (como las flechas), prensa, engranaje | 5 prensa · 14 engranaje · 24 sierra · 34 prensa · 44 cañón · 54 engranaje · 64 prensa · 74 mina · 86 sierra · 98 prensa · 110 cañón · 122 engranaje · 134 prensa |
+| Fábrica | cintas que arrastran (±30–38 px/s) | tornillos, prensa, engranaje, respiradero, cinta electrificada y pinza robótica | 5 prensa · 14 engranaje · 24 respiradero · 34 prensa · 44 cinta electrificada · 54 engranaje · 64 prensa · 74 pinza · 86 respiradero · 98 prensa · 110 cinta electrificada · 122 engranaje · 134 prensa · después alternan pinzas y prensas. Cuando se ocupan todos los raíles, se omiten las pinzas adicionales. |
 | Nieve | hielo: aceleración 430 en suelo (resbala al arrancar y al frenar) | carámbanos que caen, bola de nieve, ventisca | 5 bola · 12 ventisca · 20 mina de hielo · 30 bola · 40 maza · 50 ventisca · 60 mina · 72 bola · 84 cañón · 96 mina · 108 bola · 120 maza |
 | Luna | gravedad 470, salto −285 (unos 85 px), caída máxima 230 | meteoritos (en vez de flechas), láser, minas de roca | 5 láser · 14 mina · 24 láser · 34 sierra · 44 mina · 54 láser · 64 maza · 74 mina · 86 láser · 98 sierra · 110 mina |
 
