@@ -191,6 +191,29 @@ try {
   const sameRoom = async () => {
     for (const page of [A, B]) assert.equal(await page.evaluate(() => window.__PC.NET.code), code);
   };
+  const checkSpawns = async kinds => {
+    const spawns = page => page.evaluate(kinds => window.__PC.G.hz
+      .filter(h => kinds.includes(h.k)).map(({ k, a, b, c, d }) => [k, a, b, c, d]), kinds);
+    assert.deepEqual(await spawns(B), await spawns(A));
+    const alternatives = await A.evaluate(kinds => {
+      const { G, addHz } = window.__PC;
+      const originalHazards = G.hz, originalId = G.id, originalRandom = Math.random;
+      try {
+        return kinds.map(k => [0, .999].map(sample => {
+          G.hz = [];
+          Math.random = () => sample;
+          addHz(k);
+          const { a, b, c, d } = G.hz[0];
+          return [a, b, c, d];
+        }));
+      } finally {
+        G.hz = originalHazards;
+        G.id = originalId;
+        Math.random = originalRandom;
+      }
+    }, kinds);
+    alternatives.forEach(([first, last], i) => assert.notDeepEqual(first, last, `el tipo ${kinds[i]} cambia su aparición`));
+  };
 
   await bothDie();
   await B.click('[data-a=change-world]');
@@ -220,6 +243,7 @@ try {
   });
   const snowOrder = [7, 8, 14, 7, 15, 8, 14, 7, 16, 14, 7, 15, 16];
   await B.waitForFunction(count => window.__PC.G.hz.filter(h => h.k !== 0).length === count, snowOrder.length);
+  await checkSpawns([14, 15, 16]);
   for (const page of [A, B]) {
     const result = await page.evaluate(() => {
       const { G, hzPos, hits } = window.__PC;
@@ -235,7 +259,7 @@ try {
         frostWarns: at(frost, .5).ch && !at(frost, .5).rects.length,
         onlyTheFrostEdgeHits: hits({x:frost.a-24,y:frost.b+5}, frost, wave) && !hits({x:frost.a,y:frost.b+5}, frost, wave),
         avalancheWarns: at(avalanche, .7).ch && !at(avalanche, .7).rects.length,
-        avalancheMovesDownhill: slide.y > at(avalanche, 1.3).y && slide.x > at(avalanche, 1.3).x,
+        avalancheMovesDownhill: slide.y > at(avalanche, 1.3).y && (slide.x - at(avalanche, 1.3).x)*avalanche.d > 0,
         avalancheHitsAndDissolves: hits({x:slide.x,y:slide.y+5}, avalanche, slide) && !at(avalanche, 2.45).rects.length,
       };
     });
@@ -287,6 +311,7 @@ try {
     G.sc[0] = 146;
   });
   await B.waitForFunction(() => window.__PC.G.hz.filter(h => h.k !== 0).length === 14);
+  await checkSpawns([11, 12, 13]);
   const expected = [5, 6, 11, 5, 12, 6, 5, 13, 11, 5, 12, 6, 5, 13];
   for (const page of [A, B]) {
     const result = await page.evaluate(() => {
@@ -342,6 +367,7 @@ try {
   await A.evaluate(() => { window.__PC.G.sc[0] = 122; });
   const lunarOrder = [10, 17, 10, 18, 17, 10, 19, 17, 10, 18, 17, 19];
   await B.waitForFunction(count => window.__PC.G.hz.filter(h => h.k !== 9).length === count, lunarOrder.length);
+  await checkSpawns([17, 18, 19]);
   for (const page of [A, B]) {
     const result = await page.evaluate(() => {
       const { G, hzPos, hits } = window.__PC;
@@ -352,7 +378,7 @@ try {
         order: G.hz.filter(h => h.k !== 9).map(h => h.k),
         allWarnBeforeImpact: [well, gate, probe].every(h => at(h, .5).ch && !hits({x:at(h,.5).x,y:at(h,.5).y+5}, h, at(h,.5))),
         wellPullsAndHasCore: at(well, 1.6).pull === 1 && hits({x:well.a,y:well.b+5}, well, at(well, 1.6)),
-        gateMovesWithSafeGap: tunnel.x > at(gate, 1.8).x && !hits({x:tunnel.x,y:gate.b+5}, gate, tunnel),
+        gateMovesWithSafeGap: (tunnel.x - at(gate, 1.8).x)*gate.d > 0 && !hits({x:tunnel.x,y:gate.b+5}, gate, tunnel),
         gateHitsOutsideGap: hits({x:tunnel.x,y:gate.b-25}, gate, tunnel) && hits({x:tunnel.x,y:152}, gate, tunnel),
         probeHitsAndDisappears: hits({x:pulse.x,y:pulse.y+5}, probe, pulse) && !at(probe, 1.7).c.length,
         probeTelegraphsNextStop: at(probe, 2.8).x !== pulse.x && at(probe, 2.8).ch,

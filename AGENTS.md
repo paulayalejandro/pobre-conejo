@@ -109,7 +109,9 @@ Todos avisan antes: flechas con un triángulo rojo arriba (0,6 s), el resto con 
 | 16 | Alud (Nieve) | `d` sentido (±1) | Una cornisa nevada marca la trayectoria. La masa cae en diagonal hacia el centro y se deshace al tocar el suelo. Ciclo de 8,2 s y un alud por ladera. |
 | 17 | Pozo gravitatorio (Luna) | `a,b` centro | Los puntos anuncian un campo de 40 px de radio que atrae al conejo horizontalmente. Solo el núcleo activo hace daño. Ciclo de 5,8 s. |
 | 18 | Compuerta orbital (Luna) | `b` centro del hueco, `d` sentido (±1) | Las luces laterales marcan el hueco de 48 px antes de que la compuerta cruce la arena. Ciclo de 9,4 s. |
-| 19 | Sonda de fase (Luna) | `d` recorrido normal o reflejado (±1) | Marca su próxima aparición, materializa un pulso durante 0,52 s y se desplaza a la siguiente de tres posiciones. Cada parada dura 2,5 s. |
+| 19 | Sonda de fase (Luna) | `c` primera parada (0–2), `d` recorrido normal o reflejado (±1) | Marca su próxima aparición, materializa un pulso durante 0,52 s y se desplaza a la siguiente de tres posiciones. Cada parada dura 2,5 s. |
+
+Para los tipos 11–19, `addHz` elige al azar entre las ubicaciones libres compatibles con el escenario. Según el tipo, también varía el sentido, la altura del hueco o la primera parada. En online solo el anfitrión elige y publica los parámetros en `h`; los dos navegadores simulan los mismos ciclos.
 
 `n` = zanahorias (las del jugador en solitario; la suma de ambos en dos jugadores). Calendario del Bosque (`sched` en `worlds.js`; los otros mundos en §4.6) de obstáculos permanentes por zanahorias: 5 sierra · 14 mina · 24 maza · 34 mina · 44 cañón · 54 sierra (sentido contrario) · 64 cañón · 74 mina · 86 maza · 98 cañón · 110 mina · 122 cañón · 134 mina; después, uno más cada 12 (mina y cañón alternos). Estas cifras son estimaciones a partir de vídeos, no las del original.
 
