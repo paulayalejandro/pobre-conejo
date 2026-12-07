@@ -198,7 +198,7 @@ const platOf=b=>PL.findIndex(p=>Math.abs(p.y-b.y)<1.5&&b.x>p.x-4&&b.x<p.x+p.w+4)
 //    9 meteor (a=start x,b=target x) · 10 laser (a=y,c=period). Collision rectangles are stored in s.rects.
 //    11 steam vent (a=x) · 12 electrified belt (a=x,b=surface y) · 13 robot gripper (a=rail center,b=work height,d=direction)
 //    14 ice fissure (a=patch center,d=direction) · 15 frost wave (a,b=center) · 16 avalanche (d=direction)
-//    17 gravity well (a,b=center) · 18 orbital gate (b=gap center,d=direction) · 19 phase probe (d=route mirror)
+//    17 gravity well (a,b=center) · 18 orbital gate (b=gap center,d=direction) · 19 phase probe (c=first stop,d=route mirror)
 const PER=2*((AR-AL)+GY);
 const WELL_RANGE=40, WELL_CORE=9;
 const PHASE_STOPS=[[82,98],[160,68],[238,129]];
@@ -266,7 +266,7 @@ function hzPos(h,g){const age=g-h.t0,wn=h.k===0?.6:1;if(age<wn)return{w:1,age};c
     return{x,y:h.b,ch:u<1.25,c:[],rects};
   }
   if(h.k===19){
-    const [sx,y]=PHASE_STOPS[Math.floor(t/2.5)%PHASE_STOPS.length];
+    const [sx,y]=PHASE_STOPS[(h.c+Math.floor(t/2.5))%PHASE_STOPS.length];
     const u=t%2.5, x=160+(sx-160)*h.d;
     return{x,y,ch:u<.95,c:u>=.95&&u<1.47?[[x,y,15]]:[]};
   }
@@ -275,7 +275,7 @@ const hzWarnAt=h=>h.k===0?[h.a,4]:h.k===1?perim(h.a):h.k===2?[h.a,h.b]:h.k===3?[
   h.k===5?[h.a,24]:h.k===6||h.k===7?[h.a,GY-10]:h.k===8?[h.a<0?AL+12:AR-12,80]:h.k===9?[h.b,GY-4]:
   h.k===11?[h.a,GY-8]:h.k===12?[h.a,h.b-7]:h.k===13?[h.a-h.d*24,h.b-28]:
   h.k===14?[h.a-h.d*18,GY-8]:h.k===15||h.k===17?[h.a,h.b]:h.k===16?[160-h.d*118,36]:
-  h.k===18?[h.d>0?AL+12:AR-12,h.b]:h.k===19?[160+(PHASE_STOPS[0][0]-160)*h.d,PHASE_STOPS[0][1]]:[AL+12,h.a];
+  h.k===18?[h.d>0?AL+12:AR-12,h.b]:h.k===19?[160+(PHASE_STOPS[h.c][0]-160)*h.d,PHASE_STOPS[h.c][1]]:[AL+12,h.a];
 function horizontalPush(b){
   let push=0;
   for(const h of G.hz){
@@ -294,6 +294,7 @@ function hits(b,h,s){if(!s||s.w)return false;const L=b.x-3.5,R=b.x+3.5,T=b.y-10,
   for(const[x,y,w,hh]of s.rects||[])if(x<R&&x+w>L&&y<Bt&&y+hh>T)return true;return false}
 const level=()=>G.kind==='solo'?G.sc[0]:total();
 const MACE_ANCHORS=[[96,64],[128,84],[MX,MY],[192,84],[224,64]];
+const randomItem=items=>items[Math.floor(rand(0,items.length))];
 function far(x,y){let d=1e9;for(const b of B)if(b.act&&b.mode===0)d=Math.min(d,Math.hypot(b.x-x,b.y-6-y));return d}
 function addHz(k){const n=level(),h={id:G.id++,k,t0:G.gt,a:0,b:0,c:0,d:0};
   if(k===1){let bx=160,bd=-1;for(let x=40;x<=280;x+=16){const d=far(x,GY);if(d>bd){bd=d;bx=x}}const nS=G.hz.filter(z=>z.k===1).length;h.a=(PER-(AR-AL))+(AR-bx);h.b=nS%2?-1:1;h.c=Math.min(58,40+n*.12)}
@@ -316,46 +317,44 @@ function addHz(k){const n=level(),h={id:G.id++,k,t0:G.gt,a:0,b:0,c:0,d:0};
     h.a=Math.round(clamp(h.b+(Math.random()<.5?-1:1)*rand(40,90),AL+4,AR-4))}
   else if(k===10){const used=G.hz.filter(z=>z.k===10).map(z=>z.a),lanes=[146,94,116,64].filter(y=>!used.includes(y));h.a=lanes[0]||Math.round(rand(30,140));h.c=rand(4.6,5.6)}
   else if(k===11){
-    const vents=[108,212].filter(x=>!G.hz.some(z=>z.k===11&&z.a===x));
-    if(!vents.length)return;
-    h.a=vents.sort((a,b)=>far(b,GY-20)-far(a,GY-20))[0];
+    const side=randomItem([-1,1].filter(d=>!G.hz.some(z=>z.k===11&&Math.sign(z.a-160)===d)));
+    if(side===undefined)return;
+    h.a=160+side*randomItem([48,52,60]);
   }
   else if(k===12){
-    const belt=PL.find(p=>p.cv&&!G.hz.some(z=>z.k===12&&z.a===p.x+p.w/2&&z.b===p.y));
+    const belt=randomItem(PL.filter(p=>p.cv&&!G.hz.some(z=>z.k===12&&z.b===p.y&&z.a>=p.x&&z.a<p.x+p.w)));
     if(!belt)return;
-    h.a=belt.x+belt.w/2;h.b=belt.y;
+    const offset=belt.w/2-18;
+    h.a=belt.x+belt.w/2+randomItem([-offset,0,offset]);h.b=belt.y;
   }
   else if(k===13){
-    const rails=[[102,82,1],[218,82,-1],[160,124,1],[160,52,-1]];
-    const rail=rails.find(([x,y])=>!G.hz.some(z=>z.k===13&&z.a===x&&z.b===y));
+    const rails=[[102,82],[218,82],[160,124],[160,52]];
+    const rail=randomItem(rails.filter(([x,y])=>!G.hz.some(z=>z.k===13&&z.a===x&&z.b===y)));
     if(!rail)return;
-    [h.a,h.b,h.d]=rail;
+    [h.a,h.b]=rail;h.d=randomItem([-1,1]);
   }
   else if(k===14){
-    const lane=[76,244,160].find(x=>!G.hz.some(z=>z.k===14&&z.a===x));
+    const lane=randomItem([76,244,160].filter(x=>!G.hz.some(z=>z.k===14&&z.a===x)));
     if(lane===undefined)return;
-    h.a=lane;h.d=lane===244?-1:1;
+    h.a=lane;h.d=randomItem([-1,1]);
   }
   else if(k===15){
-    const center=[[160,87],[94,55]].find(([x])=>!G.hz.some(z=>z.k===15&&z.a===x));
+    const center=randomItem([[160,87],[94,55],[226,55]].filter(([x])=>!G.hz.some(z=>z.k===15&&z.a===x)));
     if(!center)return;
     [h.a,h.b]=center;
-  }
-  else if(k===16){
-    const side=[1,-1].find(d=>!G.hz.some(z=>z.k===16&&z.d===d));
-    if(side===undefined)return;
-    h.d=side;
   }
   else if(k===17){
-    const center=[[108,116],[212,116],[100,39],[220,39]].find(([x])=>!G.hz.some(z=>z.k===17&&z.a===x));
+    const center=randomItem([[108,116],[212,116],[100,39],[220,39]].filter(([x])=>!G.hz.some(z=>z.k===17&&z.a===x)));
     if(!center)return;
     [h.a,h.b]=center;
   }
-  else if(k===18||k===19){
-    const side=[1,-1].find(d=>!G.hz.some(z=>z.k===k&&z.d===d));
+  else if(k===16||k===18||k===19){
+    const occupied=G.hz.filter(z=>z.k===k);
+    const side=randomItem([-1,1].filter(d=>!occupied.some(z=>z.d===d)));
     if(side===undefined)return;
     h.d=side;
-    if(k===18)h.b=side>0?106:128;
+    if(k===18)h.b=randomItem([94,106,118].filter(y=>!occupied.some(z=>z.b===y)));
+    if(k===19)h.c=randomItem([0,1,2].filter(stop=>!occupied.some(z=>z.c===stop)));
   }
   else{const al=B.filter(b=>b.act&&b.mode===0),tg=al[Math.floor(Math.random()*al.length)];h.a=Math.round(tg&&Math.random()<.55?clamp(tg.x+rand(-12,12),AL+6,AR-6):rand(AL+6,AR-6));h.b=Math.min(36,18+n*.12)}
   G.hz.push(h)}
@@ -1242,7 +1241,8 @@ function applyW(w,now){if(!w||typeof w!=='object')return;const prev=G.ph,ph=['lo
       &&(h.k<14||h.k>16||WD.id==='nieve')&&(h.k!==14||(h.a>=AL+27&&h.a<=AR-27&&Math.abs(h.d)===1))
       &&(h.k!==15||(h.a>=AL+40&&h.a<=AR-40&&h.b>=40&&h.b<=GY-40))&&(h.k!==16||Math.abs(h.d)===1)
       &&(h.k<17||WD.id==='luna')&&(h.k!==17||(h.a>=AL+WELL_RANGE&&h.a<=AR-WELL_RANGE&&h.b>=30&&h.b<=GY-10))
-      &&(h.k<18||Math.abs(h.d)===1)&&(h.k!==18||(h.b>=65&&h.b<=GY-24)));
+      &&(h.k<18||Math.abs(h.d)===1)&&(h.k!==18||(h.b>=65&&h.b<=GY-24))
+      &&(h.k!==19||(Number.isInteger(h.c)&&h.c>=0&&h.c<PHASE_STOPS.length)));
   if(ph==='play'){
     NET.clockAt=now;NET.clockGt=Math.max(0,num(w.gt));const off=NET.clockGt-now,fresh=prev!=='play'||!sameRound||cn!==G.cn;
     if(fresh||NET.clkOff==null||off>NET.clkOff||NET.clkOff-off>.5)NET.clkOff=off;else NET.clkOff+=(off-NET.clkOff)*.01;
