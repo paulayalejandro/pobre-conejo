@@ -332,3 +332,116 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
 .arcade-menu .arcade-wallet{padding-block:4px}
 .menu-foot .menu-records{gap:0 10px;font-size:13px}
 .main-menu .world-desc{margin-top:2px}
+/* Botón de pantalla completa (solo táctil y si el navegador lo permite) */
+.mute[hidden]{display:none}
+.stage{padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+
+/* Móvil en horizontal: la pantalla ocupa casi todo el alto y los mandos van a los lados */
+@media (orientation:landscape) and (max-height:540px) and (pointer:coarse){
+  html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+  .stage{padding:0;min-height:0;height:100vh;height:100dvh;display:block}
+  .cab,.cab:has(#story-pad.show){width:100%}
+  .cab{--side:clamp(104px,15vw,150px);height:100%;border-radius:0;
+    padding:4px max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+    display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);
+    grid-template-areas:"bar bar bar" "l scr r";column-gap:8px;align-items:center;justify-items:center}
+  .cab-bar{grid-area:bar;width:100%;flex-wrap:nowrap;gap:6px;padding-bottom:4px}
+  .hud{font-size:12px;min-height:0;gap:6px;flex-wrap:nowrap;overflow:hidden;padding:0 4px}
+  .hud .n{font-size:15px}
+  .hud .mid{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .hud .story-clue{font-size:12px;padding:3px 8px}
+  .snd{display:flex;gap:6px;flex:0 0 auto}
+  .mute{padding:4px 8px;font-size:13px}
+  .snd .mute>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  /* En menús y resultados, toda la altura para la pantalla; jugando, se reserva sitio a los lados para los mandos */
+  .cab .scr{grid-area:scr;width:auto;min-height:0;height:min(100%,calc((100vw - 32px) * 9 / 16));aspect-ratio:16/9;max-width:100%}
+  .cab:has(#ov[hidden]):has(.pad.show) .scr{height:min(100%,calc((100vw - 2 * var(--side) - 48px) * 9 / 16))}
+  .cab:has(#ov:not([hidden])) .pad{display:none}
+  /* Con una pantalla de menú, el panel usa todo el ancho (el dibujo de fondo se recorta) y, si ya trae sus ajustes de sonido, también la barra */
+  .cab:has(#ov:not([hidden])) .scr{grid-column:1/-1;width:100%;height:100%;aspect-ratio:auto}
+  .cab:has(#ov:not([hidden])) #cv{object-fit:cover}
+  .cab:has(#ov .story-map) .scr{grid-column:2;width:auto;aspect-ratio:16/9;height:min(100%,calc((100vw - 32px) * 9 / 16))}
+  .cab:has(#ov .quick-set) .cab-bar{display:none}
+  .cab:has(#ov .quick-set) .scr{grid-row:1/-1}
+  .pad.show{padding:0;align-self:end;margin-bottom:max(4px,6dvh)}
+  #pad.show:not(.story-first){display:contents}
+  #pad.show:not(.story-first)>div{grid-area:l;width:var(--side);justify-content:center;gap:8px;align-self:end;margin-bottom:max(4px,6dvh)}
+  #pad.show:not(.story-first)>div+div{grid-area:r;flex-direction:column;align-items:stretch}
+  #pad:not(.story-first) button{width:calc(50% - 4px);height:clamp(56px,22dvh,84px);font-size:26px}
+  #pad:not(.story-first)>div+div button{width:100%;height:clamp(44px,14dvh,56px)}
+  #pad:not(.story-first)>div+div button.j{height:clamp(64px,28dvh,104px);font-size:18px;border-radius:18px}
+  /* Dos jugadores en el mismo móvil: un mando completo a cada lado */
+  #pad.story-first.show,#story-pad.show{flex-direction:column;width:var(--side);gap:8px}
+  #pad.story-first.show{grid-area:l}
+  #story-pad.show{grid-area:r}
+  .pad.story-first div,.pad#story-pad div{gap:6px;justify-content:center}
+  .pad.story-first button,.pad#story-pad button{width:calc(50% - 3px);height:clamp(48px,18dvh,64px)}
+  .pad.story-first button.j,.pad#story-pad button.j{width:calc(50% - 3px);font-size:14px}
+}
+/* Menús en el móvil en horizontal: más anchos y en dos columnas para que quepan sin desplazarse */
+@media (orientation:landscape) and (max-height:540px) and (pointer:coarse){
+  .ov,.ov:has(.main-menu){padding:6px 10px}
+  .ov .card{width:min(100%,780px)}
+  .card h2{font-size:22px}
+  .big{font-size:26px}
+  .card p{font-size:14px;margin:2px 0 6px}
+  .ov .tile{min-height:52px;padding:4px 8px;gap:2px}
+  .ov .tile small,.tile small{display:none}
+  .tile-ico{width:30px;height:30px}
+  .tiles.three,.tiles.four{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .room{gap:6px}
+  .arcade-wallets{grid-template-columns:repeat(auto-fit,minmax(min(100px,100%),1fr));gap:6px}
+  .arcade-wallet{padding:3px 8px;gap:2px}
+  /* Menú de Arcade: mundos a la izquierda; saldos y modos a la derecha */
+  .main-menu.arcade-menu{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"t s" "w o" "f f";gap:6px 12px;align-items:start}
+  .arcade-menu .menu-title{grid-area:t}
+  .arcade-menu .world-picker{grid-area:w}
+  .arcade-menu .arcade-wallets{grid-area:s;align-self:center}
+  .arcade-menu .menu-options{grid-area:o;gap:6px}
+  .arcade-menu .menu-foot{grid-area:f}
+  .card .arcade-menu .menu-title h2{font-size:26px}
+  .arcade-menu .menu-title img{width:28px}
+  .ov .arcade-menu .menu-option{min-height:52px;padding:4px 8px}
+  .arcade-menu .menu-option-copy span{display:none}
+  .arcade-menu .menu-option-copy strong{font-size:14px}
+  .arcade-menu .menu-icon{width:30px;height:30px}
+  .arcade-menu .world-picker legend{margin-bottom:4px;font-size:14px}
+  .arcade-menu .world-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+  .ov .arcade-menu .world-card{padding:3px 3px 4px}
+  .arcade-menu .world-card strong{font-size:12px}
+  .arcade-menu .world-desc{font-size:12px}
+  .menu-foot .menu-records{font-size:12px}
+  /* Resultados: marcador a la izquierda, opciones a la derecha */
+  .room.results{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:center;column-gap:14px}
+  .room.results>*{grid-column:1}
+  .room.results>.tiles{grid-column:2;grid-row:1/span 4}
+  .room.results>#cont-note,.room.results>#round-status{grid-column:2}
+  .room.results>.foot{grid-column:1/-1}
+  /* Sala del anfitrión: código, jugadores y modo a la izquierda; mundo y Empezar a la derecha */
+  .room:has(>.room-top){grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);column-gap:14px;align-items:center}
+  .room:has(>.room-top)>*{grid-column:1}
+  .room:has(>.room-top)>.world-picker{grid-column:2;grid-row:1/span 3}
+  .room:has(>.room-top)>.start{grid-column:2}
+  .room:has(>.room-top)>.foot{grid-column:1/-1}
+  .room:has(>.room-top) h2{grid-row:1}
+  .room .world-card span{display:none}
+  .ov:has(.room) .world-card img{aspect-ratio:16/9}
+  .ov .tiles.mode .tile{min-height:48px;padding:4px 8px}
+  .tiles.mode .tile-ico{width:30px;height:30px}
+  .pls li{padding:4px 8px}
+  /* Tienda: perfiles a la izquierda y la oferta a la derecha; la colección debajo */
+  .cab:has(#ov .arcade-shop) .cab-bar{display:none}
+  .cab:has(#ov .arcade-shop) .scr{grid-row:1/-1}
+  .arcade-shop{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:8px 12px;padding:10px 12px}
+  .arcade-shop>*{grid-column:1}
+  .arcade-shop>.shop-offer{grid-column:2;grid-row:1/span 3}
+  .arcade-shop>.shop-collection,.card .arcade-shop>p{grid-column:1/-1}
+  .card .shop-header h2{font-size:20px}
+  .shop-offer{grid-template-columns:64px minmax(0,1fr);gap:10px;padding:8px}
+  .shop-offer strong{font-size:17px}
+  .shop-offer p{margin:2px 0}
+}
+@media (orientation:landscape) and (max-height:340px) and (pointer:coarse){
+  .card h2{font-size:18px}.big{font-size:20px}.card p{font-size:13px}
+  .card .arcade-menu .menu-title h2{font-size:20px}
+}

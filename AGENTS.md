@@ -29,7 +29,7 @@ Sin paso de compilación y sin dependencias. El navegador carga scripts clásico
 | `public/js/worlds.js` | `window.PCWorlds`: mundos del Arcade (plataformas, física, calendario de obstáculos) y sus escenarios pintados en código. Ver §4.6. |
 | `public/js/arcade-wardrobe.js` | Catálogo de skins y perfiles locales de Arcade. |
 | `public/js/game.js` | El núcleo del juego dentro de un único bloque `{ … }` (ámbito léxico compartido, sin globales salvo `window.__PC` en depuración). |
-| `public/index.html` / `styles.css` | Marcado (cabecera, mueble de la máquina, canvas, superposiciones, ayuda) y estilos. |
+| `public/index.html` / `styles.css` | Marcado (cabecera, mueble de la máquina, canvas, superposiciones, ayuda) y estilos. En un móvil en horizontal (`orientation:landscape`, alto ≤ 540 px, `pointer:coarse`) el mueble ocupa toda la pantalla: barra fina arriba y, jugando, ◀ ▶ a la izquierda y ▼ / Saltar a la derecha (en la historia con dos jugadores, un mando completo a cada lado). Los menús usan todo el ancho y se reparten en dos columnas. |
 | `server/server.js` | Servidor HTTP de `public/` + relé de presencia por WebSocket. |
 | `server/ws.js` | WebSocket mínimo (RFC 6455, solo texto) sin dependencias. |
 | `tools/build-single.mjs` | Inserta CSS y JS en un solo HTML (para publicarlo como artefacto de Claude). |
@@ -185,7 +185,7 @@ Los temas recuerdan a los mundos del juego original (Bosque, Fábrica, Nieve y L
 7. Las fuentes Silkscreen y Rubik se cargan de Google Fonts; sin conexión se ve con fuentes del sistema. Pendiente: incluirlas en `public/fonts/` (licencia OFL).
 8. La etiqueta "P1/P2" tapa la punta de las orejas.
 9. No hay pausa; en solitario el juego sigue si cambias de ventana (aunque las teclas se sueltan).
-10. Móvil: falta probar en dispositivos reales; en horizontal pequeño los menús pueden necesitar desplazamiento.
+10. Móvil: falta probar en dispositivos reales. En horizontal todo cabe a partir de unos 340 px de alto; en móviles más bajos (iPhone SE) algunos menús necesitan desplazarse un poco. El botón **Pantalla completa** (`#bfull`) solo aparece en pantallas táctiles que admiten la API e intenta fijar la orientación horizontal (Android). En iPhone no existe esa API: al empezar una partida en vertical se sugiere girar el móvil. En vertical los menús siguen necesitando desplazamiento.
 11. El servidor no tiene TLS propio (ponerlo detrás de un proxy o servicio con HTTPS), ni autenticación, ni límite de salas; las conexiones que nunca entran en una sala no reciben ping.
 12. `game.js` es un archivo grande y denso; no hay tests unitarios del motor (solo del servidor y de extremo a extremo).
 

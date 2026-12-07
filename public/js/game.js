@@ -140,6 +140,7 @@ const ICON=Object.fromEntries(Object.entries({
   sfx:[["...a.....","..aa..b..","aaaa...b.","aaaa.b.b.","aaaa...b.","..aa..b..","...a....."],{a:'#ffe9cf',b:'#9fe3ff'}],
   house:[["....a....","...aaa...","..aaaaa..",".aaaaaaa.","aaaaaaaaa",".bbbbbbb.",".bbbccbb.",".bbbccbb."],{a:'#ff7a4d',b:'#f3e2bd',c:'#7d4f2f'}],
   key:[[".aaa.....","aa.aa....","a...aaaaa","aa.aa.a.a",".aaa..a.a"],{a:'#ffd23f'}],
+  full:[["aaa...aaa","a.......a","a.......a",".........","....b....",".........","a.......a","a.......a","aaa...aaa"],{a:'#ffe9cf',b:'#ffd23f'}],
   wait:[["aaaaaaa",".a...a.","..aba..","...a...","..a.a..",".abbba.","aaaaaaa"],{a:'#cfe3c8',b:'#ffd23f'}]
 }).map(([k,[rows,pal]])=>[k,pixmap(rows,pal).toDataURL()]));
 const ico=(k,cls='')=>`<img class="pxi ${cls}" src="${ICON[k]}" alt="">`;
@@ -153,6 +154,16 @@ const setBtns=()=>{for(const[b,k,on]of[[bmus,'music',musOn],[bsfx,'sfx',sfxOn],.
 function toggleMus(){musOn=!musOn;store.set('pc-music',musOn?'1':'0');PCMusic.setOn(AC,musOn);setBtns()}
 function toggleSfx(){sfxOn=!sfxOn;store.set('pc-sfx',sfxOn?'1':'0');setBtns();sfx('car')}
 bmus.addEventListener('click',toggleMus);bsfx.addEventListener('click',toggleSfx);
+// Pantalla completa en móviles: al entrar intenta fijar la orientación horizontal (Android). En iPhone no hay API: basta con girar el móvil.
+const bfull=$('#bfull'),fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+const fsReq=document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen;
+const setFull=()=>{const on=!!fsEl();bfull.innerHTML=`${ico('full')}<span>${on?'Salir de pantalla completa':'Pantalla completa'}</span>`;bfull.setAttribute('aria-pressed',String(on))};
+if(fsReq&&matchMedia('(pointer:coarse)').matches){bfull.hidden=false;setFull();
+  bfull.addEventListener('click',async()=>{try{
+    if(fsEl())await(document.exitFullscreen||document.webkitExitFullscreen).call(document);
+    else{await fsReq.call(document.documentElement,{navigationUI:'hide'});try{await screen.orientation.lock('landscape')}catch{}}
+  }catch{}setFull()});
+  document.addEventListener('fullscreenchange',setFull);document.addEventListener('webkitfullscreenchange',setFull)}
 addEventListener('keydown',e=>{if(e.code==='KeyM'&&e.target.tagName!=='INPUT'&&!e.repeat)toggleMus()});
 function tone(type,f0,f1,dur,vol,delay=0){try{if(!ac())return;const t=AC.currentTime+delay,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+dur+.02)}catch{}}
 function sfx(n){if(!sfxOn)return;if(n==='jump')tone('square',380,620,.08,.045);else if(n==='car')tone('square',880,1400,.08,.06);else if(n==='gold'){tone('square',660,900,.08,.06);tone('square',990,1300,.08,.06,.08);tone('square',1320,1800,.1,.06,.16)}
@@ -419,7 +430,8 @@ function doContinue(payer){if(G.ph!=='over')return;const cost=contCost(G.cn);
 function restart(){loadArcadeSkins();G.q++;G.cn=0;G.cp=0;G.banked=[0,0];G.reward=[];G.ph='play';G.gt=0;G.hz=[];G.lv=0;G.sc=[0,0];G.nt=1;G.ng=rand(10,16);G.gd=null;G.endAt=0;parts=[];pops=[];
   for(const b of B)if(b.act)resetB(b);if(G.net&&NET.role==='h')B[1].gone=0;
   spawnCarrot();show(null)}
-function start(kind,two){leaveNet();setWorld(pickedWorld());G.kind=kind;B=[mkB(0),mkB(1)];B[0].act=1;B[0].loc=1;B[0].nm=two?'Jugador 1':myName();
+let rotHint=0;const rotTip=()=>{if(!rotHint&&touchPad.matches&&matchMedia('(orientation:portrait) and (max-width:540px)').matches){rotHint=1;setTimeout(()=>toast('Gira el móvil para jugar en horizontal'),400)}};
+function start(kind,two){rotTip();leaveNet();setWorld(pickedWorld());G.kind=kind;B=[mkB(0),mkB(1)];B[0].act=1;B[0].loc=1;B[0].nm=two?'Jugador 1':myName();
   if(two){B[0].set='wasd';B[1].act=1;B[1].loc=1;B[1].set='arr';B[1].nm='Jugador 2'}restart()}
 const recKey=(mode,w=WD)=>'pc-best-'+mode+(w.id==='bosque'?'':'-'+w.id);
 const bestKey=()=>recKey(G.kind);
