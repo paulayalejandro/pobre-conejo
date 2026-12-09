@@ -16,7 +16,7 @@ npm run test:e2e     # arcade online e historia cooperativa (requiere Playwright
 npm run build:single # dist/pobre-conejo.html, todo en un archivo
 ```
 
-Antes de dar un cambio por terminado: `npm run check && npm test`, y `npm run test:e2e` si tocas red, burbuja, fin de partida, salas o `applyW`/`packW`. Añade `?debug=1` a la URL para exponer `window.__PC` (`G`, `B`, `die`, `addHz`, `restart`, `NET`), que usan los tests.
+Antes de dar un cambio por terminado: `npm run check && npm test`, y `npm run test:e2e` si tocas red, burbuja, fin de partida, salas o `applyW`/`packW`. Añade `?debug=1` a la URL para exponer `window.__PC` (`G`, `B`, `die`, `addHz`, `restart`, `NET`, `TW`), que usan los tests.
 
 ## 3. Arquitectura
 
@@ -28,6 +28,7 @@ Sin paso de compilación y sin dependencias. El navegador carga scripts clásico
 | `public/js/music.js` | `window.PCMusic`: música generada con WebAudio (canciones, secuenciador, remates). |
 | `public/js/worlds.js` | `window.PCWorlds`: mundos del Arcade (plataformas, física, calendario de obstáculos) y sus escenarios pintados en código. Ver §4.6. |
 | `public/js/arcade-wardrobe.js` | Catálogo de skins y perfiles locales de Arcade. |
+| `public/js/tower.js` | `window.PCTower`: lógica determinista de El Ascensor (generación de plantas, plataformas, trampas, taladro, cámara y snapshots), sin dibujo. Es de Codex; ver §4.7. |
 | `public/js/game.js` | El núcleo del juego dentro de un único bloque `{ … }` (ámbito léxico compartido, sin globales salvo `window.__PC` en depuración). |
 | `public/index.html` / `styles.css` | Marcado (cabecera, mueble de la máquina, canvas, superposiciones, ayuda) y estilos. En un móvil en horizontal (`orientation:landscape`, alto ≤ 540 px, `pointer:coarse`) el mueble ocupa toda la pantalla: barra fina arriba y, jugando, ◀ ▶ a la izquierda y ▼ / Saltar a la derecha (en la historia con dos jugadores, un mando completo a cada lado). Los menús usan todo el ancho y se reparten en dos columnas. |
 | `server/server.js` | Servidor HTTP de `public/` + relé de presencia por WebSocket. |
@@ -61,8 +62,8 @@ Formatos (cambiar uno obliga a cambiar `pack*` y `apply*` a la vez y a actualiza
 
 | Quién | Presencia |
 |---|---|
-| Anfitrión | `{r:'h', nm, b, sv, w:{wd, bk, mg, ph, k, q, cn, cp, mapChange, shop, next, gt, s:[s0,s1], c:[id,x,y]\|0, g:[id,x,y,u]\|0, h:[[id,k,t0,a,b,c,d],…]}}` |
-| Invitado | `{r:'g', nm, b, cl:[idZanahoria, idDorada], rq, mr, q, sv, ct, cw, cn, shop, ready, bk, pd, tk}` (`rq` sube al pedir revancha; `q` = partida que cree estar jugando; `sv` sube cada vez que revienta la burbuja del otro; `ct` sube al pedir seguir; `cw` 1 si paga con su cartera de Arcade, 0 si con el banco común; `cn` = continuación que cree estar jugando; `bk`/`pd` su copia del banco y su cambio pendiente, `tk` identificador de esta sesión para la fusión) |
+| Anfitrión | `{r:'h', nm, b, sv, w:{wd, bk, mg, ph, k, q, cn, cp, mapChange, shop, next, gt, s:[s0,s1], c:[id,x,y]\|0, g:[id,x,y,u]\|0, h:[[id,k,t0,a,b,c,d],…], tw?}}` (`tw` solo en El Ascensor: `{sd, v, cam, fl:[f0,f1], gt, d?}` = semilla, versión, borde superior de la cámara, plantas, reloj y, tras un cambio o cada 0,25 s, `d` = `PCTower.serialize` en texto) |
+| Invitado | `{r:'g', nm, b, cl:[idZanahoria, idDorada], rq, mr, q, sv, ct, cw, cn, shop, ready, bk, pd, tk}` (`rq` sube al pedir revancha; `q` = partida que cree estar jugando; `sv` sube cada vez que revienta la burbuja del otro; `ct` sube al pedir seguir; `cw` 1 si paga con su cartera de Arcade, 0 si con el banco común; `cn` = continuación que cree estar jugando; `bk`/`pd` su copia del banco y su cambio pendiente, `tk` identificador de esta sesión para la fusión; en El Ascensor añade `tc` = últimas zanahorias de la torre que ha cogido y `tp` = últimas plataformas frágiles que ha pisado, hasta 8 identificadores cada una) |
 | Conejo `b` | `[x, y, dir, fotograma, mode, invulnerable?1:0, skinId, vx, vy, t]` (`skinId` 0 u omitido = clásico; `vx`/`vy` omitidos = 0; `t` reloj del emisor en s, módulo 100 000; omitido = sin búfer) |
 
 En los resultados, `shop` indica si ese jugador está en la tienda. El anfitrión publica la acción pendiente en `next` y espera a que el invitado la confirme en `ready` para la misma ronda y continuación. Así los dos pueden cerrar sus tiendas antes de volver a jugar o regresar al selector de mapas. `mr` sube cuando el invitado pide cambiar de mapa y `mapChange` anuncia que el anfitrión admite la petición.
@@ -149,8 +150,19 @@ Se elige mundo en la pantalla de Arcade (se guarda en `pc-world` y vale para un 
 | Fábrica | cintas que arrastran (±30–38 px/s) | tornillos, prensa, engranaje, respiradero, cinta electrificada y pinza robótica | 5 prensa · 14 engranaje · 24 respiradero · 34 prensa · 44 cinta electrificada · 54 engranaje · 64 prensa · 74 pinza · 86 respiradero · 98 prensa · 110 cinta electrificada · 122 engranaje · 134 prensa · después alternan pinzas y prensas. Cuando se ocupan todos los raíles, se omiten las pinzas adicionales. |
 | Nieve | hielo: aceleración 430 en suelo (resbala al arrancar y al frenar) | carámbanos, bola de nieve, ventisca, grieta de hielo, onda de escarcha y alud | 5 bola · 12 ventisca · 20 grieta · 30 bola · 40 onda · 50 ventisca · 60 grieta · 72 bola · 84 alud · 96 grieta · 108 bola · 120 onda · después alternan aludes y bolas. Se omiten aludes adicionales si las dos laderas ya están ocupadas. |
 | Luna | gravedad 470, salto −285 (unos 85 px), caída máxima 230 | meteoritos, láser, pozo gravitatorio, compuerta orbital y sonda de fase | 5 láser · 14 pozo · 24 láser · 34 compuerta · 44 pozo · 54 láser · 64 sonda · 74 pozo · 86 láser · 98 compuerta · 110 pozo · después alternan sondas y láseres. Se omiten sondas adicionales si ambos recorridos están ocupados. |
+| El Ascensor | vertical: la cámara sube sola y acelera; plataformas normales, frágiles, móviles, muelles y de hielo; física del tramo | piedras con sombra, flechas laterales, pinchos y el taladro del Barón Topo | ninguno: lo genera `tower.js` (§4.7) |
 
 Los temas recuerdan a los mundos del juego original (Bosque, Fábrica, Nieve y Luna, según su ficha en las tiendas y en Poki), pero los obstáculos, mecánicas, plataformas y dibujos son diseño propio. Para añadir un mundo: entrada en `PCWorlds.list` y su función de pintado en `worlds.js`; si trae obstáculos nuevos, sigue la norma de §6.
+
+### 4.7 El Ascensor (`tower.js` + `game.js`)
+Mundo vertical (`vertical:true` en `PCWorlds.list`; se oculta si falta `window.PCTower`). Récords `pc-best-<modo>-ascensor` en **plantas**.
+
+- **Reparto**: `tower.js` (Codex) genera la torre y simula plataformas, trampas y el taladro con una semilla (`create`, `step`, `updateThreat`, `cameraSpeed`, `floorAt`, `section`, `serialize`/`deserialize`). Plantas cada 24 px desde el suelo (y = 152, arriba es negativo). `game.js` (sección `TW`, entre `stepEffects` y `tick`) hace la cámara, la física de los conejos, el dibujo, el HUD y la red. No edites `tower.js` desde la integración: deja una nota a Codex.
+- **Cámara** (`TW.cam`, borde superior en coordenadas del mundo): sube a `cameraSpeed` y sigue al conejo vivo más alto (74 px por encima); nunca baja. Quien sale por abajo tiene 3 s (flecha y cuenta atrás) para volver o cae.
+- **Conejos** (`twStepB`): física del tramo (`section(floor).phys`, aplicada a `moveB` con `TWP`); hielo con aceleración 430; plataformas atravesables desde abajo y ↓ para bajar (salvo el suelo); muelle `jv·1,75`; frágil → `touchPlatform` (1 s, tiembla y se rompe); las móviles arrastran a quien va encima. El taladro mata si el conejo está por debajo de `threatY`; las trampas (`rock` círculo r 5, `arrow` 14×4, `spikes` toda su plataforma) solo dañan con `warn` en 0. La planta cuenta al posarse.
+- **Tramos**: cada 25 plantas cambia el mundo (Bosque → Fábrica → Nieve → Luna → …): fondo del mundo con decorado en paralaje y fundido, paredes con las tiras de los troncos de cada escenario, cartel «¡Fábrica!» y música del mundo (con `n` = plantas).
+- **Dos jugadores**: misma cámara; en cooperativo, burbuja dentro de la vista; en versus gana la planta más alta y desempatan las zanahorias. «Seguir» quita piedras y flechas, aleja el taladro bajo la pantalla y coloca a los conejos en una plataforma de la parte baja de la vista.
+- **Online**: el anfitrión simula y publica `w.tw`; el invitado simula también (cámara mínima con la del anfitrión) y sustituye su torre por cada snapshot, avanzándolo el retraso estimado (≤ 0,25 s). Las zanahorias del invitado van en `tc` (el anfitrión llama a `takeCarrot` y `award`) y sus pisadas en frágiles en `tp`. Los efectos locales (polvo, muelle encogido) se guardan fuera del estado compartido.
 
 ## 5. Decisiones tomadas (y por qué)
 
@@ -206,7 +218,7 @@ Propuestas surgidas del desarrollo y del juego original. **Confirmar prioridades
 
 ## 9. Glosario rápido
 
-`G` estado de la partida (`cn` continuaciones, `banked` zanahorias ya guardadas) · `BANK` banco común (copia de este ordenador) · `PEND` cambio del banco desde la última sesión online · `B` conejos · `hz` obstáculos · `gt` tiempo de juego · `q` número de partida (cambia en cada revancha) · `NET` estado de red (`role` `h` anfitrión / `g` invitado, `clockGt` y `clockAt` última muestra del reloj, `clkOff` desfase estimado con el anfitrión, `cl` reclamaciones, `rq` peticiones de revancha) · `WD` mundo actual y `WORLDS` lista de mundos (`sched` calendario de obstáculos de cada uno) · `spot()` hueco libre · `PCNet` capa de transporte.
+`G` estado de la partida (`cn` continuaciones, `banked` zanahorias ya guardadas) · `BANK` banco común (copia de este ordenador) · `PEND` cambio del banco desde la última sesión online · `B` conejos · `hz` obstáculos · `gt` tiempo de juego · `q` número de partida (cambia en cada revancha) · `NET` estado de red (`role` `h` anfitrión / `g` invitado, `clockGt` y `clockAt` última muestra del reloj, `clkOff` desfase estimado con el anfitrión, `cl` reclamaciones, `rq` peticiones de revancha) · `WD` mundo actual y `WORLDS` lista de mundos (`sched` calendario de obstáculos de cada uno) · `TW` estado local de El Ascensor (`s` torre de `PCTower`, `cam` cámara, `seed`, `sec` tramo) y `G.fl` planta de cada conejo · `spot()` hueco libre · `PCNet` capa de transporte.
 
 ## 10. Modo historia
 

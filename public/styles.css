@@ -168,8 +168,8 @@ button,input{font:inherit}
 /* Selector de mundos del Arcade (menú y sala online) */
 .world-picker{border:0;margin:0;padding:0;min-width:0}
 .world-picker legend{padding:0;margin:0 auto 6px;font-weight:800;color:#ffe4a0;font-size:clamp(14px,2cqw,19px)}
-.world-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(5px,1.1cqw,12px)}
-.main-menu .world-grid{max-width:560px;margin:0 auto}
+.world-grid{display:grid;grid-template-columns:repeat(var(--wn,4),minmax(0,1fr));gap:clamp(5px,1.1cqw,12px)}
+.main-menu .world-grid{max-width:calc(140px * var(--wn,4));margin:0 auto}
 .main-menu .world-card span{display:none}
 .ov .world-card{display:grid;gap:2px;justify-items:center;min-height:44px;padding:5px 5px 7px;border:2px solid #76957a;border-radius:10px;
   background:#1a3b2b;color:#fff9e6;box-shadow:0 3px #081c13;line-height:1.1;text-align:center}
@@ -406,7 +406,7 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
   .arcade-menu .menu-option-copy strong{font-size:14px}
   .arcade-menu .menu-icon{width:30px;height:30px}
   .arcade-menu .world-picker legend{margin-bottom:4px;font-size:14px}
-  .arcade-menu .world-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+  .arcade-menu .world-grid{grid-template-columns:repeat(var(--wn,4),minmax(0,1fr));gap:5px}
   .ov .arcade-menu .world-card{padding:3px 3px 4px}
   .arcade-menu .world-card strong{font-size:12px}
   .arcade-menu .world-desc{font-size:12px}
@@ -445,3 +445,5 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
   .card h2{font-size:18px}.big{font-size:20px}.card p{font-size:13px}
   .card .arcade-menu .menu-title h2{font-size:20px}
 }
+.scrhud .bx.fl{font-size:1.35em;padding:.3em .6em}
+.scrhud .bx.fl b{font-weight:inherit;color:#ffd23f}

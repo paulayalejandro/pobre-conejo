@@ -85,6 +85,16 @@ En la **Tienda de Arcade**, 100 zanahorias personales desbloquean una de las 100
 
 El **banco común** conserva el saldo anterior y las zanahorias de Historia. Se puede gastar ese saldo en continuar una partida de Arcade por 100 zanahorias, manteniendo la puntuación. Si continuáis, al terminar solo se guardan en los perfiles las zanahorias nuevas. Online puede pulsar continuar cualquiera de los dos.
 
+## El Ascensor
+
+El quinto mundo del Arcade es vertical. La pantalla sube sola, cada vez más deprisa, y desde abajo sube el taladro del **Barón Topo**: si te alcanza, pierdes. Salta de plataforma en plataforma para no quedarte atrás. Si sales por abajo de la pantalla, tienes 3 segundos para volver a subir.
+
+- **Plantas**: el marcador grande muestra la planta más alta en la que te has posado. El récord de cada modo guarda las plantas y las zanahorias se suman a tu perfil, como en el resto del Arcade.
+- **Plataformas**: normales, frágiles (tiemblan y se rompen un segundo después de pisarlas), móviles (te llevan encima), muelles (te lanzan muy alto) y de hielo (resbalan). Con **↓** te dejas caer a través de ellas.
+- **Trampas**: piedras que caen junto a las paredes (una sombra marca dónde caerán), flechas que cruzan de lado y pinchos sobre algunas plataformas laterales.
+- **Tramos**: cada 25 plantas cambia el escenario y la física: Bosque, Fábrica, Nieve y Luna, y vuelta a empezar.
+- **Dos jugadores**: la pantalla sigue al conejo más alto. En cooperativo, el compañero caído vuelve en una burbuja y se rescata tocándola. En versus gana quien llegue a la planta más alta (con empate, quien tenga más zanahorias). La torre es la misma para los dos: una plataforma frágil que se rompe desaparece para ambos.
+
 ## Jugar online
 
 1. Uno pulsa **Jugar online → Crear sala** y recibe un código de 4 letras.
@@ -110,8 +120,8 @@ Para probar el online en un solo navegador sin servidor: abre dos pestañas con 
 | `npm start` | Sirve `public/` y el relé de partidas online en `/ws`. |
 | `npm run dev` | Igual, reiniciando el servidor al cambiar sus archivos. |
 | `npm run check` | Comprueba la sintaxis de todos los scripts. |
-| `npm test` | Pruebas del servidor y de los mapas del Bosque. |
-| `npm run test:e2e` | Comprueba el arcade online y la historia local y online en Chromium. Necesita Playwright: `npm i -D playwright && npx playwright install chromium`. |
+| `npm test` | Pruebas del servidor, de los mapas del Bosque y de la torre de El Ascensor. |
+| `npm run test:e2e` | Comprueba el arcade online, la Nieve, El Ascensor (solo y online) y la historia local y online en Chromium. Necesita Playwright: `npm i -D playwright && npx playwright install chromium`. |
 | `npm run build:single` | Genera `dist/pobre-conejo.html`, todo el juego en un único archivo. |
 
 ## Estructura
@@ -121,6 +131,8 @@ public/            el juego (se sirve tal cual)
   index.html       marcado de la página
   styles.css       estilos
   js/net.js        transportes de red (artefacto de Claude, WebSocket propio, local)
+  js/worlds.js     mundos del Arcade y sus escenarios
+  js/tower.js      El Ascensor: generación de la torre, trampas y taladro (sin dibujo)
   js/game.js       motor, dibujo, interfaz y sincronización online
   favicon.svg
 server/
