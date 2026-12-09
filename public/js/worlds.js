@@ -1,6 +1,7 @@
 /* Pobre Conejo · mundos del Arcade: datos (plataformas, física, calendario de obstáculos)
    y escenarios pintados en código. window.PCWorlds, lo usa game.js:
      list            mundos en orden; cada uno {id, name, tag, desc, pl, phys, sched, after, faller, mine}
+                     (vertical: true en El Ascensor, que game.js juega con window.PCTower)
      paint(world)    → {bk, fg}: capa de fondo y capa delantera (320×180), como BK/FG del Bosque
    Diseño propio: los temas recuerdan a otros mundos posibles, pero obstáculos, mecánicas
    y dibujos son nuestros. Tipos de obstáculo (k) en AGENTS.md §4.3. */
@@ -35,6 +36,12 @@ const list = [
     pl: plats([[40, 122, 36], [244, 122, 36], [136, 100, 48], [60, 70, 40], [220, 70, 40], [130, 40, 60]]),
     phys: { g: 470, jv: -285, acc: 1700, air: 900, fall: 230, cut: -120 }, faller: 9, mine: 'rock',
     sched: [[5, 10], [14, 17], [24, 10], [34, 18], [44, 17], [54, 10], [64, 19], [74, 17], [86, 10], [98, 18], [110, 17]], after: [10, 19],
+  },
+  {
+    // Mundo vertical: game.js lo trata aparte con window.PCTower (plataformas generadas, cámara que sube y el Barón Topo).
+    // Cada 25 plantas cambia de tramo (Bosque → Fábrica → Nieve → Luna) con el aspecto y la física de ese mundo.
+    id: 'ascensor', name: 'El Ascensor', tag: 'Sube sin parar', desc: 'Sube planta a planta antes de que te alcance el taladro del Barón Topo.',
+    vertical: true, pl: [GROUND], phys: BASE, faller: 0, mine: 'spike', sched: [], after: [0, 0],
   },
 ];
 
@@ -152,7 +159,26 @@ function paintMoon(pl) {
   return { bk, fg };
 }
 
-const PAINT = { fabrica: paintFactory, nieve: paintSnow, luna: paintMoon };
+// Miniatura del Ascensor para los menús: un hueco vertical con los cuatro tramos, plataformas y el taladro del Barón Topo.
+function paintTower() {
+  const bk = mk(W, H), fg = mk(W, H), g = bk.getContext('2d'), sr = rng(9);
+  const bands = [['#1b1838', '#2c2758'], ['#bfe3f7', '#e8f6ff'], ['#3b3150', '#463b5e'], ['#86d3f2', '#5fd06a']];
+  bands.forEach(([a, b], i) => { for (let y = i * 45; y < i * 45 + 45; y++) R(g, (y - i * 45) < 30 ? a : b, 0, y, W, 1); });
+  for (let i = 0; i < 40; i++) R(g, '#ffffff', Math.floor(sr() * W), Math.floor(sr() * 40), 1, 1);
+  for (let i = 0; i < 26; i++) R(g, '#ffffff', Math.floor(sr() * W), 45 + Math.floor(sr() * 44), 2, 2);
+  for (let x = 0; x < W; x += 14) R(g, '#2c2440', x, 90, 1, 45);
+  hills(g, sr, 18, 150, 166, 10, 20, '#2c9e46', '#4fc05c');
+  const f = fg.getContext('2d');
+  for (const x0 of [0, AR]) { R(f, OUT, x0 ? x0 - 1 : x0, 0, 25, H); R(f, '#5b6377', x0, 0, 24, H); R(f, '#8f98ad', x0 + 4, 0, 3, H); for (let y = 6; y < H; y += 12) R(f, '#3d4354', x0 + 2, y, 20, 2); }
+  for (const [x, y, w, c] of [[60, 30, 40, '#c9ced6'], [190, 58, 44, '#f4f9ff'], [90, 92, 36, '#9aa3b5'], [200, 122, 40, '#38b24c'], [120, 148, 50, '#38b24c']]) { R(f, OUT, x - 1, y - 1, w + 2, 7); R(f, c, x, y, w, 5); }
+  // taladro y tierra
+  for (let x = 0; x < W; x++) { const t = 160 + Math.round(Math.sin(x / 7) * 3); R(f, '#593c2a', x, t, 1, H); R(f, '#8a5a3a', x, t, 1, 2); }
+  for (let i = 0; i < 10; i++) { const w = 22 - i * 2; R(f, i % 2 ? '#9aa3b5' : '#d3d9e6', 160 - w / 2, 160 - i * 3, w, 3); }
+  R(f, OUT, 158, 128, 4, 2);
+  return { bk, fg };
+}
+
+const PAINT = { fabrica: paintFactory, nieve: paintSnow, luna: paintMoon, ascensor: paintTower };
 const cache = {};
 function paint(world) { return cache[world.id] || (cache[world.id] = PAINT[world.id](world.pl)); }
 

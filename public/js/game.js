@@ -13,11 +13,11 @@ const cleanName=s=>(typeof s==='string'?s:'').replace(/[\u0000-\u001f\u007f-\u00
 const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v}catch{return d}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 const fmtT=t=>{t=Math.max(0,t);const m=Math.floor(t/60),s=Math.floor(t%60);return m+':'+String(s).padStart(2,'0')};
 /* ---------- worlds (public/js/worlds.js): platforms, physics, hazard calendar and scenery of each Arcade world ---------- */
-const WORLDS=PCWorlds.list;let WD=WORLDS[0];
+const WORLDS=PCWorlds.list.filter(w=>!w.vertical||window.PCTower);let WD=WORLDS[0];
 const worldOf=id=>WORLDS.find(w=>w.id===id)||WORLDS[0];
 const pickedWorld=()=>worldOf(store.get('pc-world','bosque'));
 function setWorld(w){if(WD===w)return;WD=w;PL.splice(0,PL.length,...w.pl);prewarm(w)}
-const phys=()=>story.active?WORLDS[0].phys:WD.phys;
+const phys=()=>TWP||(story.active?WORLDS[0].phys:WD.phys);
 
 /* ---------- sprites (pixel art, dark outline added automatically) ---------- */
 const OUT='#1c1730';
@@ -167,11 +167,11 @@ if(fsReq&&matchMedia('(pointer:coarse)').matches){bfull.hidden=false;setFull();
 addEventListener('keydown',e=>{if(e.code==='KeyM'&&e.target.tagName!=='INPUT'&&!e.repeat)toggleMus()});
 function tone(type,f0,f1,dur,vol,delay=0){try{if(!ac())return;const t=AC.currentTime+delay,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+dur+.02)}catch{}}
 function sfx(n){if(!sfxOn)return;if(n==='jump')tone('square',380,620,.08,.045);else if(n==='car')tone('square',880,1400,.08,.06);else if(n==='gold'){tone('square',660,900,.08,.06);tone('square',990,1300,.08,.06,.08);tone('square',1320,1800,.1,.06,.16)}
-  else if(n==='hit')tone('sawtooth',300,50,.4,.09);else if(n==='rev'){tone('triangle',400,800,.1,.07);tone('triangle',600,1200,.12,.07,.1)}else if(n==='warn')tone('square',520,520,.07,.035);else if(n==='bub')tone('sine',300,700,.25,.06)}
+  else if(n==='hit')tone('sawtooth',300,50,.4,.09);else if(n==='rev'){tone('triangle',400,800,.1,.07);tone('triangle',600,1200,.12,.07,.1)}else if(n==='warn')tone('square',520,520,.07,.035);else if(n==='bub')tone('sine',300,700,.25,.06);else if(n==='spring')tone('square',260,980,.16,.05);else if(n==='crack')tone('sawtooth',220,110,.12,.05)}
 
 /* ---------- music: public/js/music.js (window.PCMusic): menu theme, songs per world that change with the carrots, danger filter and stings ---------- */
-function music(){PCMusic.update(AC,musOn,{scene:G.ph==='play'?'play':G.ph==='over'?'over':'menu',n:level(),danger:G.ph==='play'&&B.some(b=>b.act&&b.mode!==0),seed:G.q,
-  world:story.active?'':G.ph==='play'||G.ph==='over'||['arcade','host','wait'].includes(ovState)?WD.id:''})}
+function music(){const tw=towerOn()&&G.ph!=='menu'&&G.ph!=='lobby';PCMusic.update(AC,musOn,{scene:G.ph==='play'?'play':G.ph==='over'?'over':'menu',n:tw?twFloor():level(),danger:G.ph==='play'&&B.some(b=>b.act&&b.mode!==0),seed:G.q,
+  world:story.active?'':tw?TW.sec:G.ph==='play'||G.ph==='over'||['arcade','host','wait'].includes(ovState)?(WD.vertical?'':WD.id):''})}
 function sting(rec){PCMusic.end(ac(),musOn,rec)}
 
 /* ---------- input ---------- */
@@ -192,7 +192,7 @@ for(const b of document.querySelectorAll('.pad button')){const k=b.dataset.k,on=
 
 /* ---------- state ---------- */
 // mode: 0 alive · 1 hit (flying off screen) · 2 inside the rescue bubble
-const G={ph:'menu',kind:'solo',gt:0,q:0,cn:0,cp:0,banked:[0,0],reward:[],car:null,gd:null,ng:0,nt:0,hz:[],lv:0,sc:[0,0],id:1,net:0,endAt:0};
+const G={ph:'menu',kind:'solo',gt:0,q:0,cn:0,cp:0,fl:[0,0],banked:[0,0],reward:[],car:null,gd:null,ng:0,nt:0,hz:[],lv:0,sc:[0,0],id:1,net:0,endAt:0};
 let NET=null,shake=0,parts=[],pops=[];
 const myName=()=>(NET&&NET.nm)||cleanName(store.get('pc-name',''))||'Conejo';
 function mkB(i){return{i,x:i?230:90,y:GY,vx:0,vy:0,f:i?-1:1,on:1,mode:0,rm:0,dt:0,inv:1.2,co:0,jb:0,held:0,drop:0,st:0,an:0,bvx:0,bvy:0,loc:0,act:0,set:'all',nm:'',tx:null,ty:null,gone:0}}
@@ -410,7 +410,7 @@ function loadArcadeSkins(){
   const profiles=PCArcade.read();
   for(const b of B)if(b.act&&b.loc)b.skin=profiles[G.net?0:b.i].equipped;
 }
-function reviveB(b){Object.assign(b,{trail:[],x:B[1].act?(b.i?230:90):160,y:GY,vx:0,vy:0,on:1,mode:0,rm:0,dt:0,inv:3,co:0,jb:0,drop:0,st:0})}
+function reviveB(b){Object.assign(b,{trail:[],x:B[1].act?(b.i?230:90):160,y:GY,vx:0,vy:0,on:1,mode:0,rm:0,dt:0,inv:3,co:0,jb:0,drop:0,st:0});if(towerOn())twPlace(b)}
 // What this computer would pay the next continue with: the richest local wallet that has enough, else the shared bank.
 function contPlan(){const cost=contCost(G.cn),pr=PCArcade.read(),one=G.net||!B[1].act;
   const slots=one?[0]:[0,1].sort((a,b)=>pr[b].balance-pr[a].balance);
@@ -425,19 +425,22 @@ function doContinue(payer){if(G.ph!=='over')return;const cost=contCost(G.cn);
   else if(payer===2){if(BANK<cost)return;bankAdd(-cost)}
   loadArcadeSkins();
   G.cn++;G.cp=payer;G.ph='play';G.endAt=0;G.hz=G.hz.filter(h=>h.k!==0&&h.k!==9);G.nt=G.gt+1.5;
+  // continuing in El Ascensor: falling traps go and Barón Topo's drill backs off below the screen
+  if(towerOn()){TW.s.hazards=TW.s.hazards.filter(h=>h.k==='spikes');TW.s.wallY=Math.max(TW.s.wallY,TW.cam+H+60)}
   for(const b of B)if(b.act&&!b.gone){reviveB(b);b.tx=null}
-  pops.push({x:160,y:90,s:'+',t:1});sfx('rev');PCMusic.cont(ac(),musOn);show(null)}
+  pops.push({x:160,y:(towerOn()?TW.cam:0)+90,s:'+',t:1});sfx('rev');PCMusic.cont(ac(),musOn);show(null)}
 function restart(){loadArcadeSkins();G.q++;G.cn=0;G.cp=0;G.banked=[0,0];G.reward=[];G.ph='play';G.gt=0;G.hz=[];G.lv=0;G.sc=[0,0];G.nt=1;G.ng=rand(10,16);G.gd=null;G.endAt=0;parts=[];pops=[];
+  TW=null;if(WD.vertical)twStart(Math.floor(Math.random()*2147483646)+1);
   for(const b of B)if(b.act)resetB(b);if(G.net&&NET.role==='h')B[1].gone=0;
-  spawnCarrot();show(null)}
+  if(TW)G.car=null;else spawnCarrot();show(null)}
 let rotHint=0;const rotTip=()=>{if(!rotHint&&touchPad.matches&&matchMedia('(orientation:portrait) and (max-width:540px)').matches){rotHint=1;setTimeout(()=>toast('Gira el móvil para jugar en horizontal'),400)}};
 function start(kind,two){rotTip();leaveNet();setWorld(pickedWorld());G.kind=kind;B=[mkB(0),mkB(1)];B[0].act=1;B[0].loc=1;B[0].nm=two?'Jugador 1':myName();
   if(two){B[0].set='wasd';B[1].act=1;B[1].loc=1;B[1].set='arr';B[1].nm='Jugador 2'}restart()}
 const recKey=(mode,w=WD)=>'pc-best-'+mode+(w.id==='bosque'?'':'-'+w.id);
 const bestKey=()=>recKey(G.kind);
-const bestNow=()=>G.kind==='vs'?Math.max(G.sc[0],G.sc[1]):total();
+const bestNow=()=>towerOn()?twFloor():G.kind==='vs'?Math.max(G.sc[0],G.sc[1]):total();
 function gameOver(){G.ph='over';settleArcade();sting(saveBest());show('over')}
-function saveBest(){const v=bestNow(),r=v>+store.get(bestKey(),0);if(r)store.set(bestKey(),v);bestMemo={};return r&&v>0}
+function saveBest(){const v=bestNow(),r=v>+store.get(bestKey(),0);if(r)store.set(bestKey(),v);bestMemo={};G.rec=r&&v>0;return G.rec}
 let bestMemo={};const bestShown=()=>{const k=bestKey();if(bestMemo.k!==k)bestMemo={k,v:store.get(k,0)};return bestMemo.v};
 function claimScore(v){const to=G.sc[1]+v;NET.claim={to,at:performance.now()/1000};G.sc[1]=to}
 function award(i,v,x,y){G.sc[i]+=v;pops.push({x,y,s:'+'+v,t:.9})}
@@ -459,7 +462,7 @@ function moveB(b,dt,doubleJump=false,input=null){
 }
 function animateB(b,dt){b.st=!b.on?2:Math.abs(b.vx)>10?1:0;b.an+=dt}
 
-function stepB(b,dt){
+function stepB(b,dt){if(towerOn()){twStepB(b,dt);return}
   if(b.mode===1){b.dt+=dt;if(b.y<240){b.vy+=GR*.7*dt;b.y+=b.vy*dt}
     if(G.kind==='coop'&&b.dt>=5){const s=spot(50);Object.assign(b,{mode:2,rm:2,x:s.x,y:s.y+6,bvx:Math.random()<.5?24:-24,bvy:rand(-15,15)});puff(b.x,b.y-6);sfx('bub')}return}
   if(b.mode===2){const L=down(b.set,'l'),R=down(b.set,'r'),U=down(b.set,'j'),D=down(b.set,'d');
@@ -486,21 +489,196 @@ function stepEffects(dt){
   shake=Math.max(0,shake-dt);
 }
 
+/* ---------- El Ascensor: vertical Arcade world. The tower itself (platforms, carrots, traps, sections, camera and threat speed)
+   comes from public/js/tower.js (window.PCTower); this section plays it: camera, bunnies, Barón Topo, drawing and online sync.
+   World coordinates: up is negative, the first ground is at y = GY; the screen shows world y from TW.cam to TW.cam + H. ---------- */
+let TW=null,TWP=null;
+const towerOn=()=>!!(TW&&WD.vertical);
+const twWorld=id=>worldOf(id)||WORLDS[0];
+const twFloor=()=>Math.max(G.fl[0],B[1].act?G.fl[1]:0);
+const twSecOf=y=>{try{const s=PCTower.section(PCTower.floorAt(y))||{};return{world:typeof s.world==='string'?s.world:s.world?.id||'bosque',phys:s.phys}}catch{return{world:'bosque',phys:null}}};
+const twPhys=sec=>({...(twWorld(sec.world).phys||WORLDS[0].phys),...(sec.phys||{})});
+const twGround=p=>p.y>=GY-.5&&p.w>=AR-AL-2;
+const twPlat=id=>id?TW.s.platforms.find(p=>p.id===id&&!p.broken):null;
+function twStart(seed){
+  const sec=twSecOf(GY);
+  TW={seed,s:PCTower.create(seed),cam:0,hostCam:null,sec:sec.world,prev:null,fade:0,banner:null,v:0,sig:'',sendUntil:0,lastFull:0,took:new Set(),seen:new Set(),crumb:new Set(),boing:new Map(),drillX:160,dirt:0};
+  G.fl=[0,0];
+}
+// Put a bunny back on a platform in the lower part of the view (continues), so a continue gives no free floors.
+function twPlace(b){const want=TW.cam+H*.65;let best=null,bd=1e9;
+  for(const p of TW.s.platforms){if(p.broken||p.y<TW.cam+30||p.y>TW.cam+H-30)continue;const d=Math.abs(p.y-want)+(p.kind==='normal'?0:40);if(d<bd){bd=d;best=p}}
+  if(best){b.x=clamp(best.x+best.w/2+(B[1].act?(b.i?6:-6):0),AL+5,AR-5);b.y=best.y;b.plat=best.id}else{b.x=160;b.y=TW.cam+90}
+  b.low=0;b.spring=false}
+const twSpikeW=h=>{const p=TW.s.platforms.find(p=>p.id===h.platformId);return p?p.w-4:14};
+// Hazards from tower.js: rock (falls, warned by a shadow), arrow (crosses sideways), spikes (on a platform). warn > 0 = still harmless.
+function twHit(b,h){if(h.warn>0)return false;const L=b.x-3.5,R=b.x+3.5,T=b.y-10,Bt=b.y-1;
+  if(h.k==='rock'){const nx=clamp(h.x,L,R),ny=clamp(h.y,T,Bt);return(nx-h.x)**2+(ny-h.y)**2<25}
+  if(h.k==='arrow')return h.x+7>L&&h.x-7<R&&h.y+2>T&&h.y-2<Bt;
+  if(h.k==='spikes'){const w=twSpikeW(h)/2;return h.x+w>L&&h.x-w<R&&h.y-5<Bt&&h.y>T}
+  return false}
+function twClaimed(id){return G.net&&NET.role==='g'&&NET.tc?.includes(id)}
+function twStepB(b,dt){
+  const top=TW.cam,bot=TW.cam+H;
+  if(b.mode===1){b.dt+=dt;if(b.y<bot+80){b.vy+=GR*.7*dt;b.y+=b.vy*dt}
+    if(G.kind==='coop'&&b.dt>=5){Object.assign(b,{mode:2,rm:2,x:rand(AL+40,AR-40),y:top+rand(50,90),bvx:Math.random()<.5?24:-24,bvy:rand(-15,15),low:0});puff(b.x,b.y-6);sfx('bub')}return}
+  if(b.mode===2){const L=down(b.set,'l'),R=down(b.set,'r'),U=down(b.set,'j'),D=down(b.set,'d');
+    b.bvx=clamp(b.bvx+(R-L)*100*dt,-42,42);b.bvy=clamp(b.bvy+(D-U)*100*dt,-42,42);b.x+=b.bvx*dt;b.y+=b.bvy*dt;b.an+=dt;
+    if(b.x<AL+12){b.x=AL+12;b.bvx=Math.abs(b.bvx)}if(b.x>AR-12){b.x=AR-12;b.bvx=-Math.abs(b.bvx)}
+    if(b.y<top+20){b.y=top+20;b.bvy=Math.abs(b.bvy)}if(b.y>bot-34){b.y=bot-34;b.bvy=-Math.abs(b.bvy)}
+    const o=partner(b);if(o&&Math.hypot(o.x-b.x,o.y-6-(b.y-6))<RESCUE)freeB(b);return}
+  b.inv=Math.max(0,b.inv-dt);
+  const on=b.on?twPlat(b.plat):null,P=twPhys(twSecOf(b.y));
+  if(on?.kind==='ice')Object.assign(P,{acc:430,air:Math.min(P.air,1000)});
+  TWP=P;const D=moveB(b,dt);TWP=null;
+  if(D&&on&&!twGround(on)){b.drop=.2;b.on=0}b.drop-=dt;
+  b.vy=Math.min(b.vy+P.g*dt,P.fall);if(b.vy>=0)b.spring=false;
+  const py=b.y;b.x=clamp(b.x+b.vx*dt,AL+5,AR-5);b.y+=b.vy*dt;b.on=0;
+  if(b.vy>=0)for(const p of TW.s.platforms){if(p.broken||(b.drop>0&&!twGround(p)))continue;
+    if(b.x+4>p.x&&b.x-4<p.x+p.w&&py<=p.y+.01&&b.y>=p.y){b.y=p.y;b.vy=0;b.on=1;b.plat=p.id;
+      if(p.kind==='spring'){b.vy=P.jv*1.75;b.on=0;b.spring=true;b.co=0;TW.boing.set(p.id,G.gt);sfx('spring')}
+      else if(p.kind==='fragile'&&!(p.timer>0)){PCTower.touchPlatform(TW.s,p.id);sfx('crack');if(G.net&&NET.role==='g'){NET.tp=[...(NET.tp||[]),p.id].slice(-8)}}
+      break}}
+  if(!b.on&&b.vy!==0)b.plat=b.co>0?b.plat:0;
+  animateB(b,dt);
+  // Below the bottom of the screen: 3 s to come back up, then the bunny falls.
+  if(b.y-8>bot){b.low=(b.low||0)+dt;if(b.low>=3){b.low=0;die(b);return}}else b.low=0;
+  if(b.inv<=0&&b.y-3>PCTower.threatY(TW.s)){die(b);return}
+  if(b.inv<=0)for(const h of TW.s.hazards)if(twHit(b,h)){die(b);return}
+  const guest=G.net&&NET.role==='g';
+  for(const c of TW.s.carrots){if(twClaimed(c.id)||Math.hypot(b.x-c.x,b.y-6-c.y)>=10)continue;
+    burst(c.x,c.y,'#f28c28',8);sfx('car');
+    if(guest){NET.tc=[...(NET.tc||[]),c.id].slice(-8);claimScore(1);pops.push({x:c.x,y:c.y-6,s:'+1',t:.9})}
+    else{PCTower.takeCarrot(TW.s,c.id);award(b.i,1,c.x,c.y-6)}
+    break}
+  // a floor counts once the bunny stands on it, not at the top of a jump
+  if(b.on){const f=PCTower.floorAt(b.y);if(f>G.fl[b.i])G.fl[b.i]=f}}
+// Camera, tower generation, threat, platform riders and the section banner. Runs on every computer.
+function twTick(dt,now){const s=TW.s;
+  let cam=TW.cam-Math.max(0,num(PCTower.cameraSpeed(s)))*dt;
+  for(const b of B)if(b.act&&!b.gone&&b.mode===0)cam=Math.min(cam,b.y-74);
+  if(TW.hostCam!=null)cam=Math.min(cam,TW.hostCam);
+  TW.cam=cam;
+  const was=new Map(s.platforms.map(p=>[p.id,p.x]));
+  PCTower.step(s,dt,TW.cam);PCTower.updateThreat(s,dt,TW.cam);
+  for(const b of B)if(b.act&&b.loc&&b.mode===0&&b.on){const p=twPlat(b.plat);if(p&&was.has(p.id))b.x=clamp(b.x+p.x-was.get(p.id),AL+5,AR-5)}
+  for(const p of s.platforms)if(p.broken&&!TW.crumb.has(p.id)){TW.crumb.add(p.id);for(let i=0;i<p.w;i+=5)parts.push({x:p.x+i,y:p.y+2,vx:rand(-30,30),vy:rand(-40,10),l:rand(.4,.8),c:'#9a6a3f'})}
+  if(auth())for(const b of B)if(b.act&&!b.loc&&b.mode===0&&b.st!==2)G.fl[b.i]=Math.max(G.fl[b.i],PCTower.floorAt(b.y));
+  for(const h of s.hazards)if(!TW.seen.has(h.id)){TW.seen.add(h.id);if(h.warn>0&&h.y<TW.cam+H)sfx('warn')}
+  const sec=twSecOf(TW.cam+H*.6).world;
+  if(sec!==TW.sec){TW.prev=TW.sec;TW.sec=sec;TW.fade=1;TW.banner={text:'¡'+twWorld(sec).name+'!',t:2.4};sfx('gold')}
+  TW.fade=Math.max(0,TW.fade-dt/1.4);if(TW.banner&&(TW.banner.t-=dt)<=0)TW.banner=null;
+  // Barón Topo's drill follows the lowest bunny and throws dirt
+  const ty=PCTower.threatY(s),low=B.filter(b=>b.act&&!b.gone&&b.mode===0).sort((a,b)=>b.y-a.y)[0];
+  TW.drillX+=((low?low.x:160)-TW.drillX)*Math.min(1,dt*1.2);
+  if(ty<TW.cam+H+30&&!reducedMotion.matches&&(TW.dirt+=dt)>.05){TW.dirt=0;parts.push({x:TW.drillX+rand(-8,8),y:ty-26,vx:rand(-90,90),vy:rand(-160,-60),l:rand(.4,.8),c:Math.random()<.5?'#8a5a3a':'#c49a6c'})}
+  if(G.net&&NET.role==='h'){const sig=s.platforms.map(p=>p.id+(p.broken?'b':p.timer>0?'t':'')).join()+'|'+s.carrots.map(c=>c.id).join()+'|'+s.hazards.map(h=>h.id).join();
+    if(sig!==TW.sig){TW.sig=sig;TW.v++;TW.sendUntil=now+.4}}}
+function twPack(){const now=performance.now()/1000,o={sd:TW.seed,v:TW.v,cam:r1(TW.cam),fl:G.fl,gt:r2(G.gt)};
+  // The tower travels whole, but only after a change (and a few times a second so moving parts stay in step).
+  if(now<TW.sendUntil||now-TW.lastFull>.25){TW.lastFull=now;try{o.d=PCTower.serialize(TW.s)}catch{}}
+  return o}
+function twApply(t,ph,newRound){if(!t||typeof t!=='object'||!WD.vertical||ph==='lobby')return;const sd=num(t.sd)>>>0;
+  if(!TW||TW.seed!==sd||newRound)twStart(sd);
+  TW.hostCam=clamp(num(t.cam),-1e7,GY);
+  if(Array.isArray(t.fl))for(const i of[0,1])G.fl[i]=Math.max(G.fl[i],clamp(Math.floor(num(t.fl[i])),0,1e6));
+  if(typeof t.d==='string'&&t.d.length<7000){try{const s=PCTower.deserialize(t.d);if(s&&Array.isArray(s.platforms)){
+      const lag=clamp(G.gt-num(t.gt),0,.25);if(lag>0){PCTower.step(s,lag,TW.cam);PCTower.updateThreat(s,lag,TW.cam)}TW.s=s;
+    for(const id of NET.tc||[])if(!s.carrots.some(c=>c.id===id))NET.tc=NET.tc.filter(x=>x!==id)}}catch{}}}
+// host side: carrots claimed and fragile platforms stepped on by the guest
+function twGuestInput(pr){
+  for(const id of(Array.isArray(pr.tc)?pr.tc:[]).slice(-8)){if(TW.took.has(id))continue;TW.took.add(id);const c=TW.s.carrots.find(c=>c.id===id);
+    if(c){PCTower.takeCarrot(TW.s,id);award(1,1,c.x,c.y-6);burst(c.x,c.y,'#f28c28',8)}}
+  for(const id of(Array.isArray(pr.tp)?pr.tp:[]).slice(-8)){const p=TW.s.platforms.find(p=>p.id===id);if(p&&!(p.timer>0)&&!p.broken)PCTower.touchPlatform(TW.s,id)}}
+
+/* drawing */
+const rot90=img=>{const o=mk(img.height,img.width),g=o.getContext('2d');g.translate(img.height,0);g.rotate(Math.PI/2);g.drawImage(img,0,0);return o};
+const ARROW_L=rot90(ARROW),ARROW_R=flip(ARROW_L);
+// Barón Topo at the drill (same character as in the story mode)
+const TOPO=pixmap(['...y..y..y....','...yyyyyyy....','....ggggg.....','..bbbbbbbbbb..','..bwwbbwwbb..','.bbwkwbwkwbb.','.bbbppnnppbbb.','..bbbbbbbbbb..',
+  '..rrrrrrrrrr..','.rrrrrryrrrrr.'],{y:'#f6c451',g:'#b48036',b:'#714e69',w:'#cfe8ff',k:'#241a2c',p:'#dfa28c',n:'#56344c',r:'#8a3558'});
+const twDecorCache={};
+// A tileable parallax layer per section (drawn behind the platforms, moves slower than the camera).
+function twDecor(id){if(twDecorCache[id])return twDecorCache[id];const c=mk(W,240),g=c.getContext('2d');let seed=id.length*977+7;const r=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const R=(col,x,y,w,h)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
+  if(id==='bosque'){for(let i=0;i<7;i++){const x=Math.floor(r()*W),y=Math.floor(r()*240);R('#ffffff99',x,y,26,5);R('#ffffff99',x+5,y-3,14,3)}
+    for(let i=0;i<9;i++){const x=AL+Math.floor(r()*(AR-AL)),y=Math.floor(r()*240);R('#2f944566',x,y,2,22);disc(g,x+1,y+24,4,'#2f944566')}}
+  else if(id==='fabrica'){for(const x of[60,150,250]){R('#2a223866',x,0,8,240);for(let y=10;y<240;y+=40)R('#5a627888',x-2,y,12,4)}
+    for(let i=0;i<5;i++){const y=Math.floor(r()*240);R('#2a223855',AL,y,AR-AL,5)}}
+  else if(id==='nieve'){for(let i=0;i<60;i++)R(i%5?'#ffffffaa':'#e3f2ffaa',Math.floor(r()*W),Math.floor(r()*240),i%7?1:2,i%7?1:2);
+    for(let i=0;i<6;i++){const x=AL+Math.floor(r()*(AR-AL-30)),y=Math.floor(r()*240);R('#ffffff66',x,y,30,3);for(let k=0;k<30;k+=6)R('#bfe8ff77',x+k+2,y+3,2,4+k%5)}}
+  else{for(let i=0;i<70;i++)R(i%9?'#ffffffcc':'#ffd9a0',Math.floor(r()*W),Math.floor(r()*240),i%11?1:2,i%11?1:2);
+    disc(g,240,60,10,'#7f7d9955');disc(g,80,170,6,'#a3a1bd55')}
+  return twDecorCache[id]=c}
+function twWalls(id,alpha){const fg=sceneOf(twWorld(id)).fg,e=enlargeSprite(fg),cam=TW.cam,s=renderScale===arcadeScale?2:1,src=s===2?e:fg;
+  cx.globalAlpha=alpha;for(let y=Math.floor(cam/96)*96;y<cam+H;y+=96){const dy=Math.round(y-cam);
+    cx.drawImage(src,0,20*s,AL*s,96*s,0,dy,AL,96);cx.drawImage(src,AR*s,20*s,(W-AR)*s,96*s,AR,dy,W-AR,96)}cx.globalAlpha=1}
+function twBack(id,alpha){cx.globalAlpha=alpha;drawSprite(sceneOf(twWorld(id)).bk,0,0);
+  const d=twDecor(id),off=((-TW.cam*.4)%240+240)%240;cx.drawImage(d,0,Math.round(off)-240);cx.drawImage(d,0,Math.round(off));cx.globalAlpha=1}
+const TW_STYLE={bosque:['#0f4a24','#38b24c','#9cf07c','#24903c'],fabrica:[OUT,'#8f98ad','#d3d9e6','#5b6377'],nieve:['#2f5f8f','#dfeaf7','#ffffff','#7cc0ec'],luna:[OUT,'#7f7d99','#cfcde2','#5e5c78']};
+function twDrawPlat(p){if(p.broken)return;const sec=twSecOf(p.y).world;let[o,base,hi,dk]=TW_STYLE[sec]||TW_STYLE.bosque;
+  if(p.kind==='ice')[o,base,hi,dk]=['#2f5f8f','#a8dcfb','#e6f7ff','#4f8fc4'];if(p.kind==='fragile')[o,base,hi,dk]=['#4a2a14','#c48a52','#e8b77c','#8a5530'];
+  const shake=p.kind==='fragile'&&p.timer>0?(blink(G.gt,20)?1:-1):0,x=Math.round(p.x)+shake,y=Math.round(p.y),w=Math.round(p.w);
+  if(twGround(p)){box(o,AL,y-1,AR-AL,H);box(base,AL,y,AR-AL,6);box(hi,AL,y,AR-AL,1);box(dk,AL,y+6,AR-AL,H);return}
+  box(o,x-1,y-1,w+2,7);box(base,x,y,w,5);box(hi,x+1,y,w-2,1);box(dk,x,y+4,w,1);
+  if(p.kind==='fragile')for(let i=5;i<w-3;i+=9){box('#4a2a14',x+i,y+1,1,3);box('#4a2a14',x+i+1,y+3,2,1)}
+  if(p.kind==='ice')for(let i=3;i<w-3;i+=8)box('#ffffff',x+i,y+2,3,1);
+  if(p.kind==='moving'){box('#ffd23f',x+2,y+2,2,1);box('#ffd23f',x+1,y+2,1,1);box('#ffd23f',x+w-4,y+2,2,1);box('#ffd23f',x+w-2,y+2,1,1)}
+  if(p.kind==='spring'){const bg=TW.boing.get(p.id),sq=bg!=null&&G.gt-bg<.2,cxp=x+Math.floor(w/2),h=sq?3:6;
+    box(OUT,cxp-6,y-h-2,13,h+2);for(let i=0;i<h;i+=2)box('#c9ced6',cxp-5,y-h+i,11,1);box('#ef3a4a',cxp-5,y-h-1,11,2)}}
+function twDrawHz(h){const x=Math.round(h.x),y=Math.round(h.y);
+  if(h.k==='spikes'){const w=Math.round(twSpikeW(h)),x0=x-(w>>1);if(h.warn>0&&!blink(h.warn,8))return;for(let i=0;i<w;i+=4){box(OUT,x0+i,y-5,4,5);box('#e8eef4',x0+i+1,y-4,2,4);box('#ffffff',x0+i+1,y-4,1,1)}return}
+  if(h.k==='rock'){ // shadow on the first platform below while it is warned and falling
+    let sy=null;for(const p of TW.s.platforms)if(!p.broken&&p.y>h.y&&h.x>p.x-4&&h.x<p.x+p.w+4&&(sy===null||p.y<sy))sy=p.y;
+    if(sy!==null&&sy<TW.cam+H){const k=h.warn>0?clamp(1-h.warn,0,1):1,r=Math.round(3+5*k);cx.globalAlpha=.45;box('#1c1730',x-r,sy-2,2*r+1,2);cx.globalAlpha=1}
+    if(h.warn>0){if(blink(h.warn,7)){const ty=Math.round(Math.max(TW.cam,h.y)+2);box(OUT,x-4,ty,9,6);box('#ff4d5e',x-3,ty+1,7,1);box('#ff4d5e',x-2,ty+2,5,1);box('#ff4d5e',x-1,ty+3,3,1)}return}
+    blit(MINE.rock,h.x,h.y);return}
+  if(h.k==='arrow'){if(h.warn>0){if(blink(h.warn,8)){const left=h.vx>0,ax=left?AL+3:AR-10;box(OUT,ax,y-4,8,9);box('#ff4d5e',left?ax+1:ax+5,y-1,2,3);box('#ff4d5e',left?ax+3:ax+3,y-2,2,5);box('#ff4d5e',left?ax+5:ax+1,y-3,2,7)}return}
+    const img=h.vx<0?ARROW_L:ARROW_R;drawSprite(img,x-(img.width>>1),y-(img.height>>1))}}
+function twDrawTopo(){const ty=PCTower.threatY(TW.s),bottom=TW.cam+H+4;if(ty>bottom+40)return;const t=reducedMotion.matches?0:G.gt,top=Math.round(ty),dx=Math.round(TW.drillX);
+  // drill bit: a cone of bands that slide up to look like it is turning
+  for(let i=0;i<28;i++){const w=Math.max(1,Math.round(22*(1-i/28))),y=top-2-i;box(OUT,dx-(w>>1)-1,y,w+2,1);box(((i+Math.floor(t*24))%6)<3?'#d3d9e6':'#7b8496',dx-(w>>1),y,w,1)}
+  box(OUT,dx-13,top-3,27,6);box('#ffd23f',dx-12,top-2,25,4);for(let i=0;i<25;i+=6)box('#222',dx-12+i,top-2,3,4);
+  drawSprite(TOPO,dx+14,top-12);
+  // the dirt wall
+  for(let x=0;x<W;x++){const edge=top+Math.round(Math.sin(x/6+t*2)*2+Math.sin(x/17)*2);box('#3a2418',x,edge-1,1,bottom-edge+1);box('#8a5a3a',x,edge,1,3);
+    for(let y=edge+5+((x*7)%9);y<bottom;y+=11)if((x*13+y*7)%5===0)box((x+y)%3?'#5a3a28':'#c49a6c',x,y,2,2)}}
+function twOverlay(){ // screen space
+  for(const b of B)if(b.act&&!b.gone&&b.mode===0&&b.low>0){const x=Math.round(clamp(b.x,AL+8,AR-8)),left=Math.max(1,Math.ceil(3-b.low));
+    if(blink(b.low,6)){box(OUT,x-6,H-16,13,9);box(COL[b.i].a,x-5,H-15,11,1);box(COL[b.i].a,x-4,H-14,9,1);box(COL[b.i].a,x-3,H-13,7,1);box(COL[b.i].a,x-2,H-12,5,1);box(COL[b.i].a,x-1,H-11,3,1)}
+    txt(String(left),x,H-26,'#ffffff')}
+  const ty=PCTower.threatY(TW.s)-TW.cam;if(ty<H+30){cx.globalAlpha=clamp((H+30-ty)/120,0,.35);box('#ff4d5e',0,H-6,W,6);box('#ff4d5e',0,H-3,W,3);cx.globalAlpha=1}
+  if(TW.banner){const k=TW.banner.t,a=clamp(Math.min(k,2.4-k)*3,0,1);cx.globalAlpha=a;cx.font='700 16px Silkscreen, monospace';cx.textAlign='center';cx.textBaseline='middle';
+    cx.lineJoin='round';cx.lineWidth=4;cx.strokeStyle=OUT;cx.strokeText(TW.banner.text,W/2,58);cx.fillStyle='#ffd23f';cx.fillText(TW.banner.text,W/2,58);cx.globalAlpha=1;cx.textAlign='start';cx.textBaseline='alphabetic'}}
+function twDraw(){const cam=Math.round(TW.cam);
+  twBack(TW.sec,1);if(TW.fade>0&&TW.prev)twBack(TW.prev,TW.fade);
+  cx.save();cx.translate(0,-cam);
+  // floor plaques every 5 floors against the right wall (the left side is under the screen HUD)
+  let f=PCTower.floorAt(cam+H+2);for(let y=cam+H;y>cam-4;y--){const g=PCTower.floorAt(y);if(g!==f){f=g;if(g%5===0&&g>0){const w=String(g).length*4+7;box(OUT,AR-2-w,y-5,w,11);box('#4a2c1a',AR-1-w,y-4,w-2,9);txt(String(g),AR-2-w/2,y-2,'#ffd23f')}}}
+  for(const p of TW.s.platforms)if(p.y>cam-10&&p.y<cam+H+10)twDrawPlat(p);
+  for(const h of TW.s.hazards)if(h.k==='spikes')twDrawHz(h);
+  const bob=Math.round(Math.sin(G.gt*5));for(const c of TW.s.carrots)if(c.y>cam-10&&c.y<cam+H+10&&!twClaimed(c.id))drawSprite(CAR,Math.round(c.x)-7,Math.round(c.y)-8+bob);
+  for(const b of B)drawB(b);
+  for(const h of TW.s.hazards)if(h.k!=='spikes')twDrawHz(h);
+  twDrawTopo();drawEffects();cx.restore();
+  twWalls(TW.sec,1);if(TW.fade>0&&TW.prev)twWalls(TW.prev,TW.fade);
+  twOverlay()}
 function tick(dt,now){
   if(G.net)netIn(now);
   if(G.ph==='play'){
     const pg=G.gt;if(auth())G.gt+=dt;else stepGuestClock(dt,now);
     for(const h of G.hz)if(h.k!==0&&h.k!==9&&pg<h.t0+1&&G.gt>=h.t0&&Math.floor((G.gt-h.t0)*3)!==Math.floor((pg-h.t0)*3))sfx('warn');
+    if(towerOn())twTick(dt,now);
     for(const b of B){if(!b.act)continue;if(b.loc)stepB(b,dt);else stepRemoteB(b,dt,now)}
     // online: the rescuer pops the partner's bubble on its own screen and tells the other side (presence field sv)
     if(G.net)for(const b of B)if(b.loc&&b.act&&b.mode===0)for(const o of B)if(o!==b&&!o.loc&&o.act&&!o.gone&&o.mode===2&&Math.hypot(o.x-b.x,o.y-6-(b.y-6))<RESCUE&&now-(NET.svT||0)>.6){NET.sv=(NET.sv||0)+1;NET.svT=now;o.mode=0;o.rm=0;o.saveT=now;burst(o.x,o.y-6,'#bff3ff',16);sfx('rev')}
     if(auth()){const n=level();
-      const SC=WD.sched;while(G.lv<SC.length&&n>=SC[G.lv][0]){addHz(SC[G.lv][1]);G.lv++}
+      if(!towerOn()){const SC=WD.sched;while(G.lv<SC.length&&n>=SC[G.lv][0]){addHz(SC[G.lv][1]);G.lv++}
       if(G.lv>=SC.length&&n>=SC[SC.length-1][0]+12*(G.lv-SC.length+1)){addHz(WD.after[G.lv%2]);G.lv++}
       if(G.gt>=G.nt){if(G.hz.filter(h=>h.k===WD.faller).length<Math.min(4,2+Math.floor(n/30)))addHz(WD.faller);G.nt=G.gt+Math.max(.9,2.2*Math.pow(.98,n))*rand(.85,1.15)}
       G.hz=G.hz.filter(h=>hzPos(h,G.gt)!==null);
       if(G.gd&&G.gt>G.gd.u){G.gd=null;G.ng=G.gt+rand(12,20)}
-      if(!G.gd&&G.gt>G.ng){const s=spot(40);G.gd={id:G.id++,x:s.x,y:s.y,u:G.gt+4.5}}
+      if(!G.gd&&G.gt>G.ng){const s=spot(40);G.gd={id:G.id++,x:s.x,y:s.y,u:G.gt+4.5}}}
       if(B.filter(b=>b.act).every(b=>b.mode!==0)){if(!G.endAt)G.endAt=G.gt+1.3;else if(G.gt>=G.endAt)gameOver()}else G.endAt=0}}
   stepEffects(dt);
   if(G.net)netOut(now)}
@@ -757,7 +935,7 @@ function drawPhaseProbe(s){
 const sceneOf=w=>w.id==='bosque'?{bk:BK,fg:FG}:PCWorlds.paint(w);
 // Prepare the world's scenery and every hazard sprite at high resolution when the world is chosen,
 // so nothing is generated (canvas readback + Scale2x) in the middle of a game when a hazard first appears.
-function prewarm(w){const sc=sceneOf(w),imgs=[sc.bk,sc.fg,ARROW,BOLT,ICICLE,GEAR,METEOR,MINE.ice,MINE.rock,SAW,ANCH,LINK,CANNON,CANNON_L,CANNON_F,CANNON_FL,ballSpr(5,4),ballSpr(12,0),ballSpr(4,0)];
+function prewarm(w){const sc=sceneOf(w),imgs=[sc.bk,sc.fg,...(w.vertical?WORLDS.filter(o=>!o.vertical).flatMap(o=>[sceneOf(o).bk,sceneOf(o).fg]):[]),ARROW,BOLT,ICICLE,GEAR,METEOR,MINE.ice,MINE.rock,SAW,ANCH,LINK,CANNON,CANNON_L,CANNON_F,CANNON_FL,ballSpr(5,4),ballSpr(12,0),ballSpr(4,0)];
   if(w.id==='nieve')imgs.push(ICE_MACE);
   for(let r=6;r<=10;r++)imgs.push(orb(r,PAL.snow));
   // Draw each sprite once (almost invisible, the next frame repaints everything) so the browser uploads it to the
@@ -811,7 +989,7 @@ function drawArcadeTrail(b){
   cx.globalAlpha=1;
 }
 function drawB(b){if(!b.act||b.gone)return;const s=arcadeSprite(b.skin)||BS[b.i],fr=b.st===1?(Math.floor(b.an*12)%2?1:0):b.st,img=(b.f>0?s.r:s.l)[fr];const x=Math.round(b.x)-8,y=Math.round(b.y)-16;
-  if(b.mode===1){if(b.y>200)return;cx.save();cx.translate(x+8,y+8);cx.scale(1,-1);drawSprite(img,-8,-8);cx.restore();return}
+  if(b.mode===1){if(b.y>(towerOn()?TW.cam:0)+200)return;cx.save();cx.translate(x+8,y+8);cx.scale(1,-1);drawSprite(img,-8,-8);cx.restore();return}
   if(b.mode===2){const bx=Math.round(b.x),by=Math.round(b.y-6+Math.sin(b.an*3)*1.5);drawSprite(s.r[0],bx-8,by-9);
     cx.globalAlpha=.28;disc(cx,bx,by,13,'#bff3ff');cx.globalAlpha=1;cx.strokeStyle='#e8fbff';cx.lineWidth=1;cx.beginPath();cx.arc(bx+.5,by+.5,13,0,7);cx.stroke();
     cx.fillStyle='#fff';cx.fillRect(bx-8,by-8,3,2);cx.fillRect(bx-9,by-6,1,2);cx.fillRect(bx+7,by+6,2,1);if(B[1].act)txt('P'+(b.i+1),bx,by-23,COL[b.i].c);return}
@@ -827,6 +1005,7 @@ function draw(){
   setRenderScale(playing?arcadeScale:1);
   cx.imageSmoothingEnabled=false;cx.save();
   if(shake>0)cx.translate(Math.round(rand(-2,2)),Math.round(rand(-2,2)));
+  if(playing&&towerOn()){twDraw();cx.restore();drawScr();return}
   const sc=sceneOf(WD);drawSprite(sc.bk,0,0);
   if(playing)for(const h of G.hz)drawHz(h,0);
   drawSprite(sc.fg,0,0);drawWorldFx();
@@ -836,14 +1015,16 @@ function draw(){
     for(const h of G.hz)drawHz(h,1);for(const b of B)drawB(b);for(const h of G.hz)drawHz(h,2)}
   drawEffects();
   cx.restore();drawScr()}
-const scr=$('#scrhud');let scrClock=null,scrScore=null;
-function clearScr(){if(scrClock){scr.replaceChildren();scrClock=scrScore=null}}
+const scr=$('#scrhud');let scrClock=null,scrScore=null,scrFloor=null,scrTw=false;
+function clearScr(){if(scrClock){scr.replaceChildren();scrClock=scrScore=scrFloor=null}}
 function drawScr(){const on=G.ph==='play'||G.ph==='over',t=Math.max(0,G.gt),m=Math.floor(t/60),ss=Math.floor(t%60),cs=Math.floor(t*100%100);
   if(!on){clearScr();return}
-  if(!scrClock){
-    scr.innerHTML='<span class="bx"><i class="clk"></i>0</span><span class="bx"><i class="crt"></i>0</span>';
-    scrClock=scr.firstChild.lastChild;scrScore=scr.lastChild.lastChild;
+  const tw=towerOn();if(scrClock&&scrTw!==tw)clearScr();
+  if(!scrClock){scrTw=tw;
+    scr.innerHTML=(tw?'<span class="bx fl">Planta <b>0</b></span>':'')+'<span class="bx"><i class="clk"></i>0</span><span class="bx"><i class="crt"></i>0</span>';
+    scrFloor=tw?scr.firstChild.lastChild.firstChild:null;scrClock=scr.children[tw?1:0].lastChild;scrScore=scr.lastChild.lastChild;
   }
+  if(scrFloor){const f=G.kind==='vs'&&B[1].act?G.fl[0]+' · '+G.fl[1]:String(twFloor());if(scrFloor.data!==f)scrFloor.data=f}
   const time=`${m}:${String(ss).padStart(2,'0')}:${String(cs).padStart(2,'0')}`;
   const score=G.kind==='vs'?G.sc[0]+' · '+G.sc[1]:String(total());
   if(scrClock.data!==time)scrClock.data=time;
@@ -854,6 +1035,7 @@ function drawScr(){const on=G.ph==='play'||G.ph==='over',t=Math.max(0,G.gt),m=Ma
 let hudCache='';
 function drawHud(){const two=B[1].act,pl=i=>`<span class="pl"><span class="chip" style="background:${COL[i].c}"></span>${esc(B[i].nm||'…')} <span class="arcade-score">${carrotIcon}<strong class="n">${G.sc[i]}</strong><span class="arcade-sr"> zanahorias en esta partida</span></span></span>`,tm=fmtT(G.gt);
   let h;if(G.ph==='menu'||G.ph==='lobby')h=G.net?`<span class="pl">Sala ${esc(NET.code)}</span>`:'';
+  else if(towerOn()){const r=`récord planta ${bestShown()}`;h=pl(0)+`<span class="mid">${WD.name} · planta ${G.kind==='vs'&&two?G.fl[0]+' · '+G.fl[1]:twFloor()} · ${tm} · ${G.kind==='vs'&&two?'versus':r}${G.net?' · sala '+esc(NET.code):''}</span>`+(two?pl(1):'')}
   else if(!two)h=pl(0)+`<span class="mid">${WD.name} · ${tm} · récord ${bestShown()}</span>`;
   else h=pl(0)+`<span class="mid">${WD.name} · ${tm} · ${G.kind==='coop'?'juntos '+total()+' · récord '+bestShown():'versus'}${G.net?' · sala '+esc(NET.code):''}</span>`+pl(1);
   if(h!==hudCache){hud.innerHTML=h;hudCache=h}}
@@ -879,10 +1061,10 @@ function arcadeRewards(){
       <span class="wallet-earned">+${earned.toLocaleString('es-ES')} en esta ronda</span>
     </div>`).join('');
 }
-const menuRecord=mode=>esc(store.get(recKey(mode,pickedWorld()),0));
+const menuRecord=mode=>{const w=pickedWorld();return esc(store.get(recKey(mode,w),0))+(w.vertical?' plantas':'')};
 const thumbs={};
 function worldThumb(w){if(!thumbs[w.id]){const c=mk(W,H),g=c.getContext('2d'),sc=sceneOf(w);g.drawImage(sc.bk,0,0);g.drawImage(sc.fg,0,0);thumbs[w.id]=c.toDataURL()}return thumbs[w.id]}
-const worldPicker=(sel,pre,label)=>`<fieldset class="world-picker"><legend>${label}</legend><div class="world-grid">${WORLDS.map(w=>`
+const worldPicker=(sel,pre,label)=>`<fieldset class="world-picker"><legend>${label}</legend><div class="world-grid" style="--wn:${WORLDS.length}">${WORLDS.map(w=>`
   <button class="world-card" data-a="${pre}-${w.id}" aria-pressed="${w===sel}"><img src="${worldThumb(w)}" alt=""><strong>${w.name}</strong><span>${w.tag}</span></button>`).join('')}</div>
   <p class="world-desc">${sel.desc}</p></fieldset>`;
 const menuOption=(action,title,description,icon)=>`
@@ -1070,14 +1252,19 @@ const screens={
   host:()=>`<div class="room"><h2>${G.q>0?'Elegir mapa':'Sala creada'}</h2>
     <div class="room-top"><div class="code-box"><span>${G.q>0?'Sala':'Código para tu amigo'}</span><div class="code">${esc(NET.code)}</div></div><ul class="pls" id="pls"></ul></div>
     ${worldPicker(WD,'hworld','Mundo de la partida')}
-    <div class="tiles two mode">${tile('mcoop','Cooperativo','Juntos contra las trampas',ico('coop'),{id:'mc',on:NET.kind==='coop'})}${tile('mvs','Versus','A ver quién coge más',ico('vs'),{id:'mv',on:NET.kind==='vs'})}</div>
+    <div class="tiles two mode">${tile('mcoop','Cooperativo','Juntos contra las trampas',ico('coop'),{id:'mc',on:NET.kind==='coop'})}${tile('mvs','Versus',WD.vertical?'A ver quién sube más':'A ver quién coge más',ico('vs'),{id:'mv',on:NET.kind==='vs'})}</div>
     <button class="hot start" data-a="go" id="go" disabled>${ico('play')} Empezar</button>
     <div class="foot"><button data-a="quit">${ico('back')} Salir de la sala</button>${settingsBar()}</div></div>`,
   wait:()=>`<div class="room"><h2>Sala ${esc(NET.code)}</h2>
     <div class="wait-box">${ico('wait','spin')}<p id="ws">Buscando la sala…</p></div>
     <div class="foot"><button data-a="quit">${ico('back')} Salir de la sala</button>${settingsBar()}</div></div>`,
   over:()=>{const two=B[1].act,tm=fmtT(G.gt-1.3);let h,p;
-    if(!two){h='¡Te pillaron!';p=`<div class="big">${G.sc[0]} ${G.sc[0]===1?'zanahoria':'zanahorias'}</div><p>Aguantaste ${tm} en ${WD.name} · récord: ${store.get(bestKey(),0)}</p>`}
+    const fl=n=>`planta ${n}`,car=n=>`${n} ${n===1?'zanahoria':'zanahorias'}`;
+    if(towerOn()){
+      if(!two){h=G.rec?'¡Nuevo récord de altura!':'¡Te pilló el Barón Topo!';p=`<div class="big">Planta ${G.fl[0]}</div><p>${car(G.sc[0])} en ${tm} · récord: ${fl(store.get(bestKey(),0))}</p>`}
+      else if(G.kind==='coop'){h='Fin de la subida';p=`<div class="big">Planta ${twFloor()}</div><p>${car(total())} juntos en ${tm} · ${esc(B[0].nm)}: ${fl(G.fl[0])} · ${esc(B[1].nm)}: ${fl(G.fl[1])} · récord: ${fl(store.get(bestKey(),0))}</p>`}
+      else{const w=G.fl[0]===G.fl[1]?(G.sc[0]===G.sc[1]?-1:G.sc[0]>G.sc[1]?0:1):G.fl[0]>G.fl[1]?0:1;h=w<0?'¡Empate!':'¡Gana '+esc(B[w].nm)+'!';p=`<div class="big">Planta ${G.fl[0]} – ${G.fl[1]}</div><p>${esc(B[0].nm)} contra ${esc(B[1].nm)} · ${car(G.sc[0])} – ${car(G.sc[1])} · ${tm}${G.fl[0]===G.fl[1]&&w>=0?' · desempata por zanahorias':''}</p>`}}
+    else if(!two){h='¡Te pillaron!';p=`<div class="big">${G.sc[0]} ${G.sc[0]===1?'zanahoria':'zanahorias'}</div><p>Aguantaste ${tm} en ${WD.name} · récord: ${store.get(bestKey(),0)}</p>`}
     else if(G.kind==='coop'){h='Fin de la partida';p=`<div class="big">${total()} zanahorias</div><p>${tm} juntos en ${WD.name} · ${esc(B[0].nm)}: ${G.sc[0]} · ${esc(B[1].nm)}: ${G.sc[1]} · récord: ${store.get(bestKey(),0)}</p>`}
     else{const w=G.sc[0]===G.sc[1]?-1:G.sc[0]>G.sc[1]?0:1;h=w<0?'¡Empate!':'¡Gana '+esc(B[w].nm)+'!';p=`<div class="big">${G.sc[0]} – ${G.sc[1]}</div><p>${esc(B[0].nm)} contra ${esc(B[1].nm)} · ${WD.name} · ${tm}</p>`}
     const can=!!contPlan(),map=G.net&&(NET.role==='h'||NET.mapChange);
@@ -1179,7 +1366,7 @@ function packB(b,now){
 }
 // The other bunny is drawn from a small buffer of its recent positions, slightly in the past, so uneven message arrival
 // (normal on the internet) still gives smooth movement. Samples carry the sender's clock (index 9); the delay adapts to the jitter.
-function applyB(b,a,now,snap=false){if(!Array.isArray(a))return;const x=clamp(num(a[0]),0,320),y=clamp(num(a[1]),-40,260),m0=clamp(num(a[4])|0,0,2),m=m0===2&&b.saveT&&now-b.saveT<1.5?0:m0;
+function applyB(b,a,now,snap=false){if(!Array.isArray(a))return;const tw=towerOn(),x=clamp(num(a[0]),0,320),y=tw?clamp(num(a[1]),-1e7,1e7):clamp(num(a[1]),-40,260),m0=clamp(num(a[4])|0,0,2),m=m0===2&&b.saveT&&now-b.saveT<1.5?0:m0;
   const jump=snap||b.tx===null||m!==b.rm||Math.hypot(x-b.tx,y-b.ty)>60;
   if(jump){b.x=x;b.y=y;b.buf=[]}
   b.tx=x;b.ty=y;b.sampleAt=now;b.netVx=clamp(num(a[7]),-230,230);b.netVy=clamp(num(a[8]),-500,550);
@@ -1204,8 +1391,8 @@ function stepRemoteB(b,dt,now){
     else{let i=buf.length-2;while(i>0&&buf[i].t>rt)i--;const p=buf[i],q=buf[i+1],u=(rt-p.t)/(q.t-p.t||1);x=p.x+(q.x-p.x)*u;y=p.y+(q.y-p.y)*u;shown=u<.5?p:q}
     // facing and animation frame follow the delayed position, not the newest message
     if(b.mode===0){b.f=shown.f;b.st=shown.st}
-    x=clamp(x,0,320);y=Math.min(y,GY);
-  }else if(b.mode===0){const ahead=Math.min(now-b.sampleAt,.065);x=clamp(b.tx+b.netVx*ahead,AL+5,AR-5);y=clamp(b.ty+b.netVy*ahead,14,GY)}
+    x=clamp(x,0,320);if(!towerOn())y=Math.min(y,GY);
+  }else if(b.mode===0){const ahead=Math.min(now-b.sampleAt,.065);x=clamp(b.tx+b.netVx*ahead,AL+5,AR-5);y=b.ty+b.netVy*ahead;if(!towerOn())y=clamp(y,14,GY)}
   const k=1-Math.exp(-dt*(buf&&buf.length?45:28));
   b.x+=(x-b.x)*k;b.y+=(y-b.y)*k;b.an+=dt;
 }
@@ -1220,7 +1407,7 @@ function stepGuestClock(dt,now){
   G.gt+=dt*rate*clamp(1+err*2,.9,1.1);
 }
 function packW(){const lob=G.ph==='lobby';return{wd:WORLDS.indexOf(WD),bk:BANK,mg:NET.mg||0,ph:G.ph,k:lob?NET.kind:G.kind,q:G.q,cn:G.cn,cp:G.cp,mapChange:true,shop:roundShop(),next:NET.next?.action||'',gt:r2(G.gt),s:G.sc,c:G.car?[G.car.id,G.car.x,G.car.y]:0,g:G.gd?[G.gd.id,G.gd.x,G.gd.y,r2(G.gd.u)]:0,
-  h:G.hz.map(h=>[h.id,h.k,r2(h.t0),r2(h.a),r2(h.b),r2(h.c),r2(h.d)])}}
+  h:G.hz.map(h=>[h.id,h.k,r2(h.t0),r2(h.a),r2(h.b),r2(h.c),r2(h.d)]),...(towerOn()&&!lob?{tw:twPack()}:{})}}
 function applyW(w,now){if(!w||typeof w!=='object')return;const prev=G.ph,ph=['lobby','play','over'].includes(w.ph)?w.ph:'lobby';G.kind=w.k==='vs'?'vs':'coop';setWorld(WORLDS[clamp(Math.floor(num(w.wd)),0,WORLDS.length-1)]);
   if(w.mg&&w.mg===NET.tk&&typeof w.bk==='number'&&(w.bk!==BANK||PEND)){bankSet(w.bk);PEND=0;store.set('pc-pend',0)}
   const cn=num(w.cn),sameRound=num(w.q)===G.q;
@@ -1238,8 +1425,9 @@ function applyW(w,now){if(!w||typeof w!=='object')return;const prev=G.ph,ph=['lo
     NET.mapPending=false;
     NET.rqAt=NET.rq;
   }else if(ph==='over'&&!contPlan())NET.ctPending=false;
-  if(!sameRound&&ph!=='lobby'){G.q=num(w.q);G.cn=cn;G.banked=[0,0];G.reward=[];if(ph==='play'){resetB(B[1]);NET.cl=[0,0];parts=[];pops=[]}}
+  if(!sameRound&&ph!=='lobby'){G.q=num(w.q);G.cn=cn;G.banked=[0,0];G.reward=[];if(ph==='play'){resetB(B[1]);NET.cl=[0,0];NET.tc=[];NET.tp=[];parts=[];pops=[]}}
   else if(cn!==G.cn&&ph==='play'){if(cn===G.cn+1&&num(w.cp)===1&&NET.paidCn!==cn){NET.paidCn=cn;void PCArcade.spend(0,contCost(G.cn))}G.cn=cn;reviveB(B[1]);pops.push({x:160,y:90,s:'+',t:1});sfx('rev');PCMusic.cont(ac(),musOn)}
+  if(!WD.vertical||ph==='lobby')TW=null;else twApply(w.tw,ph,!sameRound);
   G.ph=ph;G.sc=[0,1].map(i=>clamp(Math.floor(num(w.s?.[i])),0,1e7));
   // keep showing our own carrot until the host's score includes it (or it turns out the host took it first)
   if(NET.claim){if(ph!=='play'||!sameRound||G.sc[1]>=NET.claim.to||now-NET.claim.at>1.2)NET.claim=null;else G.sc[1]=NET.claim.to}
@@ -1282,7 +1470,8 @@ function netIn(now){const gap=NET.tIn?clamp(now-NET.tIn,0,.25):0;NET.tIn=now;con
         refreshRoundOptions();
         if(G.ph==='play'&&cur()&&Array.isArray(pr.cl)){
           if(G.car&&pr.cl[0]===G.car.id){award(1,1,G.car.x,G.car.y-6);burst(G.car.x,G.car.y,'#f28c28',8);spawnCarrot()}
-          if(G.gd&&pr.cl[1]===G.gd.id){award(1,3,G.gd.x,G.gd.y-6);burst(G.gd.x,G.gd.y,'#ffd23f',14);G.gd=null;G.ng=G.gt+rand(12,20)}}}
+          if(G.gd&&pr.cl[1]===G.gd.id){award(1,3,G.gd.x,G.gd.y-6);burst(G.gd.x,G.gd.y,'#ffd23f',14);G.gd=null;G.ng=G.gt+rand(12,20)}}
+        if(G.ph==='play'&&cur()&&towerOn())twGuestInput(pr)}
       B[1].gone=0;B[1].mode=cur()?B[1].rm:0}
     else if(NET.gp){NET.miss+=gap;if(NET.miss>3){toast((B[1].nm||'El invitado')+' se ha ido');NET.gp=null;NET.lastPr=null;NET.lastRq=null;NET.lastCt=null;NET.lastMr=null;NET.mg=0;NET.next=null;NET.otherShopping=false;refreshRoundOptions();B[1].gone=1;B[1].mode=1;refreshLobby()}else B[1].mode=cur()?B[1].rm:0}
     else if(B[1].act){B[1].mode=1;B[1].gone=1}}
@@ -1297,7 +1486,7 @@ function netOut(now){
   // Carry at most half an interval so rounding to a display frame doesn't drop a send every other frame.
   NET.nextSend=Math.max(now-1/60,NET.nextSend||now)+1/30;
   let p;
-  if(NET.role==='h')p={r:'h',nm:myName(),b:packB(B[0],now),w:packW(),sv:NET.sv||0};else p={r:'g',nm:myName(),b:packB(B[1],now),cl:NET.cl,rq:NET.rq,mr:NET.mr||0,q:G.q,sv:NET.sv||0,ct:NET.ct||0,cw:NET.cw||0,cn:G.cn,shop:roundShop(),ready:guestReady()?NET.nextAction:'',bk:BANK,pd:PEND,tk:NET.tk};
+  if(NET.role==='h')p={r:'h',nm:myName(),b:packB(B[0],now),w:packW(),sv:NET.sv||0};else p={r:'g',nm:myName(),b:packB(B[1],now),cl:NET.cl,...(towerOn()?{tc:NET.tc||[],tp:NET.tp||[]}:{}),rq:NET.rq,mr:NET.mr||0,q:G.q,sv:NET.sv||0,ct:NET.ct||0,cw:NET.cw||0,cn:G.cn,shop:roundShop(),ready:guestReady()?NET.nextAction:'',bk:BANK,pd:PEND,tk:NET.tk};
   NET.sent=now;NET.nr.presence(p).catch(()=>{})}
 addEventListener('pagehide',leaveNet);
 
@@ -1337,6 +1526,6 @@ function frame(t){runFrame(t);requestAnimationFrame(frame)}
 (function(){let w=null;const onTick=()=>{if(document.hidden&&G.net&&!story.active)runFrame(performance.now(),false)};
   try{w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'],{type:'text/javascript'})));w.onmessage=onTick}
   catch{setInterval(onTick,33)}})();
-if(PCNet.debug)window.__PC={get world(){return WD.id},setWorld:id=>setWorld(worldOf(id)),G,get story(){return story.run},get B(){return B},die,addHz,hzPos,hits,restart,get NET(){return NET},get BANK(){return BANK}};
+if(PCNet.debug)window.__PC={get world(){return WD.id},setWorld:id=>setWorld(worldOf(id)),G,get story(){return story.run},get B(){return B},die,addHz,hzPos,hits,restart,get TW(){return TW},get NET(){return NET},get BANK(){return BANK}};
 setWorld(pickedWorld());prewarm(WD);PCNet.getRoom();show('menu');requestAnimationFrame(frame);
 }
