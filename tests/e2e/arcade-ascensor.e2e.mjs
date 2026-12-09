@@ -52,9 +52,11 @@ try {
   await page.keyboard.down('ArrowUp');
   await page.waitForTimeout(250);
   await page.keyboard.up('ArrowUp');
-  await page.waitForFunction(() => { const { G, B } = window.__PC; return B[0].on && B[0].y === 128 && G.fl[0] >= 1 }, null, { timeout: 2000 });
-  assert.match(await page.innerText('#scrhud'), /Planta\s*1/i);
-  step('se salta a la plataforma de encima y cuenta la planta');
+  // Según la semilla, el salto se queda en la planta 1 o atraviesa hasta la 2 si su plataforma queda encima.
+  await page.waitForFunction(() => { const { G, B } = window.__PC; return B[0].on && B[0].y < 152 && G.fl[0] >= 1 }, null, { timeout: 2000 });
+  const landed = await page.evaluate(() => window.__PC.G.fl[0]);
+  assert.match(await page.innerText('#scrhud'), new RegExp('Planta\\s*' + landed, 'i'));
+  step('se salta a una plataforma de encima y cuenta la planta (' + landed + ')');
 
   // Muelle: impulso fuerte hacia arriba.
   await page.evaluate(() => {
