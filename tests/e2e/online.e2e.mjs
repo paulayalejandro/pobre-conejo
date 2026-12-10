@@ -367,7 +367,7 @@ try {
   await A.evaluate(() => { window.__PC.G.sc[0] = 122; });
   const lunarOrder = [10, 17, 10, 18, 17, 10, 19, 17, 10, 18, 17, 19];
   await B.waitForFunction(count => window.__PC.G.hz.filter(h => h.k !== 9).length === count, lunarOrder.length);
-  await checkSpawns([17, 18, 19]);
+  await checkSpawns([10, 17, 18, 19]);
   for (const page of [A, B]) {
     const result = await page.evaluate(() => {
       const { G, hzPos, hits } = window.__PC;
@@ -390,6 +390,41 @@ try {
   }
   await B.waitForFunction(() => window.__PC.G.gt - window.__PC.G.hz.find(h => h.k === 18).t0 > 3.3);
   step('los tres obstáculos de Luna avisan y funcionan en los dos navegadores');
+
+  const laserIds = await A.evaluate(() => {
+    const { G, addHz } = window.__PC, random = Math.random;
+    try {
+      return [0, .999].map(sample => {
+        Math.random = () => sample;
+        addHz(10);
+        return G.hz.at(-1).id;
+      });
+    } finally {
+      Math.random = random;
+    }
+  });
+  await B.waitForFunction(ids => ids.every(id => window.__PC.G.hz.some(h => h.id === id)), laserIds);
+  for (const page of [A, B]) {
+    const layouts = await page.evaluate(ids => {
+      const { G, hzPos, hits } = window.__PC;
+      return ids.map(id => {
+        const laser = G.hz.find(h => h.id === id);
+        const { a, b, c, t0 } = laser;
+        const warning = hzPos(laser, t0 + 1 + c - 1.5);
+        const fire = hzPos(laser, t0 + 1 + c - .6);
+        const onBeam = b ? { x: a, y: 120 } : { x: 160, y: a + 5 };
+        const offBeam = b ? { x: a + 12, y: 120 } : { x: 160, y: a - 12 };
+        return [b, warning.ch && !hits(onBeam, laser, warning),
+          hits(onBeam, laser, fire), !hits(offBeam, laser, fire)];
+      });
+    }, laserIds);
+    assert.deepEqual(layouts, [[0, true, true, true], [1, true, true, true]]);
+    const gates = await page.evaluate(() => window.__PC.G.hz.filter(h => h.k === 18).map(h => [h.d, h.b]));
+    assert.equal(gates.length, 2);
+    assert.notEqual(gates[0][0], gates[1][0]);
+    assert.notEqual(gates[0][1], gates[1][1]);
+  }
+  step('los láseres avisan y golpean en ambos ejes, y las compuertas varían el lado y el hueco');
 
   await B.close();
   await A.waitForFunction(() => /se ha ido/.test(document.querySelector('#toast').textContent), null, { timeout: 8000 });
