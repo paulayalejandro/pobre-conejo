@@ -101,7 +101,7 @@ Todos avisan antes: flechas con un triángulo rojo arriba (0,6 s), el resto con 
 | 7 | Bola de nieve (Nieve) | `a` x inicial, `c` velocidad | Rueda dando botes por el suelo; crece de radio 6 a 10 en 32 s. |
 | 8 | Ventisca (Nieve) | `a` sentido, `c` periodo | No mata: cada `c` s sopla 3 s y empuja a los conejos 62 px/s; avisa 1,2 s antes con flechas en el lado del que viene. |
 | 9 | Meteorito (Luna) | `a` x de salida arriba, `b` x de impacto | Sustituye a las flechas en la Luna (mismo ritmo y límite). Avisa 1 s con una línea ámbar y una marca de impacto, que siguen señalando el tramo por recorrer durante la caída de 1,25 s. |
-| 10 | Láser (Luna) | `a` altura, `c` periodo | Cruza la arena entera durante 0,7 s; parpadea 1 s antes. Alturas pensadas para dar a quien está de pie: suelo, 94, 116 y 64. |
+| 10 | Láser (Luna) | `a` altura o columna, `b` orientación (0 horizontal, 1 vertical), `c` periodo | Elige al azar una orientación con carriles libres y un carril de esa orientación. La línea discontinua avisa 1 s antes del disparo de 0,7 s. |
 | 11 | Respiradero (Fábrica) | `a` centro de la rejilla | Las luces y los hilos de vapor avisan de una columna de hasta 48 px. Ciclo de 4,6 s y una rejilla por hueco. |
 | 12 | Cinta electrificada (Fábrica) | `a` centro de la cinta, `b` altura de la plataforma | Las luces ámbar marcan el tramo de 32 px que se electrifica durante 0,65 s. Se esquiva saltando. Ciclo de 5,2 s y un tramo por cinta. |
 | 13 | Pinza robótica (Fábrica) | `a` centro del raíl, `b` altura de trabajo, `d` sentido (±1) | Marca su recorrido, baja, barre 48 px y vuelve arriba. La pinza golpea durante la bajada, el barrido y la subida. Ciclo de 6,4 s y una pinza por raíl. |
@@ -109,7 +109,7 @@ Todos avisan antes: flechas con un triángulo rojo arriba (0,6 s), el resto con 
 | 15 | Onda de escarcha (Nieve) | `a,b` centro del cristal | El cristal se ilumina y emite un marco cuadrado que se expande. El daño se limita a su borde. Ciclo de 6,8 s. |
 | 16 | Alud (Nieve) | `d` sentido (±1) | Una cornisa nevada marca la trayectoria. La masa cae en diagonal hacia el centro y se deshace al tocar el suelo. Ciclo de 8,2 s y un alud por ladera. |
 | 17 | Pozo gravitatorio (Luna) | `a,b` centro | Los puntos anuncian un campo de 40 px de radio que atrae al conejo horizontalmente. Solo el núcleo activo hace daño. Ciclo de 5,8 s. |
-| 18 | Compuerta orbital (Luna) | `b` centro del hueco, `d` sentido (±1) | Las luces laterales marcan el hueco de 48 px antes de que la compuerta cruce la arena. Ciclo de 9,4 s. |
+| 18 | Compuerta orbital (Luna) | `b` centro del hueco, `d` sentido (±1) | Sortea el lado libre y una de cinco alturas disponibles para el hueco de 48 px. Las luces marcan el hueco y el sentido antes del cruce. Ciclo de 9,4 s. |
 | 19 | Sonda de fase (Luna) | `c` primera parada (0–2), `d` recorrido normal o reflejado (±1) | Marca su próxima aparición, materializa un pulso durante 0,52 s y se desplaza a la siguiente de tres posiciones. Cada parada dura 2,5 s. |
 
 Para los tipos 11–19, `addHz` elige al azar entre las ubicaciones libres compatibles con el escenario. Según el tipo, también varía el sentido, la altura del hueco o la primera parada. En online solo el anfitrión elige y publica los parámetros en `h`; los dos navegadores simulan los mismos ciclos.
