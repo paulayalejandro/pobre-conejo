@@ -339,7 +339,7 @@ function addHz(k){const n=level(),h={id:G.id++,k,t0:G.gt,a:0,b:0,c:0,d:0};
       !active.some(z=>z.b===orientation&&z.a===lane)));
     const orientation=randomItem([0,1].filter(axis=>free[axis].length));
     if(orientation===undefined)return;
-    h.a=randomItem(free[orientation]);h.b=orientation;h.c=rand(4.6,5.6);
+    h.a=randomItem(free[orientation]);h.b=orientation;h.c=r2(rand(4.6,5.6));
   }
   else if(k===11){
     const side=randomItem([-1,1].filter(d=>!G.hz.some(z=>z.k===11&&Math.sign(z.a-160)===d)));
