@@ -478,3 +478,65 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
 }
 .scrhud .bx.fl{font-size:1.35em;padding:.3em .6em}
 .scrhud .bx.fl b{font-weight:inherit;color:#ffd23f}
+
+/* Estanterías de Arcade */
+.shelves{display:grid;grid-template-columns:1fr minmax(94px,21%);gap:5px;margin:0 auto 10px}
+.shelves>div,.rounds{display:flex;align-items:center;gap:4px}
+.shelves>div strong{color:#b4d8c6;flex:0 0 84px;font-size:13px;text-align:left}
+.ov .shelves button,.ov .rounds button{min-height:44px;padding:4px;flex:1;background:#16392f;border:2px solid #426e59;border-radius:9px;color:#e4faeb;font-size:clamp(12px,1.65cqw,16px);font-weight:800;box-shadow:none}
+.ov .shelves>button{grid-area:1/2/3/3;background:#4b3269;border-color:#946aca;color:#ffdd7d}
+.ov .shelves button:is(:hover,[aria-pressed=true]),.ov .rounds button:is(:hover,[aria-pressed=true]){color:#302314;background:#ffd86c;border-color:#fff1b8}
+.ov .world-picker .world-grid{max-width:100%;margin:auto}
+.ov .world-picker .world-grid:has(>:only-child){max-width:155px}
+.ov .world-grid .world-card{align-content:start;min-width:0}
+.ov .world-grid .world-card strong{font-size:clamp(12px,1.65cqw,16px);overflow-wrap:anywhere;line-height:1.15}
+.ov .world-desc b{color:#ffdc76}
+.ov .world-desc{line-height:1.35;margin:7px auto}
+.ov .world-grid .world-card img{image-rendering:pixelated}
+.podium{display:grid;gap:5px}
+@container(max-width:600px){
+ .shelves{grid-template-columns:minmax(0,1fr)}
+ .ov .shelves>button{grid-area:auto}
+ .shelves>div strong{display:none}
+ .ov .shelves button{font-size:12px;padding:3px}
+ .ov .world-picker .world-grid{grid-template-columns:repeat(auto-fit,minmax(min(88px,29%),1fr))}
+}
+@media (orientation:landscape) and (max-height:540px){
+ .shelves>div strong{display:none}
+ .ov .shelves button{font-size:12px;padding:2px}
+}
+@media (prefers-reduced-motion:no-preference){
+ .podium div{animation:rank-in .4s ease-out both}
+ .podium div:nth-child(2){animation-delay:.1s}
+ .podium div:nth-child(3){animation-delay:.2s}
+ .podium div:nth-child(4){animation-delay:.3s}
+ @keyframes rank-in{from{transform:translateY(7px);opacity:0}}
+}
+@container(min-width:650px){
+ .ov:has(.arcade-menu){padding:12px}
+ .ov .main-menu.arcade-menu{grid-template-columns:1fr 2fr;grid-template-areas:"t s" "w w" "o o" "f f";gap:10px}
+ .arcade-menu .menu-title{grid-area:t;justify-content:start}
+ .card .arcade-menu .menu-title h2{font-size:34px}
+ .arcade-menu .world-picker{grid-area:w}
+ .arcade-menu .world-picker legend{position:absolute;clip-path:inset(50%)}
+ .arcade-menu .arcade-wallets{grid-area:s}
+ .arcade-menu .menu-options{grid-area:o;grid-template-columns:repeat(auto-fit,minmax(156px,1fr));gap:7px}
+ .arcade-menu .menu-foot{grid-area:f}
+ .arcade-menu .menu-option-copy span,.arcade-menu .menu-arrow{display:none}
+ .ov .arcade-menu .menu-option{min-height:53px;padding:5px;gap:6px}
+ .arcade-menu .menu-icon{width:32px;height:32px}
+ .arcade-menu .menu-option-copy strong{font-size:15px}
+ .ov .world-picker .world-grid:has(>:only-child){max-width:126px}
+ .ov .world-grid .world-card img{aspect-ratio:2.35/1}
+}
+.ov .arcade-menu .menu-option:is([data-a="solo"],[data-a="local"]:first-child){color:#35210f;background:#ffdd85;border-color:#fff1b8}
+.ov .arcade-menu .menu-option:is([data-a="solo"],[data-a="local"]:first-child) .menu-option-copy span{color:#51351c}
+@media (orientation:portrait) and (max-width:760px){
+ .scr:has(.arcade-menu),.scr:has(.room .shelves){min-height:clamp(335px,calc(100dvh - 118px),780px)}
+ .ov .arcade-menu .menu-option-copy span{display:none}
+ .ov .arcade-menu .menu-option{flex-direction:row;align-items:center}
+ .arcade-menu .world-grid:has(>:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ov .world-grid .world-card img{aspect-ratio:2.4/1}
+ .arcade-menu .arcade-wallets{grid-row:4}
+ .ov .shelves>button{min-height:44px}
+}

@@ -77,6 +77,24 @@ Los mapas editables están en [`public/js/levels.js`](public/js/levels.js). La l
 
 En pantallas táctiles aparecen botones debajo del juego. Arriba a la derecha hay botones para activar o desactivar la música y los efectos por separado.
 
+## Arcade · 15 mundos y 18 minijuegos
+
+Elige una categoría, pulsa una tarjeta y lee el objetivo debajo. La ficha muestra cuántas personas pueden jugar. Para dos jugadores en el mismo ordenador usa WASD y las flechas. En los minijuegos, ↓ o S también sirve para acciones como excavar, cultivar o cambiar de dimensión.
+
+| Categoría | Qué puedes elegir |
+|---|---|
+| Clásicos | Bosque, Fábrica, Nieve, Luna y El Ascensor |
+| Aventura | El Volcán, El Abismo, Mansión Encantada, El Desierto y Bosque de Setas |
+| Fantasía | Ciudad Neón, Reino de Azúcar, Torre del Tiempo, El Vacío y El Cielo |
+| Rivales | El ladrón de zanahorias, El rey de la colina, El último huevo, La gran cosecha y Guerra de pintura |
+| Desafíos | ¡Que viene la ola!, Suelo de cristal, Al centro de la Tierra, Mutación y Ecos del pasado |
+| En equipo | El gusano gigante, Apagón, Conejos orbitales y Cazajefes |
+| Ingenio | El reflejo, Conejos encadenados, La madriguera infinita y El eclipse |
+
+En **Fiesta Conejil** elige 5, 10 o 15 rondas para 2–4 personas. Las pruebas se sortean sin repetir y duran como máximo 35 segundos. Cazajefes elige un jefe al azar para la fiesta. En una partida independiente se lucha contra los seis. Las pruebas competitivas otorgan 5, 3, 2 y 1 puntos por posición. Si superáis una prueba cooperativa, todos ganáis 5. La última ronda puntúa doble. El podio incluye las victorias y los saltos de cada jugador.
+
+En los minijuegos puedes volver a jugar o cambiar de prueba al terminar. Cada jugador recibe una zanahoria por punto, hasta 50 por partida. En los mundos se mantienen las continuaciones habituales. Para jugar por internet, todos debéis abrir la misma versión en un servidor con el relé de salas.
+
 ## Banco común de zanahorias y seguir partida
 
 Las partidas fuera de Historia están en **Arcade**. Al terminar una partida, cada jugador guarda en su perfil las zanahorias que ha recogido. Si jugáis dos en el mismo ordenador, cada puesto tiene su propio perfil. En solitario y online se usa el perfil Jugador 1 de este navegador.
@@ -140,6 +158,8 @@ public/            el juego (se sirve tal cual)
   styles.css       estilos
   js/net.js        transportes de red (artefacto de Claude, WebSocket propio, local)
   js/worlds.js     mundos del Arcade y sus escenarios
+  js/arcade-islands.js   escenarios de Aventura y Fantasía
+  js/arcade-party.js     minijuegos, jefes y Fiesta Conejil
   js/tower.js      El Ascensor: generación de la torre, trampas y taladro (sin dibujo)
   js/game.js       motor, dibujo, interfaz y sincronización online
   favicon.svg
