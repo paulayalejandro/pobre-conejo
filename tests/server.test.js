@@ -102,3 +102,21 @@ wsTest('rejects bad room names and oversized presence', async () => {
   assert.match((await a.next(m => m.t === 'error')).message, /too big/);
   a.ws.close();
 });
+
+wsTest('limits Arcade rooms to four players and reuses a vacated place', async () => {
+  const clients = Array.from({ length: 5 }, client);
+  try {
+    await Promise.all(clients.map(c => c.opened));
+    const join = async c => {
+      c.send({ t: 'join', room: 'pobre-abcd' });
+      return c.next(m => m.t === 'welcome' || m.t === 'error');
+    };
+    for (let i=0; i<4; i++) assert.equal((await join(clients[i])).peers.length, i);
+    assert.equal((await join(clients[4])).code, 'limit_reached');
+    clients[2].ws.close();
+    await clients[0].next(m => m.t === 'left');
+    assert.equal((await join(clients[4])).peers.length, 3);
+  } finally {
+    for (const c of clients) c.ws.close();
+  }
+});

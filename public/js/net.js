@@ -103,7 +103,7 @@
                 if (!ready) { ready = true; clearTimeout(timer); resolve(named.api); }
               } else if (m.t === 'presence') named.setOther(String(m.peer), m.p);
               else if (m.t === 'left') named.removeOther(String(m.peer));
-              else if (m.t === 'error' && !ready) { clearTimeout(timer); left = true; reject(err(m.code || 'upstream_error', m.message || 'server error')); }
+              else if (m.t === 'error' && !ready) { clearTimeout(timer); left = true; ws.close(); reject(err(m.code || 'upstream_error', m.message || 'server error')); }
             };
             ws.onclose = () => {
               named.clearOthers();

@@ -32,8 +32,13 @@ const BUN_BODY=[[".twwwwwwwwwws.","ttwwwwwwwwws..","wwwwwwwwwwss..",".swwwwwwwss
   [".twwwwwwwwwws.","ttwwwwwwwwws..","wwwwwwwwwwss..","..swwwwwwss...",".sss.....ss..."],
   [".twwwwwwwwwws.","ttwwwwwwwwws..","swwwwwwwwwss..","ss.swwwwss....","s.......ss...."]];
 function bunnySet(w,s,p,t){const pal={w,s,p,t,k:'#1b1530',n:'#ff6f91'};const r=BUN_BODY.map(b=>pixmap(BUN_HEAD.concat(b),pal));return{r,l:r.map(flip)}}
-const COL=[{b:'#ffffff',s:'#c6cbe2',c:'#ffffff',a:'#ff4d5e'},{b:'#f4b860',s:'#c27e34',c:'#ffd28a',a:'#4fd6ff'}];
-const BS=[bunnySet('#ffffff','#c6cbe2','#ff9fb8','#ffffff'),bunnySet('#f4b860','#c27e34','#ff9fb8','#fff3dc')];
+const COL=[
+  {b:'#ffffff',s:'#c6cbe2',c:'#ffffff',a:'#ff4d5e'},
+  {b:'#f4b860',s:'#c27e34',c:'#ffd28a',a:'#4fd6ff'},
+  {b:'#74e6bd',s:'#3baf98',c:'#87ffcf',a:'#4df3a3'},
+  {b:'#caa2ff',s:'#9569ce',c:'#e1bcff',a:'#d69aff'}
+];
+const BS=COL.map(({b,s},i)=>bunnySet(b,s,'#ff9fb8',i===1?'#fff3dc':'#ffffff'));
 function carrot(o,hi,dk,l1,l2){return spr(15,15,R=>{const ax=1.5,ay=11.5,bx=8.5,by=4.5,L=Math.hypot(bx-ax,by-ay);
   for(let y=0;y<13;y++)for(let x=0;x<13;x++){const px=x+.5,py=y+.5,u=((px-ax)*(bx-ax)+(py-ay)*(by-ay))/L/L;if(u<0||u>1.05)continue;
     const qx=ax+(bx-ax)*u,qy=ay+(by-ay)*u,d=Math.hypot(px-qx,py-qy),r=.4+2.4*Math.min(1,u);if(d>r)continue;
@@ -170,7 +175,7 @@ function sfx(n){if(!sfxOn)return;if(n==='jump')tone('square',380,620,.08,.045);e
   else if(n==='hit')tone('sawtooth',300,50,.4,.09);else if(n==='rev'){tone('triangle',400,800,.1,.07);tone('triangle',600,1200,.12,.07,.1)}else if(n==='warn')tone('square',520,520,.07,.035);else if(n==='bub')tone('sine',300,700,.25,.06);else if(n==='spring')tone('square',260,980,.16,.05);else if(n==='crack')tone('sawtooth',220,110,.12,.05)}
 
 /* ---------- music: public/js/music.js (window.PCMusic): menu theme, songs per world that change with the carrots, danger filter and stings ---------- */
-function music(){const tw=towerOn()&&G.ph!=='menu'&&G.ph!=='lobby';PCMusic.update(AC,musOn,{scene:G.ph==='play'?'play':G.ph==='over'?'over':'menu',n:tw?twFloor():level(),danger:G.ph==='play'&&B.some(b=>b.act&&b.mode!==0),seed:G.q,
+function music(){const tw=towerOn()&&G.ph!=='menu'&&G.ph!=='lobby';PCMusic.update(AC,musOn,{scene:G.ph==='play'?'play':G.ph==='over'?'over':'menu',n:tw?twFloor():level(),danger:G.ph==='play'&&B.some(b=>present(b)&&b.mode!==0),seed:G.q,
   world:story.active?'':tw?TW.sec:G.ph==='play'||G.ph==='over'||['arcade','host','wait'].includes(ovState)?(WD.vertical?'':WD.id):''})}
 function sting(rec){PCMusic.end(ac(),musOn,rec)}
 
@@ -197,9 +202,19 @@ let NET=null,shake=0,parts=[],pops=[];
 const myName=()=>(NET&&NET.nm)||cleanName(store.get('pc-name',''))||'Conejo';
 function mkB(i){return{i,x:i?230:90,y:GY,vx:0,vy:0,f:i?-1:1,on:1,mode:0,rm:0,dt:0,inv:1.2,co:0,jb:0,held:0,drop:0,st:0,an:0,bvx:0,bvy:0,loc:0,act:0,set:'all',nm:'',tx:null,ty:null,gone:0}}
 let B=[mkB(0),mkB(1)];
-function resetB(b){Object.assign(b,{trail:[],x:B[1].act?(b.i?230:90):160,y:GY,vx:0,vy:0,f:b.i?-1:1,on:1,mode:0,rm:0,dt:0,inv:1.2,co:0,jb:0,drop:0,st:0,tx:null})}
+const MAX_PLAYERS=4;
+const multiplayer=()=>G.net||B[1].act;
+const present=b=>b.act&&!b.gone;
+const hasGuests=()=>B.some(b=>b.i>0&&present(b));
+const emptyScores=()=>B.map(()=>0);
+function resetB(b,inv=1.2){
+  const group=B.filter(present),n=group.length;
+  const x=n===1?160:n===2?(b.i?230:90):58+204*group.indexOf(b)/(n-1);
+  Object.assign(b,{trail:[],x,y:GY,vx:0,vy:0,f:x>160?-1:1,on:1,mode:0,rm:0,dt:0,inv,co:0,jb:0,drop:0,st:0,tx:null,buf:[],saveT:0,low:0,spring:false,plat:0});
+  if(inv===3&&towerOn())twPlace(b)
+}
 const auth=()=>!G.net||NET.role==='h';
-const total=()=>G.sc[0]+G.sc[1];
+const total=()=>G.sc.reduce((sum,n)=>sum+n,0);
 const platOf=b=>PL.findIndex(p=>Math.abs(p.y-b.y)<1.5&&b.x>p.x-4&&b.x<p.x+p.w+4);
 
 /* ---------- hazards (all positions are pure functions of game time, so both computers agree) ---------- */
@@ -422,9 +437,11 @@ function settleArcade(){
 }
 function loadArcadeSkins(){
   const profiles=PCArcade.read();
-  for(const b of B)if(b.act&&b.loc)b.skin=profiles[G.net?0:b.i].equipped;
+  for(const b of B)if(b.act&&b.loc){
+    b.skin=profiles[G.net?0:b.i].equipped;
+    if(G.net&&b.skin)warmBunny(arcadeSprite(b.skin))
+  }
 }
-function reviveB(b){Object.assign(b,{trail:[],x:B[1].act?(b.i?230:90):160,y:GY,vx:0,vy:0,on:1,mode:0,rm:0,dt:0,inv:3,co:0,jb:0,drop:0,st:0});if(towerOn())twPlace(b)}
 // What this computer would pay the next continue with: the richest local wallet that has enough, else the shared bank.
 function contPlan(){const cost=contCost(G.cn),pr=PCArcade.read(),one=G.net||!B[1].act;
   const slots=one?[0]:[0,1].sort((a,b)=>pr[b].balance-pr[a].balance);
@@ -433,36 +450,37 @@ function contPlan(){const cost=contCost(G.cn),pr=PCArcade.read(),one=G.net||!B[1
   return null}
 const contShort=()=>{const cost=contCost(G.cn),pr=PCArcade.read(),best=Math.max(pr[0].balance,G.net||!B[1].act?0:pr[1].balance,BANK);return Math.max(0,cost-best)};
 // Authoritative side (solo, same computer, or online host). payer: 0 this computer pays (wallet or bank),
-// 1 the online guest pays with its own wallet (charged on its side), 2 the guest pays with the shared bank.
+// Positive values identify the paying guest slot, -1 means the shared bank.
 function doContinue(payer){if(G.ph!=='over')return;const cost=contCost(G.cn);
   if(payer===0){const plan=contPlan();if(!plan)return;if(plan.src==='w')void PCArcade.spend(plan.slot,cost);else bankAdd(-cost)}
-  else if(payer===2){if(BANK<cost)return;bankAdd(-cost)}
+  else if(payer===-1){if(BANK<cost)return;bankAdd(-cost)}
   loadArcadeSkins();
   G.cn++;G.cp=payer;G.ph='play';G.endAt=0;G.hz=G.hz.filter(h=>h.k!==0&&h.k!==9);G.nt=G.gt+1.5;
   // continuing in El Ascensor: falling traps go and Barón Topo's drill backs off below the screen
   if(towerOn()){TW.s.hazards=TW.s.hazards.filter(h=>h.k==='spikes');TW.s.wallY=Math.max(TW.s.wallY,TW.cam+H+60)}
-  for(const b of B)if(b.act&&!b.gone){reviveB(b);b.tx=null}
+  for(const b of B)if(present(b))resetB(b,3);
   pops.push({x:160,y:(towerOn()?TW.cam:0)+90,s:'+',t:1});sfx('rev');PCMusic.cont(ac(),musOn);show(null)}
-function restart(){loadArcadeSkins();G.q++;G.cn=0;G.cp=0;G.banked=[0,0];G.reward=[];G.ph='play';G.gt=0;G.hz=[];G.lv=0;G.sc=[0,0];G.nt=1;G.ng=rand(10,16);G.gd=null;G.endAt=0;parts=[];pops=[];
+function restart(){discardDeparted();loadArcadeSkins();G.q++;G.cn=0;G.cp=0;G.banked=emptyScores();G.reward=[];G.ph='play';G.gt=0;G.hz=[];G.lv=0;G.sc=emptyScores();G.nt=1;G.ng=rand(10,16);G.gd=null;G.endAt=0;parts=[];pops=[];
   TW=null;if(WD.vertical)twStart(Math.floor(Math.random()*2147483646)+1);
-  for(const b of B)if(b.act)resetB(b);if(G.net&&NET.role==='h')B[1].gone=0;
+  for(const b of B)if(b.act)resetB(b);
   if(TW)G.car=null;else spawnCarrot();show(null)}
 let rotHint=0;const rotTip=()=>{if(!rotHint&&touchPad.matches&&matchMedia('(orientation:portrait) and (max-width:540px)').matches){rotHint=1;setTimeout(()=>toast('Gira el móvil para jugar en horizontal'),400)}};
 function start(kind,two){rotTip();leaveNet();setWorld(pickedWorld());G.kind=kind;B=[mkB(0),mkB(1)];B[0].act=1;B[0].loc=1;B[0].nm=two?'Jugador 1':myName();
   if(two){B[0].set='wasd';B[1].act=1;B[1].loc=1;B[1].set='arr';B[1].nm='Jugador 2'}restart()}
 const recKey=(mode,w=WD)=>'pc-best-'+mode+(w.id==='bosque'?'':'-'+w.id);
 const bestKey=()=>recKey(G.kind);
-const bestNow=()=>towerOn()?twFloor():G.kind==='vs'?Math.max(G.sc[0],G.sc[1]):total();
+const bestNow=()=>towerOn()?twFloor():G.kind==='vs'?Math.max(...G.sc):total();
 function gameOver(){G.ph='over';settleArcade();sting(saveBest());show('over')}
 function saveBest(){const v=bestNow(),r=v>+store.get(bestKey(),0);if(r)store.set(bestKey(),v);bestMemo={};G.rec=r&&v>0;return G.rec}
 let bestMemo={};const bestShown=()=>{const k=bestKey();if(bestMemo.k!==k)bestMemo={k,v:store.get(k,0)};return bestMemo.v};
-function claimScore(v){const to=G.sc[1]+v;NET.claim={to,at:performance.now()/1000};G.sc[1]=to}
+function claimScore(v){const to=G.sc[NET.me]+v;NET.claim={to,at:performance.now()/1000};G.sc[NET.me]=to}
 function award(i,v,x,y){G.sc[i]+=v;pops.push({x,y,s:'+'+v,t:.9})}
 function die(b){b.mode=1;b.rm=1;b.dt=0;b.vy=-260;b.vx=0;puff(b.x,b.y-6);burst(b.x,b.y-5,'#fff59d',8);if(b.loc)shake=.3;sfx('hit')}
 let puffs=[];function puff(x,y){for(let i=0;i<5;i++)puffs.push({x:x+rand(-6,6),y:y+rand(-5,5),r:rand(4,7),t:.7+rand(0,.2)})}
 function burst(x,y,c,n){for(let i=0;i<n;i++)parts.push({x,y,vx:rand(-80,80),vy:rand(-120,20),l:rand(.3,.7),c})}
-const partner=b=>B.find(o=>o!==b&&o.act&&!o.gone&&o.mode===0);
-const RESCUE=26;function freeB(b){Object.assign(b,{mode:0,rm:0,inv:1.6,vy:-220,vx:0,on:0});burst(b.x,b.y-6,'#bff3ff',16);pops.push({x:b.x,y:b.y-20,s:'+',t:.6});sfx('rev')}
+const RESCUE=26;
+const touchesBubble=(o,b)=>o!==b&&present(o)&&o.mode===0&&Math.hypot(o.x-b.x,o.y-b.y)<RESCUE;
+function freeB(b){Object.assign(b,{mode:0,rm:0,inv:1.6,vy:-220,vx:0,on:0});burst(b.x,b.y-6,'#bff3ff',16);pops.push({x:b.x,y:b.y-20,s:'+',t:.6});sfx('rev')}
 
 function moveB(b,dt,doubleJump=false,input=null){
   const read=k=>input?input[k]:down(b.set,k);
@@ -482,7 +500,7 @@ function stepB(b,dt){if(towerOn()){twStepB(b,dt);return}
   if(b.mode===2){const L=down(b.set,'l'),R=down(b.set,'r'),U=down(b.set,'j'),D=down(b.set,'d');
     b.bvx=clamp(b.bvx+(R-L)*100*dt,-42,42);b.bvy=clamp(b.bvy+(D-U)*100*dt,-42,42);b.x+=b.bvx*dt;b.y+=b.bvy*dt;b.an+=dt;
     if(b.x<AL+12){b.x=AL+12;b.bvx=Math.abs(b.bvx)}if(b.x>AR-12){b.x=AR-12;b.bvx=-Math.abs(b.bvx)}if(b.y<20){b.y=20;b.bvy=Math.abs(b.bvy)}if(b.y>GY-6){b.y=GY-6;b.bvy=-Math.abs(b.bvy)}
-    const o=partner(b);if(o&&Math.hypot(o.x-b.x,o.y-6-(b.y-6))<RESCUE)freeB(b);return}
+    if(B.some(o=>touchesBubble(o,b)))freeB(b);return}
   b.inv=Math.max(0,b.inv-dt);const D=moveB(b,dt);
   if(D&&b.on&&platOf(b)>0){b.drop=.2;b.on=0}b.drop-=dt;
   const P=phys(),pi=b.on?platOf(b):-1,push=(pi>=0&&PL[pi].cv||0)+horizontalPush(b);
@@ -509,7 +527,7 @@ function stepEffects(dt){
 let TW=null,TWP=null;
 const towerOn=()=>!!(TW&&WD.vertical);
 const twWorld=id=>worldOf(id)||WORLDS[0];
-const twFloor=()=>Math.max(G.fl[0],B[1].act?G.fl[1]:0);
+const twFloor=()=>Math.max(...G.fl);
 const twSecOf=y=>{try{const s=PCTower.section(PCTower.floorAt(y))||{};return{world:typeof s.world==='string'?s.world:s.world?.id||'bosque',phys:s.phys}}catch{return{world:'bosque',phys:null}}};
 const twPhys=sec=>({...(twWorld(sec.world).phys||WORLDS[0].phys),...(sec.phys||{})});
 const twGround=p=>p.y>=GY-.5&&p.w>=AR-AL-2;
@@ -517,12 +535,13 @@ const twPlat=id=>id?TW.s.platforms.find(p=>p.id===id&&!p.broken):null;
 function twStart(seed){
   const sec=twSecOf(GY);
   TW={seed,s:PCTower.create(seed),cam:0,hostCam:null,sec:sec.world,prev:null,fade:0,banner:null,v:0,sig:'',sendUntil:0,lastFull:0,took:new Set(),seen:new Set(),crumb:new Set(),boing:new Map(),drillX:160,dirt:0};
-  G.fl=[0,0];
+  G.fl=emptyScores();
 }
 // Put a bunny back on a platform in the lower part of the view (continues), so a continue gives no free floors.
 function twPlace(b){const want=TW.cam+H*.65;let best=null,bd=1e9;
   for(const p of TW.s.platforms){if(p.broken||p.y<TW.cam+30||p.y>TW.cam+H-30)continue;const d=Math.abs(p.y-want)+(p.kind==='normal'?0:40);if(d<bd){bd=d;best=p}}
-  if(best){b.x=clamp(best.x+best.w/2+(B[1].act?(b.i?6:-6):0),AL+5,AR-5);b.y=best.y;b.plat=best.id}else{b.x=160;b.y=TW.cam+90}
+  if(best){const group=B.filter(present),step=Math.min(12,(best.w-6)/Math.max(1,group.length-1));
+    b.x=clamp(best.x+best.w/2+(group.indexOf(b)-(group.length-1)/2)*step,AL+5,AR-5);b.y=best.y;b.plat=best.id}else{b.x=160;b.y=TW.cam+90}
   b.low=0;b.spring=false}
 const twSpikeW=h=>{const p=TW.s.platforms.find(p=>p.id===h.platformId);return p?p.w-4:14};
 // Hazards from tower.js: rock (falls, warned by a shadow), arrow (crosses sideways), spikes (on a platform). warn > 0 = still harmless.
@@ -540,7 +559,7 @@ function twStepB(b,dt){
     b.bvx=clamp(b.bvx+(R-L)*100*dt,-42,42);b.bvy=clamp(b.bvy+(D-U)*100*dt,-42,42);b.x+=b.bvx*dt;b.y+=b.bvy*dt;b.an+=dt;
     if(b.x<AL+12){b.x=AL+12;b.bvx=Math.abs(b.bvx)}if(b.x>AR-12){b.x=AR-12;b.bvx=-Math.abs(b.bvx)}
     if(b.y<top+20){b.y=top+20;b.bvy=Math.abs(b.bvy)}if(b.y>bot-34){b.y=bot-34;b.bvy=-Math.abs(b.bvy)}
-    const o=partner(b);if(o&&Math.hypot(o.x-b.x,o.y-6-(b.y-6))<RESCUE)freeB(b);return}
+    if(B.some(o=>touchesBubble(o,b)))freeB(b);return}
   b.inv=Math.max(0,b.inv-dt);
   const on=b.on?twPlat(b.plat):null,P=twPhys(twSecOf(b.y));
   if(on?.kind==='ice')Object.assign(P,{acc:430,air:Math.min(P.air,1000)});
@@ -595,14 +614,14 @@ function twPack(){const now=performance.now()/1000,o={sd:TW.seed,v:TW.v,cam:r1(T
 function twApply(t,ph,newRound){if(!t||typeof t!=='object'||!WD.vertical||ph==='lobby')return;const sd=num(t.sd)>>>0;
   if(!TW||TW.seed!==sd||newRound)twStart(sd);
   TW.hostCam=clamp(num(t.cam),-1e7,GY);
-  if(Array.isArray(t.fl))for(const i of[0,1])G.fl[i]=Math.max(G.fl[i],clamp(Math.floor(num(t.fl[i])),0,1e6));
+  if(Array.isArray(t.fl))for(const i of B.keys())G.fl[i]=Math.max(G.fl[i],clamp(Math.floor(num(t.fl[i])),0,1e6));
   if(typeof t.d==='string'&&t.d.length<7000){try{const s=PCTower.deserialize(t.d);if(s&&Array.isArray(s.platforms)){
       const lag=clamp(G.gt-num(t.gt),0,.25);if(lag>0){PCTower.step(s,lag,TW.cam);PCTower.updateThreat(s,lag,TW.cam)}TW.s=s;
     for(const id of NET.tc||[])if(!s.carrots.some(c=>c.id===id))NET.tc=NET.tc.filter(x=>x!==id)}}catch{}}}
 // host side: carrots claimed and fragile platforms stepped on by the guest
-function twGuestInput(pr){
+function twGuestInput(pr,i){
   for(const id of(Array.isArray(pr.tc)?pr.tc:[]).slice(-8)){if(TW.took.has(id))continue;TW.took.add(id);const c=TW.s.carrots.find(c=>c.id===id);
-    if(c){PCTower.takeCarrot(TW.s,id);award(1,1,c.x,c.y-6);burst(c.x,c.y,'#f28c28',8)}}
+    if(c){PCTower.takeCarrot(TW.s,id);award(i,1,c.x,c.y-6);burst(c.x,c.y,'#f28c28',8)}}
   for(const id of(Array.isArray(pr.tp)?pr.tp:[]).slice(-8)){const p=TW.s.platforms.find(p=>p.id===id);if(p&&!(p.timer>0)&&!p.broken)PCTower.touchPlatform(TW.s,id)}}
 
 /* drawing */
@@ -672,20 +691,22 @@ function twDraw(){const cam=Math.round(TW.cam);
   for(const p of TW.s.platforms)if(p.y>cam-10&&p.y<cam+H+10)twDrawPlat(p);
   for(const h of TW.s.hazards)if(h.k==='spikes')twDrawHz(h);
   const bob=Math.round(Math.sin(G.gt*5));for(const c of TW.s.carrots)if(c.y>cam-10&&c.y<cam+H+10&&!twClaimed(c.id))drawSprite(CAR,Math.round(c.x)-7,Math.round(c.y)-8+bob);
-  for(const b of B)drawB(b);
+  if(G.net)drawOnlinePlayers();else for(const b of B)drawB(b);
   for(const h of TW.s.hazards)if(h.k!=='spikes')twDrawHz(h);
   twDrawTopo();drawEffects();cx.restore();
   twWalls(TW.sec,1);if(TW.fade>0&&TW.prev)twWalls(TW.prev,TW.fade);
   twOverlay()}
 function tick(dt,now){
-  if(G.net)netIn(now);
   if(G.ph==='play'){
     const pg=G.gt;if(auth())G.gt+=dt;else stepGuestClock(dt,now);
     for(const h of G.hz)if(h.k!==0&&h.k!==9&&pg<h.t0+1&&G.gt>=h.t0&&Math.floor((G.gt-h.t0)*3)!==Math.floor((pg-h.t0)*3))sfx('warn');
     if(towerOn())twTick(dt,now);
-    for(const b of B){if(!b.act)continue;if(b.loc)stepB(b,dt);else stepRemoteB(b,dt,now)}
-    // online: the rescuer pops the partner's bubble on its own screen and tells the other side (presence field sv)
-    if(G.net)for(const b of B)if(b.loc&&b.act&&b.mode===0)for(const o of B)if(o!==b&&!o.loc&&o.act&&!o.gone&&o.mode===2&&Math.hypot(o.x-b.x,o.y-6-(b.y-6))<RESCUE&&now-(NET.svT||0)>.6){NET.sv=(NET.sv||0)+1;NET.svT=now;o.mode=0;o.rm=0;o.saveT=now;burst(o.x,o.y-6,'#bff3ff',16);sfx('rev')}
+    for(const b of B){if(!present(b))continue;if(b.loc)stepB(b,dt);else stepRemoteB(b,dt,now)}
+    // Each rescue has its own recipient, even when two bubbles overlap.
+    if(G.net)for(const o of B){
+      if(!present(o)||o.mode!==2||!touchesBubble(B[NET.me],o))continue;
+      NET.sv[o.i]++;o.mode=o.rm=0;o.saveT=now;burst(o.x,o.y-6,'#bff3ff',16);sfx('rev')
+    }
     if(auth()){const n=level();
       if(!towerOn()){const SC=WD.sched;while(G.lv<SC.length&&n>=SC[G.lv][0]){addHz(SC[G.lv][1]);G.lv++}
       if(G.lv>=SC.length&&n>=SC[SC.length-1][0]+12*(G.lv-SC.length+1)){addHz(WD.after[G.lv%2]);G.lv++}
@@ -693,9 +714,8 @@ function tick(dt,now){
       G.hz=G.hz.filter(h=>hzPos(h,G.gt)!==null);
       if(G.gd&&G.gt>G.gd.u){G.gd=null;G.ng=G.gt+rand(12,20)}
       if(!G.gd&&G.gt>G.ng){const s=spot(40);G.gd={id:G.id++,x:s.x,y:s.y,u:G.gt+4.5}}}
-      if(B.filter(b=>b.act).every(b=>b.mode!==0)){if(!G.endAt)G.endAt=G.gt+1.3;else if(G.gt>=G.endAt)gameOver()}else G.endAt=0}}
-  stepEffects(dt);
-  if(G.net)netOut(now)}
+      if(!B.some(b=>present(b)&&b.mode===0)){if(!G.endAt)G.endAt=G.gt+1.3;else if(G.gt>=G.endAt)gameOver()}else G.endAt=0}}
+  stepEffects(dt)}
 
 /* ---------- drawing ---------- */
 const blink=(t,f=10)=>Math.floor(t*f)%2===0;
@@ -970,7 +990,7 @@ function drawPhaseProbe(s){
 const sceneOf=w=>w.id==='bosque'?{bk:BK,fg:FG}:PCWorlds.paint(w);
 // Prepare the world's scenery and every hazard sprite at high resolution when the world is chosen,
 // so nothing is generated (canvas readback + Scale2x) in the middle of a game when a hazard first appears.
-function prewarm(w){const sc=sceneOf(w),imgs=[sc.bk,sc.fg,...(w.vertical?WORLDS.filter(o=>!o.vertical).flatMap(o=>[sceneOf(o).bk,sceneOf(o).fg]):[]),ARROW,BOLT,ICICLE,GEAR,METEOR,MINE.ice,MINE.rock,SAW,ANCH,LINK,CANNON,CANNON_L,CANNON_F,CANNON_FL,ballSpr(5,4),ballSpr(12,0),ballSpr(4,0)];
+function prewarm(w){const sc=sceneOf(w),imgs=[sc.bk,sc.fg,...(w.vertical?WORLDS.filter(o=>!o.vertical).flatMap(o=>[sceneOf(o).bk,sceneOf(o).fg]):[]),CAR,GOLD,ARROW,BOLT,ICICLE,GEAR,METEOR,MINE.ice,MINE.rock,SAW,ANCH,LINK,CANNON,CANNON_L,CANNON_F,CANNON_FL,ballSpr(5,4),ballSpr(12,0),ballSpr(4,0)];
   if(w.id==='nieve')imgs.push(ICE_MACE);
   for(let r=6;r<=10;r++)imgs.push(orb(r,PAL.snow));
   // Draw each sprite once (almost invisible, the next frame repaints everything) so the browser uploads it to the
@@ -984,8 +1004,8 @@ function arcadeSprite(id){
   const design=PCArcade.skin(id);
   if(!design)return null;
   if(!arcadeSprites.has(id)){
-    const { r }=bunnySet(design.fur,design.shade,design.accent,design.trim);
-    r.forEach(frame=>PCArcade.dress(frame,design));
+    const base=bunnySet(design.fur,design.shade,design.accent,design.trim);
+    const r=base.r.map((frame,i)=>PCArcade.dress(frame,design,i));
     arcadeSprites.set(id,{r,l:r.map(flip)});
   }
   return arcadeSprites.get(id);
@@ -995,18 +1015,22 @@ function arcadePreview(id,slot){
   if(!arcadePreviews.has(key))arcadePreviews.set(key,(arcadeSprite(id)||BS[slot]).r[0].toDataURL());
   return arcadePreviews.get(key);
 }
-function drawArcadeTrail(b){
-  const design=PCArcade.skin(b.skin);
+function drawArcadeTrail(b,design){
   if(!design?.trail||reducedMotion.matches)return;
   const x=b.x,y=b.y-6;
+  const duration=design.world ? (design.tail==='comet' ? .72 : .5) : .25;
   const samples=b.trail??=[];
   const last=samples.at(-1);
   if(last&&(G.gt<last.t||Math.hypot(x-last.x,y-last.y)>45))samples.length=0;
-  if(!samples.length||G.gt-samples.at(-1).t>=.045)samples.push({x,y,t:G.gt});
-  while(samples.length>6||G.gt-samples[0].t>.25)samples.shift();
+  if(!samples.length||G.gt-samples.at(-1).t>=.045)samples.push({x,y,t:G.gt,index:(last?.index??0)+1});
+  while(samples.length>1&&(samples.length>16||G.gt-samples[0].t>duration))samples.shift();
   for(const point of samples){
     const age=G.gt-point.t;
     if(age<.04||Math.hypot(x-point.x,y-point.y)<5)continue;
+    if(design.world){
+      PCWorldSkins.trailPoint(cx,design,point.x,point.y,age/duration,point.index);
+      continue
+    }
     cx.globalAlpha=(1-age/.26)*.85;
     cx.fillStyle=age<.13?design.accent:design.trim;
     const size=age<.13?3:2;
@@ -1023,13 +1047,43 @@ function drawArcadeTrail(b){
   }
   cx.globalAlpha=1;
 }
-function drawB(b){if(!b.act||b.gone)return;const s=arcadeSprite(b.skin)||BS[b.i],fr=b.st===1?(Math.floor(b.an*12)%2?1:0):b.st,img=(b.f>0?s.r:s.l)[fr];const x=Math.round(b.x)-8,y=Math.round(b.y)-16;
-  if(b.mode===1){if(b.y>(towerOn()?TW.cam:0)+200)return;cx.save();cx.translate(x+8,y+8);cx.scale(1,-1);drawSprite(img,-8,-8);cx.restore();return}
-  if(b.mode===2){const bx=Math.round(b.x),by=Math.round(b.y-6+Math.sin(b.an*3)*1.5);drawSprite(s.r[0],bx-8,by-9);
+function drawB(b){if(!b.act||b.gone)return;const s=arcadeSprite(b.skin)||BS[b.i],fr=b.st===1?(Math.floor(b.an*12)%2?1:0):b.st,img=(b.f>0?s.r:s.l)[fr];const x=Math.round(b.x)-img.width/2,y=Math.round(b.y)-img.height+1;
+  if(b.mode===1){if(b.y>(towerOn()?TW.cam:0)+200)return;cx.save();cx.translate(x,y+img.height);cx.scale(1,-1);drawSprite(img,0,0);cx.restore();return}
+  if(b.mode===2){const bx=Math.round(b.x),by=Math.round(b.y-6+Math.sin(b.an*3)*1.5);drawSprite(s.r[0],bx-img.width/2,by+8-img.height);
     cx.globalAlpha=.28;disc(cx,bx,by,13,'#bff3ff');cx.globalAlpha=1;cx.strokeStyle='#e8fbff';cx.lineWidth=1;cx.beginPath();cx.arc(bx+.5,by+.5,13,0,7);cx.stroke();
-    cx.fillStyle='#fff';cx.fillRect(bx-8,by-8,3,2);cx.fillRect(bx-9,by-6,1,2);cx.fillRect(bx+7,by+6,2,1);if(B[1].act)txt('P'+(b.i+1),bx,by-23,COL[b.i].c);return}
-  drawArcadeTrail(b);if(b.inv>0&&blink(G.gt,14))return;drawSprite(img,x,y);
-  if(B[1].act){const cxp=Math.round(b.x);txt('P'+(b.i+1),b.x,y-9,'#ffffff');cx.fillStyle=OUT;cx.fillRect(cxp-3,y-3,7,3);cx.fillRect(cxp-1,y,3,1);cx.fillStyle=COL[b.i].a;cx.fillRect(cxp-2,y-3,5,1);cx.fillRect(cxp-1,y-2,3,1);cx.fillRect(cxp,y-1,1,1)}}
+    cx.fillStyle='#fff';cx.fillRect(bx-8,by-8,3,2);cx.fillRect(bx-9,by-6,1,2);cx.fillRect(bx+7,by+6,2,1);if(!G.net&&B[1].act)txt('P'+(b.i+1),bx,by-23-(img.height-17),COL[b.i].c);return}
+  const design=PCArcade.skin(b.skin);
+  drawArcadeTrail(b,design);
+  if(design?.world)PCWorldSkins.aura(cx,design,b.x,b.y-9,G.gt,false,reducedMotion.matches);
+  if(b.inv>0&&blink(G.gt,14)){if(!G.net&&!design?.world)return;cx.globalAlpha=.6}
+  drawSprite(img,x,y);cx.globalAlpha=1;
+  if(design?.world)PCWorldSkins.aura(cx,design,b.x,b.y-9,G.gt,true,reducedMotion.matches);
+  if(!G.net&&B[1].act)drawPlayerTag(b,b.x,y-10)
+}
+function drawPlayerTag(b,x,y){
+  x=Math.round(x);y=Math.round(y);
+  txt('P'+(b.i+1),x,y,COL[b.i].c);
+  if(b.mode===2)return;
+  cx.fillStyle=OUT;cx.fillRect(x-3,y+7,7,3);cx.fillRect(x-1,y+10,3,1);
+  cx.fillStyle=COL[b.i].a;cx.fillRect(x-2,y+7,5,1);cx.fillRect(x-1,y+8,3,1);cx.fillRect(x,y+9,1,1)
+}
+function drawOnlinePlayers(){
+  for(const b of B)if(!b.loc)drawB(b);
+  drawB(B[NET.me]);
+  // Keep the numbers readable when several players land on the same spot.
+  const tags=[];
+  for(const b of B){
+    if(!present(b)||b.mode===1)continue;
+    const y=Math.max((towerOn()?Math.round(TW.cam):0)+1,Math.round(b.y)-(b.mode===2?29:26)-(PCArcade.skin(b.skin)?.world?7:0));
+    let x=Math.round(b.x);
+    for(const offset of [0,-11,11,-22,22,-33,33]){
+      const candidate=Math.round(b.x)+offset;
+      if(candidate<6||candidate>W-6||tags.some(t=>Math.abs(t.x-candidate)<10&&Math.abs(t.y-y)<11))continue;
+      x=candidate;break
+    }
+    tags.push({x,y});drawPlayerTag(b,x,y)
+  }
+}
 function drawEffects(){
   for(const p of puffs){const k=Math.max(0,p.t/.9),r=Math.round(p.r*(1.4-k*.4));disc(cx,p.x,p.y,r+1,'#c9d6e8');disc(cx,p.x-1,p.y-1,r,'#ffffff')}
   for(const p of parts){cx.fillStyle=p.c;cx.fillRect(Math.round(p.x),Math.round(p.y),2,2)}
@@ -1047,7 +1101,10 @@ function draw(){
   if(playing){const bob=Math.round(Math.sin(G.gt*5));
     if(G.car&&!(G.net&&NET.role==='g'&&NET.cl[0]===G.car.id))drawSprite(CAR,Math.round(G.car.x)-7,Math.round(G.car.y)-8+bob);
     if(G.gd&&!(G.net&&NET.role==='g'&&NET.cl[1]===G.gd.id)&&(G.gd.u-G.gt>1.2||blink(G.gt,8))){drawSprite(GOLD,Math.round(G.gd.x)-7,Math.round(G.gd.y)-8+bob);if(blink(G.gt,3)){cx.fillStyle='#fff';cx.fillRect(Math.round(G.gd.x)+5,Math.round(G.gd.y)-8,1,3);cx.fillRect(Math.round(G.gd.x)+4,Math.round(G.gd.y)-7,3,1)}}
-    for(const h of G.hz)drawHz(h,1);for(const b of B)drawB(b);for(const h of G.hz)drawHz(h,2)}
+    for(const h of G.hz)drawHz(h,1);
+    if(G.net)drawOnlinePlayers();else for(const b of B)drawB(b);
+    for(const h of G.hz)drawHz(h,2)
+  }
   drawEffects();
   cx.restore();drawScr()}
 const scr=$('#scrhud');let scrClock=null,scrScore=null,scrFloor=null,scrTw=false;
@@ -1059,20 +1116,25 @@ function drawScr(){const on=G.ph==='play'||G.ph==='over',t=Math.max(0,G.gt),m=Ma
     scr.innerHTML=(tw?'<span class="bx fl">Planta <b>0</b></span>':'')+'<span class="bx"><i class="clk"></i>0</span><span class="bx"><i class="crt"></i>0</span>';
     scrFloor=tw?scr.firstChild.lastChild.firstChild:null;scrClock=scr.children[tw?1:0].lastChild;scrScore=scr.lastChild.lastChild;
   }
-  if(scrFloor){const f=G.kind==='vs'&&B[1].act?G.fl[0]+' · '+G.fl[1]:String(twFloor());if(scrFloor.data!==f)scrFloor.data=f}
+  if(scrFloor){const f=G.kind==='vs'&&multiplayer()?B.filter(b=>b.act).map(b=>G.fl[b.i]).join(' · '):String(twFloor());if(scrFloor.data!==f)scrFloor.data=f}
   const time=`${m}:${String(ss).padStart(2,'0')}:${String(cs).padStart(2,'0')}`;
-  const score=G.kind==='vs'?G.sc[0]+' · '+G.sc[1]:String(total());
+  const score=G.kind==='vs'?B.filter(b=>b.act).map(b=>G.sc[b.i]).join(' · '):String(total());
   if(scrClock.data!==time)scrClock.data=time;
   if(scrScore.data!==score)scrScore.data=score;
 }
 
 /* ---------- HUD & overlays ---------- */
 let hudCache='';
-function drawHud(){const two=B[1].act,pl=i=>`<span class="pl"><span class="chip" style="background:${COL[i].c}"></span>${esc(B[i].nm||'…')} <span class="arcade-score">${carrotIcon}<strong class="n">${G.sc[i]}</strong><span class="arcade-sr"> zanahorias en esta partida</span></span></span>`,tm=fmtT(G.gt);
+function drawHud(){const two=multiplayer(),pl=i=>`<span class="pl"><span class="chip" style="background:${COL[i].c}"></span>${esc(B[i].nm||'…')} <span class="arcade-score">${carrotIcon}<strong class="n">${G.sc[i]}</strong><span class="arcade-sr"> zanahorias en esta partida</span></span></span>`,tm=fmtT(G.gt);
   let h;if(G.ph==='menu'||G.ph==='lobby')h=G.net?`<span class="pl">Sala ${esc(NET.code)}</span>`:'';
+  else if(G.net){
+    h=B.filter(b=>b.act).map(b=>`<span class="pl online-player${b.loc?' mine':''}${b.gone?' left':''}" title="${esc(b.nm)}${b.loc?' (tú)':''}">
+      <strong style="color:${COL[b.i].c}">P${b.i+1}${towerOn()?' ↑'+G.fl[b.i]:''}</strong><span class="player-name">${esc(b.nm)}</span>
+      <span class="arcade-score">${carrotIcon}<strong class="n">${G.sc[b.i]}</strong></span></span>`).join('')
+  }
   else if(towerOn()){const r=`récord planta ${bestShown()}`;h=pl(0)+`<span class="mid">${WD.name} · planta ${G.kind==='vs'&&two?G.fl[0]+' · '+G.fl[1]:twFloor()} · ${tm} · ${G.kind==='vs'&&two?'versus':r}${G.net?' · sala '+esc(NET.code):''}</span>`+(two?pl(1):'')}
   else if(!two)h=pl(0)+`<span class="mid">${WD.name} · ${tm} · récord ${bestShown()}</span>`;
-  else h=pl(0)+`<span class="mid">${WD.name} · ${tm} · ${G.kind==='coop'?'juntos '+total()+' · récord '+bestShown():'versus'}${G.net?' · sala '+esc(NET.code):''}</span>`+pl(1);
+  else h=pl(0)+`<span class="mid">${WD.name} · ${tm} · ${G.kind==='coop'?'juntos '+total()+' · récord '+bestShown():'versus'}</span>`+pl(1);
   if(h!==hudCache){hud.innerHTML=h;hudCache=h}}
 let ovState=null;
 function show(st,extra){ovState=st;if(!st){ov.hidden=true;ov.innerHTML='';return}ov.hidden=false;ov.innerHTML=`<div class="card">${screens[st](extra)}</div>`;
@@ -1113,6 +1175,54 @@ const tile=(action,title,sub,icon,{hot=false,id='',on=null,cls=''}={})=>`<button
   <span class="tile-ico" aria-hidden="true">${icon}</span><strong>${title}</strong>${sub?`<small>${sub}</small>`:''}</button>`;
 const keycaps=ks=>`<span class="keys" aria-hidden="true">${ks.map(k=>`<kbd>${k}</kbd>`).join('')}</span>`;
 let shopSlot=0,collectionOpen=false,shopBusy=false;
+const worldSkins=PCWorldSkins.list;
+let previewIndex=0;
+function selectPreview(index){
+  previewIndex=(index+worldSkins.length)%worldSkins.length;
+  const design=worldSkins[previewIndex],profile=PCArcade.read()[shopSlot];
+  $('#look-name').textContent=design.name;
+  $('#look-position').textContent=(previewIndex+1)+' / '+worldSkins.length;
+  $('#look-status').textContent=profile.equipped===design.id?'En uso':profile.owned.includes(design.id)?'En tu colección':'Por desbloquear';
+  for(const button of ov.querySelectorAll('[data-look]'))button.setAttribute('aria-pressed',String(button.dataset.look===design.world));
+  paintPreview(performance.now()/1000)
+}
+function paintPreview(time){
+  const scene=$('#look-scene');
+  if(!scene)return;
+  const d=worldSkins[previewIndex],still=reducedMotion.matches,t=still?0:time;
+  const g=scene.getContext('2d'),x=62,y=21;
+  g.clearRect(0,0,scene.width,scene.height);
+  g.imageSmoothingEnabled=false;
+  // A short running loop with the same particles and stars as the game.
+  const phase=t*12;
+  for(let i=11;i>0;i--){
+    const u=(i+phase%1)/12;
+    PCWorldSkins.trailPoint(g,d,x-u*57,y+3,u,Math.floor(phase)-i+12)
+  }
+  g.globalAlpha=1;
+  PCWorldSkins.aura(g,d,x,y,t,false,still);
+  g.drawImage(arcadeSprite(d.id).r[Math.floor(phase)%2],x-12,y-14);
+  PCWorldSkins.aura(g,d,x,y,t,true,still);
+}
+function gallery(){
+  return `<details class="lookbook">
+    <summary>Ver las ${worldSkins.length} nuevas skins</summary>
+    <div class="look-worlds">${WORLDS.filter(w=>worldSkins.some(d=>d.world===w.id)).map(w=>`<button data-a="look-${w.id}" data-look="${w.id}">${w.name}</button>`).join('')}</div>
+    <div class="look-stage">
+      <button data-a="look-prev" aria-label="Skin anterior">◀</button>
+      <canvas id="look-scene" width="92" height="42" aria-hidden="true"></canvas>
+      <button data-a="look-next" aria-label="Skin siguiente">▶</button>
+    </div>
+    <div class="look-caption" aria-live="polite"><strong id="look-name"></strong>
+      <span id="look-position"></span><span id="look-status"></span></div>
+  </details>`
+}
+ov.addEventListener('toggle',event=>{
+  if(event.target.matches('.lookbook')&&event.target.open){
+    selectPreview(previewIndex);
+    event.target.scrollIntoView({block:'center'})
+  }
+},true);
 let shopOpening=false;
 const roundShop=()=>G.ph==='over'&&(ovState==='shop'||shopOpening);
 const guestRequested=()=>NET?.role==='g'&&(NET.ctPending||NET.mapPending||NET.rq!==NET.rqAt);
@@ -1126,8 +1236,8 @@ function refreshRoundOptions(){
   if(status){
     const changingMap=(NET?.next?.action||NET?.nextAction)==='lobby'||NET?.mapPending;
     const text=NET?.otherShopping
-      ? (pending?(changingMap?'El selector de mapas se abrirá cuando el otro jugador salga de la tienda.':
-        'La partida empezará cuando el otro jugador salga de la tienda.'):'El otro jugador está en la tienda.')
+      ? (pending?(changingMap?'El selector de mapas se abrirá cuando todos salgan de la tienda.':
+        'La partida empezará cuando todos salgan de la tienda.'):'Hay alguien en la tienda.')
       : pending?(changingMap?'Volviendo a la sala para elegir mapa…':'Preparando la partida en la misma sala…'):'';
     if(status.textContent!==text)status.textContent=text;
     status.hidden=!text;
@@ -1135,20 +1245,20 @@ function refreshRoundOptions(){
   const shop=$('[data-a="shop"]');
   if(shop)shop.disabled=shopOpening||!!NET?.next||guestReady();
   const again=$('[data-a="again"]');
-  if(again)again.disabled=pending||shopBusy||(G.net&&NET.role==='h'&&!NET.gp);
+  if(again)again.disabled=pending||shopBusy||(G.net&&NET.role==='h'&&!hasGuests());
   const map=$('[data-a="change-world"]');
   if(map)map.disabled=pending||shopOpening;
   const cont=$('[data-a="cont"]');
-  if(cont)cont.disabled=pending||!contPlan()||(G.net&&NET.role==='h'&&!NET.gp);
+  if(cont)cont.disabled=pending||!contPlan()||(G.net&&NET.role==='h'&&!hasGuests());
 }
 
 function requestRound(action,payer=0){
-  if(G.ph!=='over'||(action==='cont'&&(payer===0?!contPlan():payer===2&&BANK<contCost(G.cn)))||(action==='lobby'&&!G.net))return;
+  if(G.ph!=='over'||(action==='cont'&&(payer===0?!contPlan():payer===-1&&BANK<contCost(G.cn)))||(action==='lobby'&&!G.net))return;
   if(!G.net){
     requestRoundLocally(action,payer);
   }else if(NET.role==='h'){
-    if(!NET.gp&&action==='lobby')requestRoundLocally(action,payer);
-    else if(NET.gp&&!NET.next)NET.next={action,payer};
+    if(!hasGuests()&&action==='lobby')requestRoundLocally(action,payer);
+    else if(hasGuests()&&!NET.next)NET.next={action,payer};
   }else if(!roundPending()){
     if(action==='cont'){NET.cw=contPlan()?.src==='w'?1:0;NET.ct=(NET.ct||0)+1;NET.ctPending=true}
     else if(action==='lobby'){NET.mr=(NET.mr||0)+1;NET.mapPending=true}
@@ -1157,11 +1267,10 @@ function requestRound(action,payer=0){
   refreshRoundOptions();
 }
 
-function advanceOnlineRound(pr){
+function advanceOnlineRound(){
   if(G.ph!=='over'||!NET.next||roundShop()||NET.otherShopping)return;
-  // A new client acknowledges the host's proposal after leaving its shop.
-  const canConfirm=NET.next.action==='lobby'?Number.isSafeInteger(pr.mr):typeof pr.shop==='boolean';
-  if(canConfirm&&pr.ready!==NET.next.action)return;
+  const guests=B.filter(b=>b.i&&present(b));
+  if(!guests.length||guests.some(b=>b.miss||!currentRound(b.pr)||b.pr.ready!==NET.next.action))return;
   const {action,payer}=NET.next;
   NET.next=null;
   requestRoundLocally(action,payer);
@@ -1170,7 +1279,7 @@ function advanceOnlineRound(pr){
 function requestRoundLocally(action,payer){
   if(action==='cont')doContinue(payer);
   else if(action==='lobby'){
-    resetArcadeLobby();
+    discardDeparted();resetArcadeLobby();
     show('host');
     refreshLobby();
   }else restart();
@@ -1190,7 +1299,7 @@ async function openSkinShop(){
 
 function contTile(){const plan=contPlan(),cost=contCost(G.cn);
   return tile('cont',G.cn?'Seguir otra vez':'Seguir',`${cost} zanahorias${plan?plan.src==='bank'?' · banco común':plan.who?' · paga '+plan.who:'':''}`,`<img src="${menuArt.carrot}" alt="">`,{hot:!!plan})}
-function contNote(){const plan=contPlan(),two=B[1].act,next=contCost(G.cn+1);
+function contNote(){const plan=contPlan(),two=multiplayer(),next=contCost(G.cn+1);
   if(!plan)return `${two?'Os':'Te'} faltan ${contShort()} zanahorias de Arcade para seguir. Mantienes las zanahorias, el tiempo y los obstáculos.`;
   return `Sigue donde caíste, con las mismas zanahorias, tiempo y obstáculos, para batir el récord.${G.cn?` Continuaciones: ${G.cn}.`:''} La siguiente costará ${next}.`}
 function refreshCont(){if(ovState!=='over')return;const t=$('[data-a="cont"]');if(t){const d=document.createElement('div');d.innerHTML=contTile();t.replaceWith(d.firstElementChild)}
@@ -1221,7 +1330,7 @@ const screens={
       <div class="menu-options">
         ${menuOption('solo','Un jugador','Bate tu récord',`<img src="${menuArt.bunny}" alt="">`)}
         ${menuOption('local','Dos en el mismo ordenador','Cooperativo o versus',`<img src="${menuArt.bunny}" alt=""><img src="${menuArt.partner}" alt="">`)}
-        ${menuOption('online','Jugar online','Crea una sala o únete con código','↔')}
+        ${menuOption('online','Jugar online','De 2 a 4 jugadores · Crear sala o unirse','↔')}
         ${menuOption('shop','Tienda de skins','Colecciona conejos con tus zanahorias',`<img src="${menuArt.carrot}" alt="">`)}
       </div>
 
@@ -1247,26 +1356,27 @@ const screens={
         ${G.net?'<p class="small" id="round-status" role="status" hidden></p>':''}`:''}
       <div class="shop-profiles" aria-label="Perfiles de este ordenador">
         ${slots.map(slot=>`<button data-a="profile-${slot}" aria-pressed="${shopSlot===slot}">
-          ${walletLabel(G.net?myName():playerLabel(slot),G.net&&NET.role==='g'?1:slot)}
+          ${walletLabel(G.net?myName():playerLabel(slot),G.net?NET.me:slot)}
           ${carrotCount(profiles[slot].balance)}
         </button>`).join('')}
       </div>
       <div class="shop-offer">
-        <img class="shop-preview" src="${arcadePreview(equipped,shopSlot)}" alt="">
+        <img class="shop-preview" src="${arcadePreview(equipped,G.net?NET.me:shopSlot)}" alt="">
         <div>
-          <strong>${current?.name||'Conejo clásico'}</strong>
+          <strong>${current?.name||'Conejo clásico'}</strong>${current?.world?` <span class="look-family">${current.family}</span>`:''}
           <p class="shop-balance">${owned.length} de ${PCArcade.catalogue.length} skins</p>
           <p class="small" role="status">${result?`Has desbloqueado ${result.name} y ya la llevas puesta.`:complete?'¡Colección completa!':'Recibe una skin al azar de las que te faltan.'}</p>
           <button class="hot" data-a="buy-skin" ${complete||balance<PCArcade.COST?'disabled':''}>Desbloquear · ${PCArcade.COST} zanahorias</button>
         </div>
       </div>
+      ${gallery()}
       <details class="shop-collection" ${collectionOpen?'open':''}>
         <summary>Mi colección</summary>
         <div class="skin-grid">${[0,...owned].map(id=>{
           const item=PCArcade.skin(id);
           return `<button data-a="equip-${id}" aria-pressed="${id===equipped}">
-            <img src="${arcadePreview(id,shopSlot)}" alt=""><span>${item?.name||'Conejo clásico'}</span>
-            <small>${id===equipped?'En uso':item?.trail?'Con estela':'Equipar'}</small>
+            <img src="${arcadePreview(id,G.net?NET.me:shopSlot)}" alt=""><span>${item?.name||'Conejo clásico'}</span>
+            <small>${id===equipped?'En uso':item?.world?item.family:item?.trail?'Con estela':'Equipar'}</small>
           </button>`;
         }).join('')}</div>
       </details>
@@ -1279,29 +1389,51 @@ const screens={
     <div class="foot"><button data-a="arcade">${ico('back')} Volver</button>${settingsBar()}</div></div>`,
   online:(m)=>`<div class="room"><h2>Jugar online</h2>
     <div class="name-row"><label for="nm"><img src="${menuArt.bunny}" alt=""> Tu nombre</label><input id="nm" maxlength="12" autocomplete="off" value="${esc(cleanName(store.get('pc-name','')))}"></div>
-    <div class="tiles two">${tile('create','Crear sala','Te damos un código para tu amigo',ico('house'),{hot:true})}
+    <div class="tiles two">${tile('create','Crear sala','Comparte el código con tus amigos',ico('house'),{hot:true})}
       <div class="tile join-tile"><span class="tile-ico" aria-hidden="true">${ico('key')}</span><label for="code"><strong>Unirse con código</strong></label>
         <div class="row"><input id="code" maxlength="4" autocomplete="off" placeholder="ABCD" style="text-transform:uppercase"><button data-a="join">Entrar</button></div></div></div>
-    <p class="small" id="st">${m?esc(m):'Cada uno en su ordenador, con este mismo enlace abierto.'}</p>
+    <p class="small" id="st">${m?esc(m):'De 2 a 4 jugadores, cada uno en su dispositivo.'}</p>
     <div class="foot"><button data-a="arcade">${ico('back')} Volver</button>${settingsBar()}</div></div>`,
   host:()=>`<div class="room"><h2>${G.q>0?'Elegir mapa':'Sala creada'}</h2>
-    <div class="room-top"><div class="code-box"><span>${G.q>0?'Sala':'Código para tu amigo'}</span><div class="code">${esc(NET.code)}</div></div><ul class="pls" id="pls"></ul></div>
+    <div class="room-top"><div class="code-box"><span>Código de sala</span><div class="code">${esc(NET.code)}</div></div><ul class="pls" id="pls"></ul></div>
     ${worldPicker(WD,'hworld','Mundo de la partida')}
     <div class="tiles two mode">${tile('mcoop','Cooperativo','Juntos contra las trampas',ico('coop'),{id:'mc',on:NET.kind==='coop'})}${tile('mvs','Versus',WD.vertical?'A ver quién sube más':'A ver quién coge más',ico('vs'),{id:'mv',on:NET.kind==='vs'})}</div>
     <button class="hot start" data-a="go" id="go" disabled>${ico('play')} Empezar</button>
     <div class="foot"><button data-a="quit">${ico('back')} Salir de la sala</button>${settingsBar()}</div></div>`,
   wait:()=>`<div class="room"><h2>Sala ${esc(NET.code)}</h2>
+    <ul class="pls" id="pls"></ul>
     <div class="wait-box">${ico('wait','spin')}<p id="ws">Buscando la sala…</p></div>
     <div class="foot"><button data-a="quit">${ico('back')} Salir de la sala</button>${settingsBar()}</div></div>`,
-  over:()=>{const two=B[1].act,tm=fmtT(G.gt-1.3);let h,p;
+  over:()=>{const two=multiplayer(),tm=fmtT(G.gt-1.3);let h,p;
     const fl=n=>`planta ${n}`,car=n=>`${n} ${n===1?'zanahoria':'zanahorias'}`;
     if(towerOn()){
       if(!two){h=G.rec?'¡Nuevo récord de altura!':'¡Te pilló el Barón Topo!';p=`<div class="big">Planta ${G.fl[0]}</div><p>${car(G.sc[0])} en ${tm} · récord: ${fl(store.get(bestKey(),0))}</p>`}
-      else if(G.kind==='coop'){h='Fin de la subida';p=`<div class="big">Planta ${twFloor()}</div><p>${car(total())} juntos en ${tm} · ${esc(B[0].nm)}: ${fl(G.fl[0])} · ${esc(B[1].nm)}: ${fl(G.fl[1])} · récord: ${fl(store.get(bestKey(),0))}</p>`}
-      else{const w=G.fl[0]===G.fl[1]?(G.sc[0]===G.sc[1]?-1:G.sc[0]>G.sc[1]?0:1):G.fl[0]>G.fl[1]?0:1;h=w<0?'¡Empate!':'¡Gana '+esc(B[w].nm)+'!';p=`<div class="big">Planta ${G.fl[0]} – ${G.fl[1]}</div><p>${esc(B[0].nm)} contra ${esc(B[1].nm)} · ${car(G.sc[0])} – ${car(G.sc[1])} · ${tm}${G.fl[0]===G.fl[1]&&w>=0?' · desempata por zanahorias':''}</p>`}}
-    else if(!two){h='¡Te pillaron!';p=`<div class="big">${G.sc[0]} ${G.sc[0]===1?'zanahoria':'zanahorias'}</div><p>Aguantaste ${tm} en ${WD.name} · récord: ${store.get(bestKey(),0)}</p>`}
-    else if(G.kind==='coop'){h='Fin de la partida';p=`<div class="big">${total()} zanahorias</div><p>${tm} juntos en ${WD.name} · ${esc(B[0].nm)}: ${G.sc[0]} · ${esc(B[1].nm)}: ${G.sc[1]} · récord: ${store.get(bestKey(),0)}</p>`}
-    else{const w=G.sc[0]===G.sc[1]?-1:G.sc[0]>G.sc[1]?0:1;h=w<0?'¡Empate!':'¡Gana '+esc(B[w].nm)+'!';p=`<div class="big">${G.sc[0]} – ${G.sc[1]}</div><p>${esc(B[0].nm)} contra ${esc(B[1].nm)} · ${WD.name} · ${tm}</p>`}
+      else{
+        const group=B.filter(b=>b.act),name=b=>(G.net?'P'+(b.i+1)+' ':'')+esc(b.nm);
+        const detail=group.map(b=>name(b)+': '+fl(G.fl[b.i])+' · '+car(G.sc[b.i])).join(' / ');
+        if(G.kind==='coop'){
+          h='Fin de la subida';
+          p=`<div class="big">Planta ${twFloor()}</div><p>${car(total())} juntos en ${tm} · ${detail} · récord: ${fl(store.get(bestKey(),0))}</p>`
+        }else{
+          const top=group.filter(b=>G.fl[b.i]===twFloor()),carrots=Math.max(...top.map(b=>G.sc[b.i]));
+          const leaders=top.filter(b=>G.sc[b.i]===carrots);
+          h=leaders.length===1?'¡Gana '+name(leaders[0])+'!':'¡Empate!';
+          p=`<div class="big">Planta ${group.map(b=>G.fl[b.i]).join(' – ')}</div><p>${detail} · ${tm}${top.length>1&&leaders.length===1?' · desempata por zanahorias':''}</p>`
+        }
+      }
+    }else if(!two){h='¡Te pillaron!';p=`<div class="big">${G.sc[0]} ${G.sc[0]===1?'zanahoria':'zanahorias'}</div><p>Aguantaste ${tm} en ${WD.name} · récord: ${store.get(bestKey(),0)}</p>`}
+    else{
+      const group=B.filter(b=>b.act),leaders=group.filter(b=>G.sc[b.i]===bestNow());
+      const name=b=>(G.net?'P'+(b.i+1)+' ':'')+esc(b.nm);
+      const detail=group.map(b=>name(b)+': '+G.sc[b.i]).join(' · ');
+      if(G.kind==='coop'){
+        h='Fin de la partida';
+        p=`<div class="big">${total()} zanahorias</div><p>${tm} juntos en ${WD.name} · ${detail} · récord: ${store.get(bestKey(),0)}</p>`
+      }else{
+        h=leaders.length===1?'¡Gana '+name(leaders[0])+'!':'¡Empate!';
+        p=`<div class="big">${group.map(b=>G.sc[b.i]).join(' – ')}</div><p>${detail} · ${WD.name} · ${tm}</p>`
+      }
+    }
     const can=!!contPlan(),map=G.net&&(NET.role==='h'||NET.mapChange);
     return`<div class="room results"><h2>${h}</h2>${p}<div id="arcade-rewards" class="arcade-wallets" role="group" aria-label="Saldos personales">${arcadeRewards()}</div>
     <div class="tiles ${map?'four':'three'}">
@@ -1315,11 +1447,28 @@ const screens={
     <div class="foot"><button data-a="quit">${ico('back')} Volver a Arcade</button>${settingsBar()}</div></div>`},
   msg:(m)=>`<h2>Vaya</h2><p>${esc(m)}</p><div class="btns"><button class="hot" data-a="quit">Volver a Arcade</button></div>`};
 let toastT=0;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)}
-function refreshLobby(){if(ovState!=='host')return;const gp=NET.gp,pls=$('#pls'),chip=i=>`<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${COL[i].c}"></span>`;
-  pls.innerHTML=`<li>${chip(0)}${esc(myName())} (tú)</li><li>${gp?`${chip(1)}${esc(B[1].nm||'Invitado')} ya está dentro`:'Esperando al otro jugador…'}</li>`;
-  $('#go').disabled=!gp;for(const[id,k]of[['#mc','coop'],['#mv','vs']])$(id).setAttribute('aria-pressed',String(NET.kind===k))}
-function refreshWait(){if(ovState!=='wait')return;const w=$('#ws');if(!w)return;
-  w.textContent=NET.hostSeen?`Conectado con ${B[0].nm||'el anfitrión'}. Modo ${G.kind==='vs'?'versus':'cooperativo'} en ${WD.name}. Esperando a que empiece…`:(NET.tries>5?`No encuentro a nadie en la sala ${NET.code}. Revisa el código y que el otro tenga la sala abierta.`:'Buscando la sala…')}
+function showPlayers(){
+  const list=$('#pls');if(!list)return;
+  const group=B.filter(present),key=group.map(b=>b.tk).join(',');
+  if(list.dataset.roster===key)return;
+  list.dataset.roster=key;
+  list.innerHTML=group.map(b=>`<li><strong style="color:${COL[b.i].c}">P${b.i+1}</strong> <span>${esc(b.nm)}</span>${b.loc?' (tú)':''}</li>`).join('');
+}
+function refreshLobby(){
+  if(ovState!=='host')return;
+  showPlayers();
+  const go=$('#go'),count=B.filter(present).length;
+  go.disabled=!hasGuests();
+  go.innerHTML=ico('play')+(go.disabled?'Esperando jugadores':'Empezar')+' · '+count+'/'+MAX_PLAYERS;
+  for(const[id,k]of[['#mc','coop'],['#mv','vs']])$(id).setAttribute('aria-pressed',String(NET.kind===k))
+}
+function refreshWait(){
+  if(ovState!=='wait')return;
+  if(NET.hostSeen)showPlayers();
+  const msg=NET.hostSeen?`Conectado con ${B[0].nm}. ${B.filter(present).length}/4 jugadores · ${G.kind==='vs'?'Versus':'Cooperativo'} en ${WD.name}. Esperando a que empiece…`
+    :(NET.tries>5?`No encuentro a nadie en la sala ${NET.code}. Revisa el código y comprueba que la sala esté abierta.`:'Buscando la sala…');
+  if($('#ws').textContent!==msg)$('#ws').textContent=msg
+}
 ov.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(el&&!el.disabled)act(el.dataset.a)});
 ov.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='code'){e.preventDefault();act('join')}});
 function saveName(){const i=$('#nm');if(i)store.set('pc-name',cleanName(i.value))}
@@ -1329,6 +1478,11 @@ function act(a){
   if(a.startsWith('world-')||a.startsWith('hworld-')){const host=a[0]==='h';if(host&&!(NET?.role==='h'&&G.ph==='lobby'))return;
     const w=worldOf(a.slice(host?7:6));store.set('pc-world',w.id);setWorld(w);show(host?'host':'arcade');if(host)refreshLobby();ov.querySelector(`[data-a="${a}"]`)?.focus({preventScroll:true});return}
   if(a==='shop'){void openSkinShop();return}
+  if(a.startsWith('look-')){
+    if(a==='look-prev'||a==='look-next')selectPreview(previewIndex+(a==='look-next'?1:-1));
+    else selectPreview(worldSkins.findIndex(d=>d.world===a.slice(5)));
+    return
+  }
   if(a==='shop-back'){if(!shopBusy)show('over');return}
   if(a==='profile-0'||a==='profile-1'){
     if(shopBusy)return;
@@ -1340,7 +1494,7 @@ function act(a){
   else if(a==='online')show('online');else if(a==='arcade')show('arcade');else if(a==='back')show('menu');
   else if(a==='create'){saveName();netCreate()}else if(a==='join'){saveName();netJoin(($('#code')?.value||'').toUpperCase().replace(/[^A-Z]/g,''))}
   else if(a==='mcoop'||a==='mvs'){NET.kind=a==='mcoop'?'coop':'vs';refreshLobby()}
-  else if(a==='go'){G.kind=NET.kind;B[1].act=1;restart()}
+  else if(a==='go'&&hasGuests()){G.kind=NET.kind;restart()}
   else if(a==='change-world'){requestRound('lobby')}
   else if(a==='cont'||a==='again'){
     if(shopBusy||shopOpening)return;
@@ -1378,26 +1532,39 @@ async function changeSkin(action){
 
 /* ---------- online: everything travels as presence state through a "room" (see public/js/net.js) ---------- */
 async function joinRoom(code){const room=await PCNet.getRoom();if(!room){show('online',PCNet.unavailableMessage());return null}
-  try{return await room.join('pobre-'+code.toLowerCase())}catch(e){show('online','No se ha podido entrar en la sala ('+(e&&e.code||'error')+'). '+PCNet.retryHint());return null}}
+  try{return await room.join('pobre-'+code.toLowerCase())}catch(e){show('online',e?.code==='limit_reached'?'Sala llena. El máximo es de 4 jugadores.':'No se ha podido entrar en la sala ('+(e&&e.code||'error')+'). '+PCNet.retryHint());return null}}
 function resetArcadeLobby(){
-  G.ph='lobby';G.sc=[0,0];G.hz=[];G.car=G.gd=null;G.gt=0;G.endAt=0;G.reward=[];
+  G.ph='lobby';G.sc=emptyScores();G.hz=[];G.car=G.gd=null;G.gt=0;G.endAt=0;G.reward=[];
   parts=[];pops=[];puffs=[];shake=0;
 }
-function freshGame(){G.net=1;resetArcadeLobby();B=[mkB(0),mkB(1)]}
+function freshGame(nr,code,role){
+  NET={nm:myName(),nr,code,role,tk:Math.random().toString(36).slice(2,12),me:role==='h'?0:-1,
+    kind:'coop',cl:[0,0],sv:Array(MAX_PLAYERS).fill(0),rq:0,rqAt:0,miss:0,tries:0};
+  G.net=1;G.cn=G.cp=0;B=[mkB(0),mkB(1)];resetArcadeLobby();
+  // Prepare the 24 running/jumping frames before the first shared frame needs them.
+  for(const set of BS)warmBunny(set)
+}
+function warmBunny(set){
+  for(const img of set.r)enlargeSprite(img);
+  for(const img of set.l)enlargeSprite(img)
+}
+function discardDeparted(){
+  for(const b of B)if(b.gone)B[b.i]=mkB(b.i);
+  while(B.length>2&&!B.at(-1).act)B.pop();
+}
 async function netCreate(){const st=$('#st');if(st)st.textContent='Creando sala…';const L='ABCDEFGHJKMNPQRSTUVWXYZ';let code='';for(let i=0;i<4;i++)code+=L[Math.floor(Math.random()*L.length)];
   const nr=await joinRoom(code);if(!nr)return;leaveNet();
-  NET={nm:myName(),nr,role:'h',code,kind:'coop',gp:null,lastPr:null,lastRq:null,gq:-1,miss:0,sent:0};freshGame();setWorld(pickedWorld());G.q=0;
-  B[0].act=1;B[0].loc=1;B[0].nm=myName();B[0].skin=PCArcade.read()[0].equipped;show('host');refreshLobby()}
+  freshGame(nr,code,'h');setWorld(pickedWorld());G.q=0;
+  Object.assign(B[0],{act:1,loc:1,nm:myName(),tk:NET.tk});loadArcadeSkins();show('host');refreshLobby()}
 async function netJoin(code){if(!/^[A-Z]{4}$/.test(code)){const st=$('#st');if(st)st.textContent='El código son 4 letras.';return}
   const st=$('#st');if(st)st.textContent='Entrando…';const nr=await joinRoom(code);if(!nr)return;leaveNet();
-  NET={nm:myName(),tk:Math.random().toString(36).slice(2,12),nr,role:'g',code,cl:[0,0],rq:0,rqAt:0,lastPr:null,hostSeen:false,miss:0,tries:0,sent:0};freshGame();G.q=-1;
-  B[1].act=1;B[1].loc=1;B[1].nm=myName();B[1].skin=PCArcade.read()[0].equipped;B[0].act=1;show('wait');
+  freshGame(nr,code,'g');G.q=-1;show('wait');
   const iv=setInterval(()=>{if(!NET||NET.nr!==nr){clearInterval(iv);return}NET.tries++;refreshWait();if(NET.tries>12)clearInterval(iv)},800)}
 function leaveNet(){if(NET&&NET.nr){try{NET.nr.leave().catch(()=>{})}catch{}}NET=null;G.net=0}
 function packB(b,now){
   const moving=G.ph==='play'&&b.mode===0;
-  const vx=moving?b.vx+(b.on?(PL[platOf(b)]?.cv||0):0)+horizontalPush(b):0;
-  return [r1(b.x),r1(b.y),b.f,b.st,b.mode,b.inv>0?1:0,b.skin||0,r1(vx),moving?r1(b.vy):0,r2(now%1e5)];
+  const vx=moving?b.vx+(b.on?(PL[platOf(b)]?.cv||0):0)+horizontalPush(b):b.mode===2?b.bvx:0;
+  return [r1(b.x),r1(b.y),b.f,b.st,b.mode,b.inv>0?1:0,b.skin||0,r1(vx),r1(b.mode===2?b.bvy:b.vy),Math.round(now%1e5*1000)/1000];
 }
 // The other bunny is drawn from a small buffer of its recent positions, slightly in the past, so uneven message arrival
 // (normal on the internet) still gives smooth movement. Samples carry the sender's clock (index 9); the delay adapts to the jitter.
@@ -1421,7 +1588,7 @@ function stepRemoteB(b,dt,now){
   if(buf&&buf.length){
     const rt=now-clamp(.04+b.jit*2.2,.05,.3),last=buf[buf.length-1];
     let shown;
-    if(rt>=last.t){const a=b.mode===0?Math.min(rt-last.t,.1):0;x=last.x+last.vx*a;y=last.y+last.vy*a;shown=last}
+    if(rt>=last.t){const a=Math.min(rt-last.t,.1);x=last.x+last.vx*a;y=last.y+last.vy*a;shown=last}
     else if(rt<=buf[0].t){x=buf[0].x;y=buf[0].y;shown=buf[0]}
     else{let i=buf.length-2;while(i>0&&buf[i].t>rt)i--;const p=buf[i],q=buf[i+1],u=(rt-p.t)/(q.t-p.t||1);x=p.x+(q.x-p.x)*u;y=p.y+(q.y-p.y)*u;shown=u<.5?p:q}
     // facing and animation frame follow the delayed position, not the newest message
@@ -1441,32 +1608,39 @@ function stepGuestClock(dt,now){
   if(Math.abs(err)>.5&&age<.08){G.gt=now+NET.clkOff;return}
   G.gt+=dt*rate*clamp(1+err*2,.9,1.1);
 }
-function packW(){const lob=G.ph==='lobby';return{wd:WORLDS.indexOf(WD),bk:BANK,mg:NET.mg||0,ph:G.ph,k:lob?NET.kind:G.kind,q:G.q,cn:G.cn,cp:G.cp,mapChange:true,shop:roundShop(),next:NET.next?.action||'',gt:r2(G.gt),s:G.sc,c:G.car?[G.car.id,G.car.x,G.car.y]:0,g:G.gd?[G.gd.id,G.gd.x,G.gd.y,r2(G.gd.u)]:0,
+function packW(){const lob=G.ph==='lobby';return{wd:WORLDS.indexOf(WD),bk:BANK,players:B.map(b=>b.act?[b.tk,b.nm,b.gone]:null),ph:G.ph,k:lob?NET.kind:G.kind,q:G.q,cn:G.cn,cp:G.cp,mapChange:true,shop:roundShop()||NET.otherShopping,next:NET.next?.action||'',gt:r2(G.gt),s:G.sc.slice(),c:G.car?[G.car.id,G.car.x,G.car.y]:0,g:G.gd?[G.gd.id,G.gd.x,G.gd.y,r2(G.gd.u)]:0,
   h:G.hz.map(h=>[h.id,h.k,r2(h.t0),r2(h.a),r2(h.b),r2(h.c),r2(h.d)]),...(towerOn()&&!lob?{tw:twPack()}:{})}}
 function applyW(w,now){if(!w||typeof w!=='object')return;const prev=G.ph,ph=['lobby','play','over'].includes(w.ph)?w.ph:'lobby';G.kind=w.k==='vs'?'vs':'coop';setWorld(WORLDS[clamp(Math.floor(num(w.wd)),0,WORLDS.length-1)]);
-  if(w.mg&&w.mg===NET.tk&&typeof w.bk==='number'&&(w.bk!==BANK||PEND)){bankSet(w.bk);PEND=0;store.set('pc-pend',0)}
-  const cn=num(w.cn),sameRound=num(w.q)===G.q;
+  if(typeof w.bk==='number'&&(w.bk!==BANK||PEND)){bankSet(clamp(num(w.bk),0,1e7));PEND=0;store.set('pc-pend',0)}
+  const cn=clamp(Math.trunc(num(w.cn)),0,1e7),q=clamp(Math.trunc(num(w.q)),0,1e7);
+  const sameRound=q===G.q,fresh=prev!=='play'||!sameRound||cn!==G.cn;
   NET.mapChange=w.mapChange===true;
-  NET.otherShopping=w.shop===true;
+  NET.otherShopping=w.shop===true&&!roundShop();
   NET.nextAction=ph==='over'&&['again','cont','lobby'].includes(w.next)?w.next:'';
-  if(ph==='play'&&(prev!=='play'||!sameRound||cn!==G.cn)){
-    loadArcadeSkins();
-    NET.ctPending=false;
-    NET.mapPending=false;
-    NET.rqAt=NET.rq;
-  }else if(ph==='lobby'&&prev!=='lobby'){
-    resetArcadeLobby();
-    NET.ctPending=false;
-    NET.mapPending=false;
-    NET.rqAt=NET.rq;
-  }else if(ph==='over'&&!contPlan())NET.ctPending=false;
-  if(!sameRound&&ph!=='lobby'){G.q=num(w.q);G.cn=cn;G.banked=[0,0];G.reward=[];if(ph==='play'){resetB(B[1]);NET.cl=[0,0];NET.tc=[];NET.tp=[];parts=[];pops=[]}}
-  else if(cn!==G.cn&&ph==='play'){if(cn===G.cn+1&&num(w.cp)===1&&NET.paidCn!==cn){NET.paidCn=cn;void PCArcade.spend(0,contCost(G.cn))}G.cn=cn;reviveB(B[1]);pops.push({x:160,y:90,s:'+',t:1});sfx('rev');PCMusic.cont(ac(),musOn)}
+  if((ph==='play'&&fresh)||(ph==='lobby'&&prev!=='lobby')){
+    NET.ctPending=false;NET.mapPending=false;NET.rqAt=NET.rq
+  }
+  if(ph==='lobby'&&prev!=='lobby')resetArcadeLobby();
+  if(ph==='over'&&NET.ctPending&&!contPlan())NET.ctPending=false;
   if(!WD.vertical||ph==='lobby')TW=null;else twApply(w.tw,ph,!sameRound);
-  G.ph=ph;G.sc=[0,1].map(i=>clamp(Math.floor(num(w.s?.[i])),0,1e7));
-  // keep showing our own carrot until the host's score includes it (or it turns out the host took it first)
-  if(NET.claim){if(ph!=='play'||!sameRound||G.sc[1]>=NET.claim.to||now-NET.claim.at>1.2)NET.claim=null;else G.sc[1]=NET.claim.to}
-  if(!sameRound&&ph==='play'&&prev==='lobby')G.banked[1]=G.sc[1];
+  if(ph==='play'&&fresh){
+    loadArcadeSkins();
+    const continuing=sameRound&&cn===G.cn+1;
+    if(!sameRound){G.banked=emptyScores();G.reward=[];NET.tc=[];NET.tp=[];parts=[];pops=[]}
+    if(continuing){
+      if(w.cp===NET.me)void PCArcade.spend(0,contCost(G.cn));
+      pops.push({x:160,y:(towerOn()?TW.cam:0)+90,s:'+',t:1});sfx('rev');PCMusic.cont(ac(),musOn)
+    }
+    for(const b of B)if(present(b))resetB(b,continuing?3:1.2);
+    NET.cl=[0,0];NET.claim=null;
+  }
+  G.q=q;G.cn=cn;G.ph=ph;
+  G.sc=B.map(b=>b.act?clamp(Math.floor(num(w.s?.[b.i])),0,1e7):0);
+  // Only predict the local player's pickup until the host resolves competing claims.
+  if(NET.claim){
+    if(ph!=='play'||G.sc[NET.me]>=NET.claim.to||now-NET.claim.at>1.2)NET.claim=null;
+    else G.sc[NET.me]=NET.claim.to
+  }
   G.car=Array.isArray(w.c)?{id:num(w.c[0]),x:num(w.c[1]),y:num(w.c[2])}:null;
   G.gd=Array.isArray(w.g)?{id:num(w.g[0]),x:num(w.g[1]),y:num(w.g[2]),u:num(w.g[3])}:null;
   G.hz=(Array.isArray(w.h)?w.h:[]).slice(0,80).filter(Array.isArray).map(a=>({id:num(a[0]),k:num(a[1]),t0:num(a[2]),a:num(a[3]),b:num(a[4]),c:num(a[5]),d:num(a[6])}))
@@ -1480,7 +1654,7 @@ function applyW(w,now){if(!w||typeof w!=='object')return;const prev=G.ph,ph=['lo
       &&(h.k<18||Math.abs(h.d)===1)&&(h.k!==18||(h.b>=65&&h.b<=GY-24))
       &&(h.k!==19||(Number.isInteger(h.c)&&h.c>=0&&h.c<PHASE_STOPS.length)));
   if(ph==='play'){
-    NET.clockAt=now;NET.clockGt=Math.max(0,num(w.gt));const off=NET.clockGt-now,fresh=prev!=='play'||!sameRound||cn!==G.cn;
+    NET.clockAt=now;NET.clockGt=Math.max(0,num(w.gt));const off=NET.clockGt-now;
     if(fresh||NET.clkOff==null||off>NET.clkOff||NET.clkOff-off>.5)NET.clkOff=off;else NET.clkOff+=(off-NET.clkOff)*.01;
     if(fresh||NET.clockGt-G.gt>.5)G.gt=NET.clockGt;
   }else if(ph==='over')G.gt=Math.max(0,num(w.gt));
@@ -1488,42 +1662,139 @@ function applyW(w,now){if(!w||typeof w!=='object')return;const prev=G.ph,ph=['lo
   if(ph==='over'&&prev!=='over'){if(prev==='play'&&sameRound)settleArcade();sting(saveBest());show('over')}
   if(ph==='lobby'&&ovState!=='wait'&&ovState!=='msg')show('wait');
   refreshRoundOptions()}
-function netIn(now){const gap=NET.tIn?clamp(now-NET.tIn,0,.25):0;NET.tIn=now;const ps=NET.nr.peers(),others=ps.filter(p=>!p.sameTab&&p.kind==='viewer'&&p.presence);
-  if(NET.role==='h'){const gp=others.find(p=>p.presence.r==='g')||null,cur=()=>NET.gq===G.q&&NET.gcn===G.cn;
-    if(gp){NET.miss=0;if(!NET.gp){NET.gp=gp;B[1].nm=cleanName(gp.presence.nm)||'Invitado';toast(B[1].nm+' ha entrado en la sala');refreshLobby()}NET.gp=gp;
-      const pr=gp.presence;if(pr!==NET.lastPr){NET.lastPr=pr;const nm=cleanName(pr.nm)||'Invitado';if(nm!==B[1].nm){B[1].nm=nm;refreshLobby()}NET.gq=num(pr.q);NET.gcn=num(pr.cn);
-        if(cur()||G.ph==='lobby')applyB(B[1],pr.b,now);chkSv(pr,B[0]);
-        if(typeof pr.tk==='string'&&pr.tk!==NET.mg){bankMerge(clamp(num(pr.bk),0,1e7),clamp(num(pr.pd),-1e7,1e7));NET.mg=pr.tk.slice(0,16)}
-        NET.otherShopping=cur()&&pr.shop===true;
-        const ct=num(pr.ct),rq=num(pr.rq),mr=num(pr.mr);
-        if(NET.lastMr!=null&&mr>NET.lastMr&&cur())requestRound('lobby',1);
-        if(NET.lastCt!=null&&ct>NET.lastCt&&cur())requestRound('cont',pr.cw?1:2);
-        if(NET.lastRq!==null&&rq>NET.lastRq&&cur())requestRound('again',1);
-        NET.lastMr=mr;
-        NET.lastCt=ct;
-        NET.lastRq=rq;
-        if(cur())advanceOnlineRound(pr);
-        refreshRoundOptions();
-        if(G.ph==='play'&&cur()&&Array.isArray(pr.cl)){
-          if(G.car&&pr.cl[0]===G.car.id){award(1,1,G.car.x,G.car.y-6);burst(G.car.x,G.car.y,'#f28c28',8);spawnCarrot()}
-          if(G.gd&&pr.cl[1]===G.gd.id){award(1,3,G.gd.x,G.gd.y-6);burst(G.gd.x,G.gd.y,'#ffd23f',14);G.gd=null;G.ng=G.gt+rand(12,20)}}
-        if(G.ph==='play'&&cur()&&towerOn())twGuestInput(pr)}
-      B[1].gone=0;B[1].mode=cur()?B[1].rm:0}
-    else if(NET.gp){NET.miss+=gap;if(NET.miss>3){toast((B[1].nm||'El invitado')+' se ha ido');NET.gp=null;NET.lastPr=null;NET.lastRq=null;NET.lastCt=null;NET.lastMr=null;NET.mg=0;NET.next=null;NET.otherShopping=false;refreshRoundOptions();B[1].gone=1;B[1].mode=1;refreshLobby()}else B[1].mode=cur()?B[1].rm:0}
-    else if(B[1].act){B[1].mode=1;B[1].gone=1}}
-  else{const hp=others.find(p=>p.presence.r==='h');
-    if(!hp){if(NET.hostSeen){NET.miss+=gap;if(NET.miss>3&&ovState!=='msg'){const n=B[0].nm||'el anfitrión';leaveNet();G.ph='menu';show('msg','Se ha perdido la conexión con la partida de '+n+'. Puede que haya salido de la sala o que su pestaña esté en segundo plano.')}}return}
-    NET.miss=0;const pr=hp.presence;if(pr!==NET.lastPr){NET.lastPr=pr;NET.hostSeen=true;B[0].nm=cleanName(pr.nm)||'Anfitrión';
-      const newRun=pr.w?.ph==='play'&&(G.ph!=='play'||G.q!==pr.w.q||G.cn!==pr.w.cn);
-      applyB(B[0],pr.b,now,newRun);B[0].mode=B[0].rm;chkSv(pr,B[1]);applyW(pr.w,now);if(G.ph==='lobby')refreshWait()}}}
-function chkSv(pr,me){const v=num(pr.sv);if(NET.lastSv==null)NET.lastSv=v;else if(v!==NET.lastSv){NET.lastSv=v;if(me.mode===2)freeB(me)}}
+// The host assigns stable slots by session, independent of the order of peers on each device.
+// Each client reads motion directly from the sender, without a second trip through the host.
+const validToken=t=>typeof t==='string'&&/^[a-z0-9]{1,16}$/.test(t);
+const currentRound=pr=>pr?.q===G.q&&pr.cn===G.cn;
+function readBunny(b,pr,now){
+  if(b.pr===pr)return;
+  const previous=b.pr;
+  b.pr=pr;
+  const oldSkin=b.skin;
+  applyB(b,pr.b,now);b.mode=b.rm;
+  if(G.ph==='lobby'&&b.skin&&b.skin!==oldSkin)warmBunny(arcadeSprite(b.skin));
+  const me=B[NET.me];
+  if(G.ph==='play'&&me.mode===2&&previous&&num(pr.sv?.[me.i])>num(previous.sv?.[me.i]))freeB(me)
+}
+function admitGuests(guests){
+  for(const [tk,pr] of guests){
+    if(B.some(b=>b.tk===tk))continue;
+    const i=B.findIndex(b=>!b.act);
+    if(i<0&&B.length===MAX_PLAYERS)break;
+    const b=mkB(i<0?B.length:i);
+    B[b.i]=Object.assign(b,{act:1,tk,nm:cleanName(pr.nm)||'Invitado'});
+    G.sc[b.i]=0;
+    bankMerge(clamp(num(pr.bk),0,1e7),clamp(num(pr.pd),-1e7,1e7));
+    toast(b.nm+' ha entrado en la sala');refreshLobby()
+  }
+}
+function hostIn(guests,now,gap){
+  if(G.ph==='lobby')admitGuests(guests);
+  let shopping=false,changed=false;
+  for(const b of B){
+    if(!b.i||!present(b))continue;
+    const pr=guests.get(b.tk);
+    if(!pr){
+      b.miss=(b.miss||0)+gap;
+      if(b.miss>3){
+        toast(b.nm+' se ha ido');b.gone=1;b.mode=1;changed=true;
+        if(G.ph==='lobby'){discardDeparted();refreshLobby()}
+        if(NET.next?.payer===b.i||!hasGuests())NET.next=null;
+      }
+      continue
+    }
+    b.miss=0;
+    if(G.ph!=='lobby'&&!currentRound(pr))continue;
+    if(G.ph==='over'&&pr.shop===true)shopping=true;
+    const prev=b.pr;
+    if(pr===prev)continue;
+    readBunny(b,pr,now);changed=true;
+    if(G.ph==='over'&&prev){
+      if(num(pr.mr)>num(prev.mr))requestRound('lobby');
+      if(num(pr.ct)>num(prev.ct))requestRound('cont',pr.cw===1?b.i:-1);
+      if(num(pr.rq)>num(prev.rq))requestRound('again')
+    }
+    if(G.ph==='play'&&towerOn())twGuestInput(pr,b.i);
+    if(G.ph==='play'&&Array.isArray(pr.cl)){
+      if(G.car&&pr.cl[0]===G.car.id){award(b.i,1,G.car.x,G.car.y-6);burst(G.car.x,G.car.y,'#f28c28',8);spawnCarrot()}
+      if(G.gd&&pr.cl[1]===G.gd.id){award(b.i,3,G.gd.x,G.gd.y-6);burst(G.gd.x,G.gd.y,'#ffd23f',14);G.gd=null;G.ng=G.gt+rand(12,20)}
+    }
+  }
+  NET.otherShopping=shopping;
+  if(G.ph==='over'){advanceOnlineRound();if(changed)refreshRoundOptions()}
+}
+function roomError(message){
+  leaveNet();G.ph='menu';show('msg',message)
+}
+function applyRoster(w){
+  if(!Array.isArray(w?.players)){roomError('Esta sala usa otra versión del juego. Actualizad la página.');return false}
+  const slots=w.players.slice(0,MAX_PLAYERS);
+  if(!Array.isArray(slots[0])||!validToken(slots[0][0]))return false;
+  const me=slots.findIndex((row,i)=>i>0&&Array.isArray(row)&&row[0]===NET.tk&&!row[2]);
+  if(me<0){
+    if(NET.me>=0)roomError('Se ha perdido tu plaza en la sala.');
+    else if(w.ph!=='lobby')roomError('La partida ya ha empezado. Vuelve a entrar cuando el grupo esté en la sala.');
+    else if(slots.length===MAX_PLAYERS&&slots.every(Boolean))roomError('Sala llena. El máximo es de 4 jugadores.');
+    return false
+  }
+  const joining=NET.me<0;
+  NET.me=me;
+  for(let i=0;i<slots.length;i++){
+    const row=slots[i];
+    if(!Array.isArray(row)||!validToken(row[0])){if(B[i]?.act||!B[i])B[i]=mkB(i);continue}
+    if(B[i]?.tk!==row[0])B[i]=Object.assign(mkB(i),{tk:row[0],act:1,loc:i===me?1:0,nm:cleanName(row[1])||'Conejo'});
+    B[i].gone=row[2]?1:0;
+    if(B[i].gone)B[i].mode=1
+  }
+  B.length=slots.length;
+  if(joining)loadArcadeSkins();
+  return true
+}
+function netIn(now){
+  const gap=NET.tIn?clamp(now-NET.tIn,0,.25):0;NET.tIn=now;
+  const guests=new Map();let host=null;
+  for(const peer of NET.nr.peers()){
+    const pr=peer.presence;
+    if(peer.sameTab||peer.kind!=='viewer'||!pr)continue;
+    if(pr.r==='h')host=pr;
+    if(pr.r==='g'&&validToken(pr.tk))guests.set(pr.tk,pr)
+  }
+  if(NET.role==='h'){hostIn(guests,now,gap);return}
+  if(!host){
+    if(NET.hostSeen&&(NET.miss+=gap)>3)roomError('Se ha perdido la conexión con la partida de '+B[0].nm+'.');
+    return
+  }
+  NET.miss=0;
+  if(host!==NET.lastPr){
+    NET.lastPr=host;
+    if(!applyRoster(host.w))return;
+    NET.hostSeen=true;
+    applyW(host.w,now);readBunny(B[0],host,now);
+    if(G.ph==='lobby')refreshWait()
+  }
+  if(!NET.hostSeen)return;
+  for(const b of B){
+    if(!b.i||b.loc||!present(b))continue;
+    const pr=guests.get(b.tk);
+    if(currentRound(pr))readBunny(b,pr,now)
+  }
+}
 function netOut(now){
-  if(!NET||now<(NET.nextSend||0))return;
+  if(now<(NET.nextSend||0))return;
   // Carry at most half an interval so rounding to a display frame doesn't drop a send every other frame.
   NET.nextSend=Math.max(now-1/60,NET.nextSend||now)+1/30;
-  let p;
-  if(NET.role==='h')p={r:'h',nm:myName(),b:packB(B[0],now),w:packW(),sv:NET.sv||0};else p={r:'g',nm:myName(),b:packB(B[1],now),cl:NET.cl,...(towerOn()?{tc:NET.tc||[],tp:NET.tp||[]}:{}),rq:NET.rq,mr:NET.mr||0,q:G.q,sv:NET.sv||0,ct:NET.ct||0,cw:NET.cw||0,cn:G.cn,shop:roundShop(),ready:guestReady()?NET.nextAction:'',bk:BANK,pd:PEND,tk:NET.tk};
-  NET.sent=now;NET.nr.presence(p).catch(()=>{})}
+  const me=B[NET.me],playing=G.ph==='play';
+  const p={r:NET.role,nm:myName(),b:me?packB(me,playing?now:0):null,sv:NET.sv.slice()};
+  if(NET.role==='h')p.w=packW();
+  else Object.assign(p,{cl:NET.cl.slice(),...(towerOn()?{tc:NET.tc||[],tp:NET.tp||[]}:{}),rq:NET.rq,mr:NET.mr||0,q:G.q,ct:NET.ct||0,cw:NET.cw||0,cn:G.cn,
+    shop:roundShop(),ready:guestReady()?NET.nextAction:'',bk:BANK,pd:PEND,tk:NET.tk});
+  if(!playing){
+    const key=JSON.stringify(p);
+    if(key===NET.sentKey&&now-NET.sent<1)return;
+    NET.sentKey=key
+  }else NET.sentKey=null;
+  NET.sent=now;NET.nr.presence(p).catch(()=>{})
+}
 addEventListener('pagehide',leaveNet);
 
 const story=PCStory({cx,W,H,BK,heroArt:BS[0].r[0],CAR,ARROW,ANCH,LINK,mkB,drawB,drawSaw,blit,ballSpr,
@@ -1553,8 +1824,14 @@ function runFrame(t,paint=true){const raw=Math.max(0,(t-last)/1000);last=t;try{
     story.step(dt,t/1000);music();story.draw();story.drawHud(BANK);
     clearScr();
   }else{const span=Math.min(raw,.25),n=Math.max(1,Math.ceil(span*60-.01)),h=span/n,now=t/1000;
+    // Process each presence once per frame, even when physics needs multiple steps.
+    if(G.net)netIn(now);
     for(let i=1;i<=n;i++)tick(h,now-span+h*i);
-    music();if(paint){draw();drawHud()}}
+    if(G.net)netOut(now);
+    music();if(paint){
+      draw();drawHud();
+      if(ovState==='shop'&&!reducedMotion.matches&&ov.querySelector('.lookbook[open]'))paintPreview(now)
+    }}
 }catch(e){console.error(e)}}
 function frame(t){runFrame(t);requestAnimationFrame(frame)}
 // Browsers stop requestAnimationFrame in a hidden tab. In an online game the other player still needs this tab to move

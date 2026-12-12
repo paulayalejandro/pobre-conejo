@@ -1,6 +1,6 @@
 # Pobre Conejo
 
-Recreación fan, en pixel art, de **Poor Bunny!** (Jussi Simpanen · Adventure Islands). Un conejo, muchas zanahorias y demasiadas trampas. Se juega solo, a dos en el mismo ordenador o **online, cada jugador en su casa**.
+Recreación fan, en pixel art, de **Poor Bunny!** (Jussi Simpanen · Adventure Islands). Un conejo, muchas zanahorias y demasiadas trampas. Se juega solo, a dos en el mismo ordenador o **online con hasta cuatro jugadores en Arcade**.
 
 ![Partida cooperativa](docs/screenshot.png)
 
@@ -81,9 +81,13 @@ En pantallas táctiles aparecen botones debajo del juego. Arriba a la derecha ha
 
 Las partidas fuera de Historia están en **Arcade**. Al terminar una partida, cada jugador guarda en su perfil las zanahorias que ha recogido. Si jugáis dos en el mismo ordenador, cada puesto tiene su propio perfil. En solitario y online se usa el perfil Jugador 1 de este navegador.
 
-En la **Tienda de Arcade**, 100 zanahorias personales desbloquean una de las 100 skins al azar entre las que aún te faltan. La nueva skin se equipa en el momento y puedes cambiarla desde Mi colección. El saldo, las skins y la elección se guardan en el navegador. Algunas skins llevan estelas al moverse. Si abres la tienda desde los resultados, puedes volver a ellos o jugar otra vez desde la tienda. En online cada jugador puede visitar su tienda y la partida se reanuda en la misma sala cuando ambos salen de ella.
+En la **Tienda de Arcade**, 100 zanahorias personales desbloquean una de las 122 skins al azar entre las que aún te faltan. La nueva skin se equipa en el momento y puedes cambiarla desde Mi colección. El saldo, las skins y la elección se guardan en el navegador. Algunas skins llevan estelas al moverse. Si abres la tienda desde los resultados, puedes volver a ellos o jugar otra vez desde la tienda. En online cada jugador puede visitar su tienda y la partida se reanuda en la misma sala cuando todos salen de ella.
 
-El **banco común** conserva el saldo anterior y las zanahorias de Historia. Se puede gastar ese saldo en continuar una partida de Arcade por 100 zanahorias, manteniendo la puntuación. Si continuáis, al terminar solo se guardan en los perfiles las zanahorias nuevas. Online puede pulsar continuar cualquiera de los dos.
+En **Arcade → Tienda de skins → Ver las 50 nuevas skins** puedes recorrer los diseños de Bosque, Fábrica, Nieve y Luna sin gastar zanahorias. Las flechas muestran la siguiente skin o la anterior. Puedes llevar cualquier skin desbloqueada en todos los mundos. Si tienes activado el movimiento reducido en tu dispositivo, los adornos se quedan quietos y se desactivan las estelas.
+
+Hemos retirado 28 variantes muy parecidas. Si tenías una, conservas la equivalente de su familia. Por cada compra que se convierta en un duplicado recibes 100 zanahorias en el perfil correspondiente.
+
+El **banco común** conserva el saldo anterior y las zanahorias de Historia. Si la cartera personal no alcanza para continuar, se puede usar el banco común. La primera continuación cuesta 25 zanahorias y las siguientes suben de precio. Si continuáis, al terminar solo se guardan en los perfiles las zanahorias nuevas. Online cualquiera puede pulsar **Seguir**.
 
 ## El Ascensor
 
@@ -93,15 +97,19 @@ El quinto mundo del Arcade es vertical. La pantalla sube sola, cada vez más dep
 - **Plataformas**: normales, frágiles (tiemblan y se rompen un segundo después de pisarlas), móviles (te llevan encima), muelles (te lanzan muy alto) y de hielo (resbalan). Con **↓** te dejas caer a través de ellas.
 - **Trampas**: piedras que caen junto a las paredes (una sombra marca dónde caerán), flechas que cruzan de lado y pinchos sobre algunas plataformas laterales.
 - **Tramos**: cada 25 plantas cambia el escenario y la física: Bosque, Fábrica, Nieve y Luna, y vuelta a empezar.
-- **Dos jugadores**: la pantalla sigue al conejo más alto. En cooperativo, el compañero caído vuelve en una burbuja y se rescata tocándola. En versus gana quien llegue a la planta más alta (con empate, quien tenga más zanahorias). La torre es la misma para los dos: una plataforma frágil que se rompe desaparece para ambos.
+- **Multijugador**: la pantalla sigue al conejo más alto. En cooperativo, el compañero caído vuelve en una burbuja y se rescata tocándola. En versus gana quien llegue a la planta más alta (con empate, quien tenga más zanahorias). La torre es la misma para todos: una plataforma frágil que se rompe desaparece para toda la sala.
 
-## Jugar online
+## Jugar online en Arcade
+
+En cada sala caben **de 2 a 4 jugadores**, incluido el anfitrión.
 
 1. Uno pulsa **Jugar online → Crear sala** y recibe un código de 4 letras.
-2. El otro abre la **misma dirección**, entra en **Jugar online**, escribe el código y pulsa **Unirse**.
-3. Quien creó la sala elige el mapa y el modo (**Cooperativo** o **Versus**) y pulsa **Empezar**.
+2. Cada invitado abre la **misma dirección**, entra en **Jugar online**, escribe el código y pulsa **Entrar**.
+3. Quien creó la sala elige el mapa y el modo (**Cooperativo** o **Versus**) y pulsa **Empezar** cuando todos estén dentro.
 
-Al terminar una partida de Arcade, cualquiera puede pulsar **Cambiar mapa**. Ambos vuelven a la misma sala y el anfitrión elige el mapa siguiente. El código de la sala se conserva.
+Cada conejo lleva su número (P1–P4). Busca el tuyo subrayado en el marcador. En cooperativo, cualquier compañero puede rescatarte al tocar tu burbuja. En versus, gana quien tenga más zanahorias cuando caiga el último conejo, salvo en El Ascensor, donde prima la altura.
+
+Para incorporar a alguien más, esperad al final de la partida y pulsad **Cambiar mapa**. Todo el grupo vuelve a la sala con el mismo código y el anfitrión elige el mapa siguiente.
 
 Quien crea la sala es el anfitrión y la partida corre en su navegador: debe mantener la pestaña visible (si el navegador la manda a segundo plano, la partida se congela).
 
@@ -111,7 +119,7 @@ Para jugar desde casas distintas, el servidor tiene que ser accesible desde inte
 - **Un túnel temporal** desde tu ordenador, por ejemplo `cloudflared tunnel --url http://localhost:8080` o `ngrok http 8080`, y compartir la URL que te den.
 - **Páginas estáticas** (GitHub Pages, Netlify…) para la carpeta `public/` y el servidor en otro sitio: abre el juego con `?server=wss://tu-servidor` en la dirección (o define `window.PC_SERVER` antes de cargar `js/net.js`). El modo solo y el de dos en un ordenador funcionan sin servidor.
 
-Para probar el online en un solo navegador sin servidor: abre dos pestañas con `?net=local`.
+Para probar el online en un solo navegador sin servidor: abre entre dos y cuatro pestañas con `?net=local` para Arcade.
 
 ## Scripts
 
