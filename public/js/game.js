@@ -13,7 +13,7 @@ const cleanName=s=>(typeof s==='string'?s:'').replace(/[\u0000-\u001f\u007f-\u00
 const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v}catch{return d}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 const fmtT=t=>{t=Math.max(0,t);const m=Math.floor(t/60),s=Math.floor(t%60);return m+':'+String(s).padStart(2,'0')};
 /* ---------- worlds (public/js/worlds.js): platforms, physics, hazard calendar and scenery of each Arcade world ---------- */
-const WORLDS=PCWorlds.list.filter(w=>!w.vertical||window.PCTower);let WD=WORLDS[0];
+const WORLDS=PCWorlds.list.filter(w=>!w.vertical||window.PCTower).concat(PCIslands.list,PCParty.list);let WD=WORLDS[0];
 const worldOf=id=>WORLDS.find(w=>w.id===id)||WORLDS[0];
 const pickedWorld=()=>worldOf(store.get('pc-world','bosque'));
 function setWorld(w){if(WD===w)return;WD=w;PL.splice(0,PL.length,...w.pl);prewarm(w)}
@@ -198,6 +198,41 @@ for(const b of document.querySelectorAll('.pad button')){const k=b.dataset.k,on=
 /* ---------- state ---------- */
 // mode: 0 alive · 1 hit (flying off screen) · 2 inside the rescue bubble
 const G={ph:'menu',kind:'solo',gt:0,q:0,cn:0,cp:0,fl:[0,0],banked:[0,0],reward:[],car:null,gd:null,ng:0,nt:0,hz:[],lv:0,sc:[0,0],id:1,net:0,endAt:0};
+let trialPress=0;
+let islandEvents=[],challenge=null,board=null,rounds=5,eggTeams=false;
+const inputBits=b=>+down(b.set,'l')+2*down(b.set,'r')+4*down(b.set,'j')+8*down(b.set,'d');
+function trialStep(dt){
+  if(!auth()&&B[NET.me])trialPress|=inputBits(B[NET.me])&12;
+  if(auth()){
+    if(!challenge)return;
+    const inputs=B.map(b=>!present(b)?0:b.loc?inputBits(b):clamp(num(b.pr?.keys)|0,0,15));
+    challenge.step(dt,inputs,B.filter(present).map(b=>b.i));
+    board=challenge.frame();
+    if(challenge.state.sound)sfx(challenge.state.sound);
+    if(board.done){
+      G.sc=B.map(b=>present(b)?Math.min(50,board.totals[b.i]||0):0);
+      gameOver()
+    }
+  }
+  if(!board)return;
+  for(const [i,x,y,f,st,dead,inv] of board.players){
+    const b=B[i];if(!b)continue;
+    const k=auth()||Math.hypot(x-b.x,y-b.y)>42?1:1-Math.exp(-dt*44);
+    b.x+=(x-b.x)*k;b.y+=(y-b.y)*k;b.f=f;b.st=st;b.an+=dt;b.mode=dead?1:0;b.inv=inv
+  }
+}
+function drawTrial(){
+  clearScr();
+  if(!board)return;
+  PCParty.draw(cx,board,G.net?NET.me:0,row=>{
+    const b=B[row[0]];if(!b||!present(b))return;
+    cx.save();
+    const scale=clamp(row[9],.6,1.6);
+    if(scale!==1){cx.translate(b.x,b.y);cx.scale(scale,scale);cx.translate(-b.x,-b.y)}
+    drawB(b);cx.restore();
+    if(G.net)drawPlayerTag(b,b.x,Math.max(16,b.y-28))
+  })
+}
 let NET=null,shake=0,parts=[],pops=[];
 const myName=()=>(NET&&NET.nm)||cleanName(store.get('pc-name',''))||'Conejo';
 function mkB(i){return{i,x:i?230:90,y:GY,vx:0,vy:0,f:i?-1:1,on:1,mode:0,rm:0,dt:0,inv:1.2,co:0,jb:0,held:0,drop:0,st:0,an:0,bvx:0,bvy:0,loc:0,act:0,set:'all',nm:'',tx:null,ty:null,gone:0}}
@@ -210,7 +245,7 @@ const emptyScores=()=>B.map(()=>0);
 function resetB(b,inv=1.2){
   const group=B.filter(present),n=group.length;
   const x=n===1?160:n===2?(b.i?230:90):58+204*group.indexOf(b)/(n-1);
-  Object.assign(b,{trail:[],x,y:GY,vx:0,vy:0,f:x>160?-1:1,on:1,mode:0,rm:0,dt:0,inv,co:0,jb:0,drop:0,st:0,tx:null,buf:[],saveT:0,low:0,spring:false,plat:0});
+  Object.assign(b,{trail:[],x,y:GY,vx:0,vy:0,f:x>160?-1:1,on:1,mode:0,rm:0,dt:0,inv,co:0,jb:0,drop:0,st:0,tx:null,buf:[],saveT:0,air:12,low:0,spring:false,plat:0});
   if(inv===3&&towerOn())twPlace(b)
 }
 const auth=()=>!G.net||NET.role==='h';
@@ -443,7 +478,7 @@ function loadArcadeSkins(){
   }
 }
 // What this computer would pay the next continue with: the richest local wallet that has enough, else the shared bank.
-function contPlan(){const cost=contCost(G.cn),pr=PCArcade.read(),one=G.net||!B[1].act;
+function contPlan(){if(WD.mini)return null;const cost=contCost(G.cn),pr=PCArcade.read(),one=G.net||!B[1].act;
   const slots=one?[0]:[0,1].sort((a,b)=>pr[b].balance-pr[a].balance);
   for(const slot of slots)if(pr[slot].balance>=cost)return{src:'w',slot,cost,who:one?'':playerLabel(slot),have:pr[slot].balance};
   if(BANK>=cost)return{src:'bank',cost};
@@ -463,13 +498,18 @@ function doContinue(payer){if(G.ph!=='over')return;const cost=contCost(G.cn);
 function restart(){discardDeparted();loadArcadeSkins();G.q++;G.cn=0;G.cp=0;G.banked=emptyScores();G.reward=[];G.ph='play';G.gt=0;G.hz=[];G.lv=0;G.sc=emptyScores();G.nt=1;G.ng=rand(10,16);G.gd=null;G.endAt=0;parts=[];pops=[];
   TW=null;if(WD.vertical)twStart(Math.floor(Math.random()*2147483646)+1);
   for(const b of B)if(b.act)resetB(b);
-  if(TW)G.car=null;else spawnCarrot();show(null)}
+  board=challenge=null;
+  if(WD.mini){
+    G.car=null;
+    challenge=PCParty.create(WD,B.filter(present).map(b=>b.i),rounds,Math.floor(Math.random()*4294967296),eggTeams);
+    board=challenge.frame()
+  }else if(TW)G.car=null;else spawnCarrot();show(null)}
 let rotHint=0;const rotTip=()=>{if(!rotHint&&touchPad.matches&&matchMedia('(orientation:portrait) and (max-width:540px)').matches){rotHint=1;setTimeout(()=>toast('Gira el móvil para jugar en horizontal'),400)}};
 function start(kind,two){rotTip();leaveNet();setWorld(pickedWorld());G.kind=kind;B=[mkB(0),mkB(1)];B[0].act=1;B[0].loc=1;B[0].nm=two?'Jugador 1':myName();
   if(two){B[0].set='wasd';B[1].act=1;B[1].loc=1;B[1].set='arr';B[1].nm='Jugador 2'}restart()}
 const recKey=(mode,w=WD)=>'pc-best-'+mode+(w.id==='bosque'?'':'-'+w.id);
 const bestKey=()=>recKey(G.kind);
-const bestNow=()=>towerOn()?twFloor():G.kind==='vs'?Math.max(...G.sc):total();
+const bestNow=()=>WD.mini&&board?Math.max(...board.totals):towerOn()?twFloor():G.kind==='vs'?Math.max(...G.sc):total();
 function gameOver(){G.ph='over';settleArcade();sting(saveBest());show('over')}
 function saveBest(){const v=bestNow(),r=v>+store.get(bestKey(),0);if(r)store.set(bestKey(),v);bestMemo={};G.rec=r&&v>0;return G.rec}
 let bestMemo={};const bestShown=()=>{const k=bestKey();if(bestMemo.k!==k)bestMemo={k,v:store.get(k,0)};return bestMemo.v};
@@ -502,12 +542,18 @@ function stepB(b,dt){if(towerOn()){twStepB(b,dt);return}
     if(b.x<AL+12){b.x=AL+12;b.bvx=Math.abs(b.bvx)}if(b.x>AR-12){b.x=AR-12;b.bvx=-Math.abs(b.bvx)}if(b.y<20){b.y=20;b.bvy=Math.abs(b.bvy)}if(b.y>GY-6){b.y=GY-6;b.bvy=-Math.abs(b.bvy)}
     if(B.some(o=>touchesBubble(o,b)))freeB(b);return}
   b.inv=Math.max(0,b.inv-dt);const D=moveB(b,dt);
+  if(WD.island){
+    b.steer=Number(down(b.set,'r'))-Number(down(b.set,'l'));
+    PCIslands.drift(WD,b,G.gt,dt,down(b.set,'j'),D,islandEvents);
+    if(b.vy>=0)b.spring=false
+  }
   if(D&&b.on&&platOf(b)>0){b.drop=.2;b.on=0}b.drop-=dt;
   const P=phys(),pi=b.on?platOf(b):-1,push=(pi>=0&&PL[pi].cv||0)+horizontalPush(b);
   b.vy=Math.min(b.vy+P.g*dt,P.fall);const py=b.y;b.x=clamp(b.x+(b.vx+push)*dt,AL+5,AR-5);b.y+=b.vy*dt;b.on=0;
-  if(b.vy>=0)for(const p of PL){if(b.drop>0&&!p.g)continue;if(b.x+4>p.x&&b.x-4<p.x+p.w&&py<=p.y+.01&&b.y>=p.y){b.y=p.y;b.vy=0;b.on=1;break}}
+  if(b.vy>=0)for(const p of PL){if(!p.g&&(b.drop>0||WD.island&&!PCIslands.active(WD.theme,p.j,G.gt)))continue;if(b.x+4>p.x&&b.x-4<p.x+p.w&&py<=p.y+.01&&b.y>=p.y){b.y=p.y;b.vy=0;b.on=1;if(WD.island)PCIslands.land(WD.theme,p,b);break}}
   if(b.y>GY){b.y=GY;b.vy=0;b.on=1}if(b.y<14){b.y=14;if(b.vy<0)b.vy=0}
   animateB(b,dt);
+  if(WD.island&&b.inv<=0&&(b.air<=0||islandEvents.some(h=>PCIslands.touch(b,h)))){b.air=12;die(b);return}
   if(b.inv<=0)for(const h of G.hz)if(hits(b,h,hzPos(h,G.gt))){die(b);return}
   const guest=G.net&&NET.role==='g';
   if(G.car&&!(guest&&NET.cl[0]===G.car.id)&&Math.hypot(b.x-G.car.x,b.y-6-G.car.y)<10){burst(G.car.x,G.car.y,'#f28c28',8);sfx('car');
@@ -700,6 +746,8 @@ function tick(dt,now){
   if(G.ph==='play'){
     const pg=G.gt;if(auth())G.gt+=dt;else stepGuestClock(dt,now);
     for(const h of G.hz)if(h.k!==0&&h.k!==9&&pg<h.t0+1&&G.gt>=h.t0&&Math.floor((G.gt-h.t0)*3)!==Math.floor((pg-h.t0)*3))sfx('warn');
+    if(WD.mini){trialStep(dt);return}
+    if(WD.island)islandEvents=PCIslands.prep(WD,G.gt);
     if(towerOn())twTick(dt,now);
     for(const b of B){if(!present(b))continue;if(b.loc)stepB(b,dt);else stepRemoteB(b,dt,now)}
     // Each rescue has its own recipient, even when two bubbles overlap.
@@ -708,10 +756,10 @@ function tick(dt,now){
       NET.sv[o.i]++;o.mode=o.rm=0;o.saveT=now;burst(o.x,o.y-6,'#bff3ff',16);sfx('rev')
     }
     if(auth()){const n=level();
-      if(!towerOn()){const SC=WD.sched;while(G.lv<SC.length&&n>=SC[G.lv][0]){addHz(SC[G.lv][1]);G.lv++}
+      if(!towerOn()){if(!WD.island){const SC=WD.sched;while(G.lv<SC.length&&n>=SC[G.lv][0]){addHz(SC[G.lv][1]);G.lv++}
       if(G.lv>=SC.length&&n>=SC[SC.length-1][0]+12*(G.lv-SC.length+1)){addHz(WD.after[G.lv%2]);G.lv++}
       if(G.gt>=G.nt){if(G.hz.filter(h=>h.k===WD.faller).length<Math.min(4,2+Math.floor(n/30)))addHz(WD.faller);G.nt=G.gt+Math.max(.9,2.2*Math.pow(.98,n))*rand(.85,1.15)}
-      G.hz=G.hz.filter(h=>hzPos(h,G.gt)!==null);
+      G.hz=G.hz.filter(h=>hzPos(h,G.gt)!==null)}
       if(G.gd&&G.gt>G.gd.u){G.gd=null;G.ng=G.gt+rand(12,20)}
       if(!G.gd&&G.gt>G.ng){const s=spot(40);G.gd={id:G.id++,x:s.x,y:s.y,u:G.gt+4.5}}}
       if(!B.some(b=>present(b)&&b.mode===0)){if(!G.endAt)G.endAt=G.gt+1.3;else if(G.gt>=G.endAt)gameOver()}else G.endAt=0}}
@@ -987,10 +1035,10 @@ function drawPhaseProbe(s){
     box('#a2eeff',x-3,y-3,7,2);box('#ffc372',x-7,y+1,15,2);
   }
 }
-const sceneOf=w=>w.id==='bosque'?{bk:BK,fg:FG}:PCWorlds.paint(w);
+const sceneOf=w=>w.island||w.mini?PCIslands.scene(w):w.id==='bosque'?{bk:BK,fg:FG}:PCWorlds.paint(w);
 // Prepare the world's scenery and every hazard sprite at high resolution when the world is chosen,
 // so nothing is generated (canvas readback + Scale2x) in the middle of a game when a hazard first appears.
-function prewarm(w){const sc=sceneOf(w),imgs=[sc.bk,sc.fg,...(w.vertical?WORLDS.filter(o=>!o.vertical).flatMap(o=>[sceneOf(o).bk,sceneOf(o).fg]):[]),CAR,GOLD,ARROW,BOLT,ICICLE,GEAR,METEOR,MINE.ice,MINE.rock,SAW,ANCH,LINK,CANNON,CANNON_L,CANNON_F,CANNON_FL,ballSpr(5,4),ballSpr(12,0),ballSpr(4,0)];
+function prewarm(w){const sc=sceneOf(w),imgs=[sc.bk,sc.fg,...(w.vertical?WORLDS.filter(o=>!o.vertical&&!o.island&&!o.mini).flatMap(o=>[sceneOf(o).bk,sceneOf(o).fg]):[]),CAR,GOLD,ARROW,BOLT,ICICLE,GEAR,METEOR,MINE.ice,MINE.rock,SAW,ANCH,LINK,CANNON,CANNON_L,CANNON_F,CANNON_FL,ballSpr(5,4),ballSpr(12,0),ballSpr(4,0)];
   if(w.id==='nieve')imgs.push(ICE_MACE);
   for(let r=6;r<=10;r++)imgs.push(orb(r,PAL.snow));
   // Draw each sprite once (almost invisible, the next frame repaints everything) so the browser uploads it to the
@@ -1094,10 +1142,12 @@ function draw(){
   setRenderScale(playing?arcadeScale:1);
   cx.imageSmoothingEnabled=false;cx.save();
   if(shake>0)cx.translate(Math.round(rand(-2,2)),Math.round(rand(-2,2)));
+  if(playing&&WD.mini){drawTrial();cx.restore();return}
   if(playing&&towerOn()){twDraw();cx.restore();drawScr();return}
   const sc=sceneOf(WD);drawSprite(sc.bk,0,0);
   if(playing)for(const h of G.hz)drawHz(h,0);
   drawSprite(sc.fg,0,0);drawWorldFx();
+  if(playing&&WD.island)PCIslands.paint(cx,WD,G.gt,islandEvents,B[G.net?NET.me:0],reducedMotion.matches);
   if(playing){const bob=Math.round(Math.sin(G.gt*5));
     if(G.car&&!(G.net&&NET.role==='g'&&NET.cl[0]===G.car.id))drawSprite(CAR,Math.round(G.car.x)-7,Math.round(G.car.y)-8+bob);
     if(G.gd&&!(G.net&&NET.role==='g'&&NET.cl[1]===G.gd.id)&&(G.gd.u-G.gt>1.2||blink(G.gt,8))){drawSprite(GOLD,Math.round(G.gd.x)-7,Math.round(G.gd.y)-8+bob);if(blink(G.gt,3)){cx.fillStyle='#fff';cx.fillRect(Math.round(G.gd.x)+5,Math.round(G.gd.y)-8,1,3);cx.fillRect(Math.round(G.gd.x)+4,Math.round(G.gd.y)-7,3,1)}}
@@ -1127,6 +1177,9 @@ function drawScr(){const on=G.ph==='play'||G.ph==='over',t=Math.max(0,G.gt),m=Ma
 let hudCache='';
 function drawHud(){const two=multiplayer(),pl=i=>`<span class="pl"><span class="chip" style="background:${COL[i].c}"></span>${esc(B[i].nm||'…')} <span class="arcade-score">${carrotIcon}<strong class="n">${G.sc[i]}</strong><span class="arcade-sr"> zanahorias en esta partida</span></span></span>`,tm=fmtT(G.gt);
   let h;if(G.ph==='menu'||G.ph==='lobby')h=G.net?`<span class="pl">Sala ${esc(NET.code)}</span>`:'';
+  else if(WD.mini&&board){
+    h='<span class="mid">'+PCParty.list[board.index].name+(board.count>1?' · '+board.round+'/'+board.count:'')+'</span>'
+  }
   else if(G.net){
     h=B.filter(b=>b.act).map(b=>`<span class="pl online-player${b.loc?' mine':''}${b.gone?' left':''}" title="${esc(b.nm)}${b.loc?' (tú)':''}">
       <strong style="color:${COL[b.i].c}">P${b.i+1}${towerOn()?' ↑'+G.fl[b.i]:''}</strong><span class="player-name">${esc(b.nm)}</span>
@@ -1137,8 +1190,11 @@ function drawHud(){const two=multiplayer(),pl=i=>`<span class="pl"><span class="
   else h=pl(0)+`<span class="mid">${WD.name} · ${tm} · ${G.kind==='coop'?'juntos '+total()+' · récord '+bestShown():'versus'}</span>`+pl(1);
   if(h!==hudCache){hud.innerHTML=h;hudCache=h}}
 let ovState=null;
-function show(st,extra){ovState=st;if(!st){ov.hidden=true;ov.innerHTML='';return}ov.hidden=false;ov.innerHTML=`<div class="card">${screens[st](extra)}</div>`;
+function show(st,extra){
+  $('#exit-trial').hidden=!!st||!WD.mini;
+  ovState=st;if(!st){ov.hidden=true;ov.innerHTML='';return}ov.hidden=false;ov.innerHTML=`<div class="card">${screens[st](extra)}</div>`;
   if(st==='shop'||st==='over')refreshRoundOptions();
+  if(['arcade','host','over'].includes(st))ov.scrollTop=0;
   const f=ov.querySelector('input,button.hot,button');if(f&&st!=='over'&&!matchMedia('(pointer:coarse)').matches)f.focus({preventScroll:true})}
 const menuArt={
   bunny:BS[0].r[0].toDataURL(),
@@ -1160,10 +1216,26 @@ function arcadeRewards(){
 }
 const menuRecord=mode=>{const w=pickedWorld();return esc(store.get(recKey(mode,w),0))+(w.vertical?' plantas':'')};
 const thumbs={};
-function worldThumb(w){if(!thumbs[w.id]){const c=mk(W,H),g=c.getContext('2d'),sc=sceneOf(w);g.drawImage(sc.bk,0,0);g.drawImage(sc.fg,0,0);thumbs[w.id]=c.toDataURL()}return thumbs[w.id]}
-const worldPicker=(sel,pre,label)=>`<fieldset class="world-picker"><legend>${label}</legend><div class="world-grid" style="--wn:${WORLDS.length}">${WORLDS.map(w=>`
+function worldThumb(w){if(!thumbs[w.id]){const c=mk(W,H),g=c.getContext('2d'),sc=sceneOf(w);g.drawImage(sc.bk,0,0);g.drawImage(sc.fg,0,0);
+  if(w.island)PCIslands.paint(g,w,3,PCIslands.prep(w,3),null,true);
+  if(w.mini)PCParty.cover(w,g);
+  thumbs[w.id]=c.toDataURL()}return thumbs[w.id]}
+const shelves=['Clásicos','Aventura','Fantasía','Rivales','Desafíos','En equipo','Ingenio','Fiesta'];
+const groupOf=w=>w.group??(w.island?1+Math.floor(w.theme/5):0);
+function worldPicker(sel,pre,label){
+ const group=groupOf(sel),set=WORLDS.filter(w=>groupOf(w)===group);
+ const button=(n,name)=>`<button data-a="shelf-${n}" aria-pressed="${group===n}">${name}</button>`;
+ return `<fieldset class="world-picker"><legend>${label}</legend>
+ <div class="shelves">
+ <div><strong>15 mundos</strong>${shelves.slice(0,3).map((v,i)=>button(i,v)).join('')}</div>
+ <div><strong>18 juegos</strong>${shelves.slice(3,7).map((v,i)=>button(i+3,v)).join('')}</div>
+ ${button(7,'★ Fiesta Conejil')}</div>
+ <div class="world-grid" style="--wn:${set.length}">${set.map(w=>`
   <button class="world-card" data-a="${pre}-${w.id}" aria-pressed="${w===sel}"><img src="${worldThumb(w)}" alt=""><strong>${w.name}</strong><span>${w.tag}</span></button>`).join('')}</div>
-  <p class="world-desc">${sel.desc}</p></fieldset>`;
+  <p class="world-desc"><b>${sel.name} · ${sel.min||1}–4 jugadores</b> · ${sel.desc}</p>
+  ${group===7?'<div class="rounds">'+[5,10,15].map(n=>`<button data-a="rounds-${n}" aria-pressed="${rounds===n}">${n} rondas</button>`).join('')+'</div>':''}
+  ${sel.id==='huevo'&&pre==='hworld'?`<div class="rounds"><button data-a="teams" aria-pressed="${eggTeams}">2 contra 2 · requiere 4 ${eggTeams?'✓':''}</button></div>`:''}</fieldset>`
+}
 const menuOption=(action,title,description,icon)=>`
   <button class="menu-option" data-a="${action}">
     <span class="menu-icon" aria-hidden="true">${icon}</span>
@@ -1253,7 +1325,7 @@ function refreshRoundOptions(){
 }
 
 function requestRound(action,payer=0){
-  if(G.ph!=='over'||(action==='cont'&&(payer===0?!contPlan():payer===-1&&BANK<contCost(G.cn)))||(action==='lobby'&&!G.net))return;
+  if(G.ph!=='over'||(WD.mini&&action==='cont')||(action==='cont'&&(payer===0?!contPlan():payer===-1&&BANK<contCost(G.cn)))||(action==='lobby'&&!G.net))return;
   if(!G.net){
     requestRoundLocally(action,payer);
   }else if(NET.role==='h'){
@@ -1320,7 +1392,7 @@ const screens={
   arcade:()=>`
     <div class="main-menu arcade-menu">
       <div class="menu-title"><h2>Arcade</h2></div>
-      ${worldPicker(pickedWorld(),'world','Elige mundo')}
+      ${worldPicker(pickedWorld(),'world','Elige una categoría')}
       <div class="arcade-wallets" role="group" aria-label="Saldos personales en este ordenador">
         ${PCArcade.read().map(({balance},slot)=>`<div class="arcade-wallet">
           ${walletLabel(playerLabel(slot),slot)}
@@ -1328,8 +1400,8 @@ const screens={
         </div>`).join('')}
       </div>
       <div class="menu-options">
-        ${menuOption('solo','Un jugador','Bate tu récord',`<img src="${menuArt.bunny}" alt="">`)}
-        ${menuOption('local','Dos en el mismo ordenador','Cooperativo o versus',`<img src="${menuArt.bunny}" alt=""><img src="${menuArt.partner}" alt="">`)}
+        ${pickedWorld().min===2?'':menuOption('solo','Un jugador','Bate tu récord',`<img src="${menuArt.bunny}" alt="">`)}
+        ${menuOption('local','Dos en el mismo ordenador',pickedWorld().mini?'WASD y flechas':'Cooperativo o versus',`<img src="${menuArt.bunny}" alt=""><img src="${menuArt.partner}" alt="">`)}
         ${menuOption('online','Jugar online','De 2 a 4 jugadores · Crear sala o unirse','↔')}
         ${menuOption('shop','Tienda de skins','Colecciona conejos con tus zanahorias',`<img src="${menuArt.carrot}" alt="">`)}
       </div>
@@ -1397,7 +1469,7 @@ const screens={
   host:()=>`<div class="room"><h2>${G.q>0?'Elegir mapa':'Sala creada'}</h2>
     <div class="room-top"><div class="code-box"><span>Código de sala</span><div class="code">${esc(NET.code)}</div></div><ul class="pls" id="pls"></ul></div>
     ${worldPicker(WD,'hworld','Mundo de la partida')}
-    <div class="tiles two mode">${tile('mcoop','Cooperativo','Juntos contra las trampas',ico('coop'),{id:'mc',on:NET.kind==='coop'})}${tile('mvs','Versus',WD.vertical?'A ver quién sube más':'A ver quién coge más',ico('vs'),{id:'mv',on:NET.kind==='vs'})}</div>
+    <div class="tiles two mode" style="${WD.mini?'display:none':''}">${tile('mcoop','Cooperativo','Juntos contra las trampas',ico('coop'),{id:'mc',on:NET.kind==='coop'})}${tile('mvs','Versus',WD.vertical?'A ver quién sube más':'A ver quién coge más',ico('vs'),{id:'mv',on:NET.kind==='vs'})}</div>
     <button class="hot start" data-a="go" id="go" disabled>${ico('play')} Empezar</button>
     <div class="foot"><button data-a="quit">${ico('back')} Salir de la sala</button>${settingsBar()}</div></div>`,
   wait:()=>`<div class="room"><h2>Sala ${esc(NET.code)}</h2>
@@ -1406,7 +1478,21 @@ const screens={
     <div class="foot"><button data-a="quit">${ico('back')} Salir de la sala</button>${settingsBar()}</div></div>`,
   over:()=>{const two=multiplayer(),tm=fmtT(G.gt-1.3);let h,p;
     const fl=n=>`planta ${n}`,car=n=>`${n} ${n===1?'zanahoria':'zanahorias'}`;
-    if(towerOn()){
+    if(WD.mini&&board){
+      const team=['pair','team'].includes(WD.mode);
+      const ranked=B.filter(present).sort((a,b)=>board.totals[b.i]-board.totals[a.i]);
+      const first=ranked[0],top=first&&board.totals[first.i];
+      const medals=b=>{
+        const labels=[];
+        if(board.jumps[b.i]&&board.jumps[b.i]===Math.max(...board.jumps))labels.push('Muelles de oro');
+        if(board.wins[b.i]&&board.wins[b.i]===Math.max(...board.wins))labels.push('As de la pista');
+        return ' · '+board.wins[b.i]+' victorias · '+board.jumps[b.i]+' saltos'+(labels.length?' · ★ '+labels.join(' · '):'')
+      };
+      h=team?esc(board.summary):ranked.length<2?WD.name:top===board.totals[ranked[1].i]?'¡Empate!':'¡Gana '+esc(first.nm)+'!';
+      if(WD.id==='huevo'&&ranked.length===4&&board.duos&&board.totals[0]!==board.totals[1])
+        h=board.totals[0]>board.totals[1]?'¡Ganan P1 y P3!':'¡Ganan P2 y P4!';
+      p='<div class="podium">'+ranked.map((b,j)=>`<div><b style="color:${COL[b.i].c}">${team?'':(j+1)+' · '}P${b.i+1} ${esc(b.nm)}</b> · ${board.totals[b.i]} ${WD.id==='ola'?'m':WD.id==='pintura'?'%':'pts'}${WD.id==='fiesta'?medals(b):''}</div>`).join('')+'</div><p>Récord '+bestShown()+' · Hasta 50 zanahorias por partida</p>'
+    }else if(towerOn()){
       if(!two){h=G.rec?'¡Nuevo récord de altura!':'¡Te pilló el Barón Topo!';p=`<div class="big">Planta ${G.fl[0]}</div><p>${car(G.sc[0])} en ${tm} · récord: ${fl(store.get(bestKey(),0))}</p>`}
       else{
         const group=B.filter(b=>b.act),name=b=>(G.net?'P'+(b.i+1)+' ':'')+esc(b.nm);
@@ -1438,11 +1524,11 @@ const screens={
     return`<div class="room results"><h2>${h}</h2>${p}<div id="arcade-rewards" class="arcade-wallets" role="group" aria-label="Saldos personales">${arcadeRewards()}</div>
     <div class="tiles ${map?'four':'three'}">
       ${tile('again','Otra vez','Empezar de nuevo',ico('again'),{hot:!can,id:'ag'})}
-      ${contTile()}
+      ${WD.mini?'':contTile()}
       ${map?tile('change-world','Cambiar mapa','Elegir otro mundo',ico('map')):''}
       ${tile('shop','Tienda','Skins nuevas',ico('shop'))}
     </div>
-    <p class="small bank-note" id="cont-note">${contNote()}</p>
+    ${WD.mini?'':'<p class="small bank-note" id="cont-note">'+contNote()+'</p>'}
     ${G.net?'<p class="small" id="round-status" role="status" hidden></p>':''}
     <div class="foot"><button data-a="quit">${ico('back')} Volver a Arcade</button>${settingsBar()}</div></div>`},
   msg:(m)=>`<h2>Vaya</h2><p>${esc(m)}</p><div class="btns"><button class="hot" data-a="quit">Volver a Arcade</button></div>`};
@@ -1458,21 +1544,33 @@ function refreshLobby(){
   if(ovState!=='host')return;
   showPlayers();
   const go=$('#go'),count=B.filter(present).length;
-  go.disabled=!hasGuests();
+  go.disabled=!hasGuests()||WD.id==='huevo'&&eggTeams&&count!==4;
   go.innerHTML=ico('play')+(go.disabled?'Esperando jugadores':'Empezar')+' · '+count+'/'+MAX_PLAYERS;
   for(const[id,k]of[['#mc','coop'],['#mv','vs']])$(id).setAttribute('aria-pressed',String(NET.kind===k))
 }
 function refreshWait(){
   if(ovState!=='wait')return;
   if(NET.hostSeen)showPlayers();
-  const msg=NET.hostSeen?`Conectado con ${B[0].nm}. ${B.filter(present).length}/4 jugadores · ${G.kind==='vs'?'Versus':'Cooperativo'} en ${WD.name}. Esperando a que empiece…`
+  const msg=NET.hostSeen?`Conectado con ${B[0].nm}. ${B.filter(present).length}/4 jugadores · ${G.kind==='vs'?'Versus':'Cooperativo'} en ${WD.name}. ${WD.mini?WD.desc:'Esperando a que empiece…'}`
     :(NET.tries>5?`No encuentro a nadie en la sala ${NET.code}. Revisa el código y comprueba que la sala esté abierta.`:'Buscando la sala…');
   if($('#ws').textContent!==msg)$('#ws').textContent=msg
 }
 ov.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(el&&!el.disabled)act(el.dataset.a)});
 ov.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='code'){e.preventDefault();act('join')}});
 function saveName(){const i=$('#nm');if(i)store.set('pc-name',cleanName(i.value))}
+$('#exit-trial').onclick=()=>{
+  if(G.ph==='play'&&WD.mini&&confirm(G.net?'¿Salir de la sala? Si eres anfitrión, la partida terminará para todos.':'¿Volver a Arcade y abandonar la partida?'))act('quit')
+};
 function act(a){
+  const hostMenu=ovState==='host';
+  if(a.startsWith('shelf-')){
+    const w=WORLDS.find(w=>groupOf(w)===Number(a.slice(6)));
+    if(w)act((hostMenu?'hworld-':'world-')+w.id);return
+  }
+  if(a.startsWith('rounds-')||a==='teams'){
+    if(a==='teams')eggTeams=!eggTeams;else rounds=Number(a.slice(7));
+    show(ovState);if(hostMenu)refreshLobby();return
+  }
   if(a.startsWith('story-')){story.action(a.slice(6));return}
   if(a==='set-mus'){toggleMus();return}if(a==='set-sfx'){toggleSfx();return}
   if(a.startsWith('world-')||a.startsWith('hworld-')){const host=a[0]==='h';if(host&&!(NET?.role==='h'&&G.ph==='lobby'))return;
@@ -1490,11 +1588,12 @@ function act(a){
     ov.querySelector(`[data-a="${a}"]`).focus({preventScroll:true});return
   }
   if(a==='buy-skin'||a.startsWith('equip-')){void changeSkin(a);return}
+  if(a==='local'&&pickedWorld().mini){start(['team','pair'].includes(pickedWorld().mode)?'coop':'vs',1);return}
   if(a==='solo')start('solo',0);else if(a==='local')show('local');else if(a==='lcoop')start('coop',1);else if(a==='lvs')start('vs',1);
   else if(a==='online')show('online');else if(a==='arcade')show('arcade');else if(a==='back')show('menu');
   else if(a==='create'){saveName();netCreate()}else if(a==='join'){saveName();netJoin(($('#code')?.value||'').toUpperCase().replace(/[^A-Z]/g,''))}
   else if(a==='mcoop'||a==='mvs'){NET.kind=a==='mcoop'?'coop':'vs';refreshLobby()}
-  else if(a==='go'&&hasGuests()){G.kind=NET.kind;restart()}
+  else if(a==='go'&&hasGuests()){G.kind=WD.mini?(['team','pair'].includes(WD.mode)?'coop':'vs'):NET.kind;restart()}
   else if(a==='change-world'){requestRound('lobby')}
   else if(a==='cont'||a==='again'){
     if(shopBusy||shopOpening)return;
@@ -1608,7 +1707,7 @@ function stepGuestClock(dt,now){
   if(Math.abs(err)>.5&&age<.08){G.gt=now+NET.clkOff;return}
   G.gt+=dt*rate*clamp(1+err*2,.9,1.1);
 }
-function packW(){const lob=G.ph==='lobby';return{wd:WORLDS.indexOf(WD),bk:BANK,players:B.map(b=>b.act?[b.tk,b.nm,b.gone]:null),ph:G.ph,k:lob?NET.kind:G.kind,q:G.q,cn:G.cn,cp:G.cp,mapChange:true,shop:roundShop()||NET.otherShopping,next:NET.next?.action||'',gt:r2(G.gt),s:G.sc.slice(),c:G.car?[G.car.id,G.car.x,G.car.y]:0,g:G.gd?[G.gd.id,G.gd.x,G.gd.y,r2(G.gd.u)]:0,
+function packW(){const lob=G.ph==='lobby';return{...(WD.mini&&!lob?{trial:board}:{}),wd:WORLDS.indexOf(WD),bk:BANK,players:B.map(b=>b.act?[b.tk,b.nm,b.gone]:null),ph:G.ph,k:lob?(WD.mini?(['team','pair'].includes(WD.mode)?'coop':'vs'):NET.kind):G.kind,q:G.q,cn:G.cn,cp:G.cp,mapChange:true,shop:roundShop()||NET.otherShopping,next:NET.next?.action||'',gt:r2(G.gt),s:G.sc.slice(),c:G.car?[G.car.id,G.car.x,G.car.y]:0,g:G.gd?[G.gd.id,G.gd.x,G.gd.y,r2(G.gd.u)]:0,
   h:G.hz.map(h=>[h.id,h.k,r2(h.t0),r2(h.a),r2(h.b),r2(h.c),r2(h.d)]),...(towerOn()&&!lob?{tw:twPack()}:{})}}
 function applyW(w,now){if(!w||typeof w!=='object')return;const prev=G.ph,ph=['lobby','play','over'].includes(w.ph)?w.ph:'lobby';G.kind=w.k==='vs'?'vs':'coop';setWorld(WORLDS[clamp(Math.floor(num(w.wd)),0,WORLDS.length-1)]);
   if(typeof w.bk==='number'&&(w.bk!==BANK||PEND)){bankSet(clamp(num(w.bk),0,1e7));PEND=0;store.set('pc-pend',0)}
@@ -1622,6 +1721,8 @@ function applyW(w,now){if(!w||typeof w!=='object')return;const prev=G.ph,ph=['lo
   }
   if(ph==='lobby'&&prev!=='lobby')resetArcadeLobby();
   if(ph==='over'&&NET.ctPending&&!contPlan())NET.ctPending=false;
+  if(WD.mini&&ph!=='lobby')board=PCParty.receive(w.trial);
+  else board=null;
   if(!WD.vertical||ph==='lobby')TW=null;else twApply(w.tw,ph,!sameRound);
   if(ph==='play'&&fresh){
     loadArcadeSkins();
@@ -1671,6 +1772,7 @@ function readBunny(b,pr,now){
   const previous=b.pr;
   b.pr=pr;
   const oldSkin=b.skin;
+  if(WD.mini&&G.ph!=='lobby'){b.skin=PCArcade.skin(pr.b?.[6])?.id||0;return}
   applyB(b,pr.b,now);b.mode=b.rm;
   if(G.ph==='lobby'&&b.skin&&b.skin!==oldSkin)warmBunny(arcadeSprite(b.skin));
   const me=B[NET.me];
@@ -1786,14 +1888,14 @@ function netOut(now){
   const me=B[NET.me],playing=G.ph==='play';
   const p={r:NET.role,nm:myName(),b:me?packB(me,playing?now:0):null,sv:NET.sv.slice()};
   if(NET.role==='h')p.w=packW();
-  else Object.assign(p,{cl:NET.cl.slice(),...(towerOn()?{tc:NET.tc||[],tp:NET.tp||[]}:{}),rq:NET.rq,mr:NET.mr||0,q:G.q,ct:NET.ct||0,cw:NET.cw||0,cn:G.cn,
+  else Object.assign(p,{...(playing&&WD.mini&&me?{keys:inputBits(me)|trialPress}:{}),cl:NET.cl.slice(),...(towerOn()?{tc:NET.tc||[],tp:NET.tp||[]}:{}),rq:NET.rq,mr:NET.mr||0,q:G.q,ct:NET.ct||0,cw:NET.cw||0,cn:G.cn,
     shop:roundShop(),ready:guestReady()?NET.nextAction:'',bk:BANK,pd:PEND,tk:NET.tk});
   if(!playing){
     const key=JSON.stringify(p);
     if(key===NET.sentKey&&now-NET.sent<1)return;
     NET.sentKey=key
   }else NET.sentKey=null;
-  NET.sent=now;NET.nr.presence(p).catch(()=>{})
+  trialPress=0;NET.sent=now;NET.nr.presence(p).catch(()=>{})
 }
 addEventListener('pagehide',leaveNet);
 
@@ -1839,6 +1941,6 @@ function frame(t){runFrame(t);requestAnimationFrame(frame)}
 (function(){let w=null;const onTick=()=>{if(document.hidden&&G.net&&!story.active)runFrame(performance.now(),false)};
   try{w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'],{type:'text/javascript'})));w.onmessage=onTick}
   catch{setInterval(onTick,33)}})();
-if(PCNet.debug)window.__PC={get world(){return WD.id},setWorld:id=>setWorld(worldOf(id)),G,get story(){return story.run},get B(){return B},die,addHz,hzPos,hits,restart,get TW(){return TW},get NET(){return NET},get BANK(){return BANK}};
+if(PCNet.debug)window.__PC={get board(){return board},get challenge(){return challenge},get world(){return WD.id},setWorld:id=>setWorld(worldOf(id)),G,get story(){return story.run},get B(){return B},die,addHz,hzPos,hits,restart,get TW(){return TW},get NET(){return NET},get BANK(){return BANK}};
 setWorld(pickedWorld());prewarm(WD);PCNet.getRoom();show('menu');requestAnimationFrame(frame);
 }

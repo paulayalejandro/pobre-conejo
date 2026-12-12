@@ -105,7 +105,9 @@ try {
   await third.evaluate(() => { Object.assign(__PC.B[2], { x: 266, y: 65 }); });
   await Promise.all(players.map(p => p.waitForFunction(() => __PC.B[3].mode === 0 && __PC.B[1].mode === 2)));
   await protect(players);
-  await host.waitForFunction(() => __PC.B[2].x > 260 && __PC.B[2].y > 150);
+  // The rescued player was directly above P3 and could collect the test carrot first.
+  await fourth.evaluate(() => { __PC.B[3].x = 211; });
+  await host.waitForFunction(() => __PC.B[2].x > 260 && __PC.B[2].y > 150 && __PC.B[3].x < 220);
   await host.evaluate(() => {
     const { G, B } = __PC;
     G.car = { id: G.id++, x: B[2].x, y: 146 };

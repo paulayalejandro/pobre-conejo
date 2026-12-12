@@ -64,9 +64,11 @@ Formatos (cambiar uno obliga a cambiar `pack*` y `apply*` a la vez y a actualiza
 
 | Quién | Presencia |
 |---|---|
-| Anfitrión | `{r:'h', nm, b, sv:[v0,v1,v2,v3], w:{wd, bk, players, ph, k, q, cn, cp, mapChange, shop, next, gt, s:[s0,s1,…], c:[id,x,y]\|0, g:[id,x,y,u]\|0, h:[[id,k,t0,a,b,c,d],…], tw?}}` (`tw` solo en El Ascensor: `{sd, v, cam, fl:[f0,f1,…], gt, d?}` = semilla, versión, borde superior de la cámara, plantas, reloj y, tras un cambio o cada 0,25 s, `d` = `PCTower.serialize` en texto) |
-| Invitado | `{r:'g', nm, b, cl:[idZanahoria, idDorada], rq, mr, q, sv:[v0,v1,v2,v3], ct, cw, cn, shop, ready, bk, pd, tk}` (`rq` sube al pedir revancha; `q` = partida que cree estar jugando; `sv[i]` sube al rescatar al jugador i; `ct` sube al pedir seguir; `cw` 1 si paga con su cartera de Arcade, 0 si con el banco común; `cn` = continuación que cree estar jugando; `bk`/`pd` su copia del banco y su cambio pendiente, `tk` identificador de esta sesión para la fusión; en El Ascensor añade `tc` = últimas zanahorias de la torre que ha cogido y `tp` = últimas plataformas frágiles que ha pisado, hasta 8 identificadores cada una) |
+| Anfitrión | `{r:'h', nm, b, sv:[v0,v1,v2,v3], w:{wd, bk, players, ph, k, q, cn, cp, mapChange, shop, next, gt, s:[s0,s1,…], c:[id,x,y]\|0, g:[id,x,y,u]\|0, h:[[id,k,t0,a,b,c,d],…], tw?, trial?}}` (`tw` solo en El Ascensor: `{sd, v, cam, fl:[f0,f1,…], gt, d?}` = semilla, versión, borde superior de la cámara, plantas, reloj y, tras un cambio o cada 0,25 s, `d` = `PCTower.serialize` en texto) |
+| Invitado | `{r:'g', nm, b, keys?, cl:[idZanahoria, idDorada], rq, mr, q, sv:[v0,v1,v2,v3], ct, cw, cn, shop, ready, bk, pd, tk}` (`rq` sube al pedir revancha; `q` = partida que cree estar jugando; `sv[i]` sube al rescatar al jugador i; `ct` sube al pedir seguir; `cw` 1 si paga con su cartera de Arcade, 0 si con el banco común; `cn` = continuación que cree estar jugando; `bk`/`pd` su copia del banco y su cambio pendiente, `tk` identificador de esta sesión para la fusión; en El Ascensor añade `tc` = últimas zanahorias de la torre que ha cogido y `tp` = últimas plataformas frágiles que ha pisado, hasta 8 identificadores cada una) |
 | Conejo `b` | `[x, y, dir, fotograma, mode, invulnerable?1:0, skinId, vx, vy, t]` (`skinId` 0 u omitido = clásico; `vx`/`vy` omitidos = 0; `t` reloj del emisor en s, módulo 100 000; omitido = sin búfer) |
+
+En minijuegos, el invitado envía `keys` (bits 1 izquierda, 2 derecha, 4 salto, 8 acción). El anfitrión simula las interacciones con `PCParty.create`. Publica `w.trial` con índice, tema, tiempos, mensajes, marcadores, ronda, jugadores y objetos visibles. `PCParty.receive` valida y limita los datos. El cliente interpola posiciones y utiliza la skin de `b`. La secuencia de pruebas, los historiales de Ecos y la simulación se quedan en el anfitrión. La presencia completa no debe superar 8192 bytes.
 
 En los resultados, `shop` indica si ese invitado está en la tienda. El anfitrión publica en `w.shop` si hay alguien en la tienda. El anfitrión publica la acción pendiente en `next` y espera a que todos los invitados la confirmen en `ready` para la misma ronda y continuación. Así todos pueden cerrar sus tiendas antes de volver a jugar o regresar al selector de mapas. `mr` sube cuando el invitado pide cambiar de mapa y `mapChange` anuncia que el anfitrión admite la petición.
 
@@ -145,7 +147,7 @@ Para los tipos 11–19, `addHz` elige al azar entre las ubicaciones libres compa
 - **Escribir música**: cada canción en `SONGS` tiene acordes (`'Am F C G'`, uno por compás) y melodía en texto, un compás por `|` con 8 corcheas: nota (`a4`, `c#5`, `bb4`), `.` silencio, `-` alarga, `e5_g5` dos semicorcheas. Si las longitudes no cuadran, el script lanza un error al cargarse.
 
 ### 4.6 Mundos del Arcade (`worlds.js`)
-Se elige mundo en la pantalla de Arcade (se guarda en `pc-world` y vale para un jugador y para dos en el mismo ordenador) y, online, en la sala del anfitrión: el anfitrión publica `wd` (índice en `PCWorlds.list`) y el invitado lo aplica sin cambiar su propia elección. Récords por mundo: `pc-best-<modo>` en el Bosque (los de siempre) y `pc-best-<modo>-<mundo>` en los demás. Cada mundo define plataformas (`pl`, `cv` = cinta transportadora en px/s), física (`phys`: gravedad, salto, aceleración en suelo y aire, caída máxima, recorte del salto), calendario (`sched`, y `after` para los alternos a partir del último), el obstáculo que cae (`faller`) y el aspecto de las minas.
+Se elige mundo en la pantalla de Arcade (se guarda en `pc-world` y vale para un jugador y para dos en el mismo ordenador) y, online, en la sala del anfitrión: el anfitrión publica `wd` (índice en `WORLDS`, que concatena `PCWorlds.list`, `PCIslands.list` y `PCParty.list`) y el invitado lo aplica sin cambiar su propia elección. Récords por mundo: `pc-best-<modo>` en el Bosque (los de siempre) y `pc-best-<modo>-<mundo>` en los demás. Cada mundo define plataformas (`pl`, `cv` = cinta transportadora en px/s), física (`phys`: gravedad, salto, aceleración en suelo y aire, caída máxima, recorte del salto), calendario (`sched`, y `after` para los alternos a partir del último), el obstáculo que cae (`faller`) y el aspecto de las minas.
 
 | Mundo | Mecánica | Obstáculos propios | Calendario (zanahorias) |
 |---|---|---|---|
@@ -156,6 +158,21 @@ Se elige mundo en la pantalla de Arcade (se guarda en `pc-world` y vale para un 
 | El Ascensor | vertical: la cámara sube sola y acelera; plataformas normales, frágiles, móviles, muelles y de hielo; física del tramo | piedras con sombra, flechas laterales, pinchos y el taladro del Barón Topo | ninguno: lo genera `tower.js` (§4.7) |
 
 Los temas recuerdan a los mundos del juego original (Bosque, Fábrica, Nieve y Luna, según su ficha en las tiendas y en Poki), pero los obstáculos, mecánicas, plataformas y dibujos son diseño propio. Para añadir un mundo: entrada en `PCWorlds.list` y su función de pintado en `worlds.js`; si trae obstáculos nuevos, sigue la norma de §6.
+
+Las diez islas de `arcade-islands.js` usan un calendario por tiempo. `prep` calcula eventos a partir de `theme` y `G.gt`. `touch` y `paint` consumen la misma lista, sin añadir tipos a la lista de obstáculos clásicos `G.hz`. `active` decide qué plataformas admiten aterrizaje. `drift` y `land` aplican efectos al jugador local.
+
+| Mundo | Peligros y reglas |
+|---|---|
+| Volcán | Marea de lava, géiseres, meteoritos y puentes que se funden |
+| Abismo | Medusas, remolinos, peces, nado y oxígeno |
+| Mansión | Oscuridad, suelos falsos, fantasmas y cuadros |
+| Desierto | Tormenta, arenas movedizas, escorpiones y cactus |
+| Setas | Rebote, protección, plantas, esporas y explosiones |
+| Neón | Puentes intermitentes, descargas, trenes y drones |
+| Azúcar | Gelatina, caramelo, chocolate, piruletas y dulces |
+| Tiempo | Péndulo, agujas y engranaje con velocidad variable y marcha atrás |
+| Vacío | Gravedad rotatoria, agujeros, planetas y grietas |
+| Cielo | Nubes temporales, corrientes, tormentas, tornados y rayos |
 
 ### 4.7 El Ascensor (`tower.js` + `game.js`)
 Mundo vertical (`vertical:true` en `PCWorlds.list`; se oculta si falta `window.PCTower`). Récords `pc-best-<modo>-ascensor` en **plantas**.
