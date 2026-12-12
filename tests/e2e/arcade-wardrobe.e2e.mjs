@@ -78,7 +78,54 @@ try {
   await click('again');
   assert.equal(await page.evaluate(() => window.__PC.G.ph), 'play');
 
-  // A full collection displays all 100 distinct appearances and disables spending.
+  // The retired IDs are stable, and the same purchase must not be refunded twice.
+  await page.evaluate(() => localStorage.setItem('pc-arcade-profiles', JSON.stringify([
+    {balance:12,owned:[1,5,7,7,-1,999],equipped:5},
+    {balance:30,owned:[11,21],equipped:11}
+  ])));
+  const migrated = [
+    {balance:212,owned:[1],equipped:1},
+    {balance:30,owned:[19,21],equipped:19}
+  ];
+  assert.deepEqual(await profiles(), migrated);
+  await page.evaluate(() => PCArcade.equip(0,1));
+  await page.reload();
+  assert.deepEqual(await profiles(), migrated);
+  const items = await page.evaluate(() => PCArcade.catalogue);
+  assert.equal(items.length, 122);
+  assert.equal(new Set(items.map(item => item.id)).size, items.length);
+  assert.equal(new Set(items.map(item => item.name)).size, items.length);
+  const additions = items.filter(item => item.id > 100);
+  assert.equal(additions.length, 50);
+  assert.deepEqual([...new Set(additions.map(item => item.world))], ['bosque','fabrica','nieve','luna']);
+  await click('arcade');
+  await click('shop');
+  await page.locator('.lookbook summary').click();
+  await click('look-luna');
+  assert.equal(await page.innerText('#look-status'), 'Por desbloquear');
+  assert.equal(await page.innerText('#look-name'), 'Horizonte de sucesos');
+  await click('look-next');
+  const snapshot = () => page.evaluate(() => document.querySelector('#look-scene').toDataURL());
+  const planet = await snapshot();
+  await page.waitForFunction(image => document.querySelector('#look-scene').toDataURL() !== image, planet);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await click('look-prev');
+  const still = await snapshot();
+  await page.waitForTimeout(150);
+  assert.equal(await snapshot(), still);
+  const gallery = await page.evaluate(() => {
+    const next = document.querySelector('[data-a="look-next"]');
+    return Array.from({length:50}, () => {
+      next.click();
+      return document.querySelector('#look-name').textContent;
+    });
+  });
+  assert.equal(new Set(gallery).size,50);
+  assert.deepEqual(await profiles(), migrated, 'la vista previa no modifica la colección');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  console.log('✓ 50 diseños por mundo, vista previa animada, movimiento reducido y migración sin perder compras');
+
+  // A full collection displays all distinct appearances and disables spending.
   await page.evaluate(() => {
     const ids = PCArcade.catalogue.map(item => item.id);
     localStorage.setItem('pc-arcade-profiles', JSON.stringify([{balance:100, owned:ids, equipped:1}]));
@@ -88,10 +135,10 @@ try {
   await click('shop');
   assert.equal(await page.locator('[data-a="buy-skin"]').isDisabled(), true);
   const previews = await page.locator('.skin-grid img').evaluateAll(imgs => imgs.map(img => img.src));
-  assert.equal(previews.length, 101);
-  assert.equal(new Set(previews).size, 101);
+  assert.equal(previews.length, items.length + 1);
+  assert.equal(new Set(previews).size, items.length + 1);
   assert.deepEqual(errors, []);
-  console.log('✓ Arcade: saldos locales, compra sin duplicados, equipamiento, persistencia y 100 skins distintas');
+  console.log('✓ Arcade: saldos locales, compra sin duplicados, equipamiento, persistencia y 122 skins distintas');
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));

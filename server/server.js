@@ -99,7 +99,8 @@ function createServer({ log = () => {} } = {}) {
         if (typeof m.room !== 'string' || !ROOM_RE.test(m.room)) return err('invalid_argument', 'bad room name');
         if (conn.room) leaveRoom(conn);
         const peers = rooms.get(m.room) || new Map();
-        if (peers.size >= MAX_PEERS) return err('limit_reached', 'room is full');
+        const limit = /^pobre-[a-z]{4}$/.test(m.room) ? 4 : MAX_PEERS;
+        if (peers.size >= limit) return err('limit_reached', 'room is full');
         conn.send(JSON.stringify({ t: 'welcome', peer: conn.peer, peers: [...peers.values()].map(c => ({ peer: c.peer, p: c.presence })) }));
         conn.room = m.room;
         conn.presence = {};

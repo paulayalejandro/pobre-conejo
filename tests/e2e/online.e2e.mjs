@@ -65,9 +65,9 @@ try {
   await B.waitForFunction(() => window.__PC.G.ph === 'play', null, { timeout: 5000 });
   step('la partida empieza en los dos');
   for (const page of [A, B]) {
-    await page.waitForFunction(() => window.__PC.B.map(b => b.skin).join(',') === '1,11');
+    await page.waitForFunction(() => window.__PC.B.map(b => b.skin).join(',') === '1,19');
   }
-  step('cada navegador ve la skin equipada por el otro');
+  step('cada navegador ve la skin del otro, incluida la sustituta de la antigua 11');
 
   await A.evaluate(() => { const P = window.__PC; P.G.sc[0] = 30; P.B[0].inv = 999; });
   await B.evaluate(() => { window.__PC.B[1].inv = 999; });

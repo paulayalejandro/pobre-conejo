@@ -1,4 +1,4 @@
-/* Arcade cosmetics and local profiles. The order of the catalogue defines saved and online skin IDs. */
+/* Arcade cosmetics and local profiles. Keep saved and network IDs stable when retiring designs. */
 window.PCArcade = (() => {
   const COST = 100;
   const KEY = 'pc-arcade-profiles';
@@ -41,17 +41,25 @@ window.PCArcade = (() => {
     ['.#.','##.','.##'], ['##.','.#.','.##'], ['..#','.##','###'], ['.#.','#.#','.#.']
   ];
   const accents = ['#fff0aa','#b0e6ff','#ff9e89','#ceaaff','#ffd163','#8cf1a3','#ffaad3','#85ebea','#ffbb77','#f7f6ff'];
+  // One random draw among visually near-identical outfits, shared by every installation.
+  // Never reuse a retired ID. Old clients and existing collections resolve to the survivor.
+  const retired = new Map([
+    [5,1],[7,1],[9,3],[11,19],[13,19],[17,19],[23,29],[25,21],[27,29],[39,33],
+    [41,47],[43,47],[49,47],[55,51],[57,53],[59,53],[61,67],[63,67],[65,67],[69,67],
+    [71,77],[73,77],[75,77],[79,77],[85,81],[87,81],[89,83],[95,91]
+  ]);
   const catalogue = families.flatMap(([family, fur, shade, trim, trail, names], outfit) =>
     names.map((name, mark) => ({
       id: outfit * 10 + mark + 1, name, family, fur, shade, trim, outfit, mark,
       accent: accents[(mark + outfit * 3) % accents.length], trail: trail && mark % 3 !== 2
     }))
-  );
-  const validSkin = id => Number.isInteger(id) && id > 0 && id <= catalogue.length;
-  const skin = id => validSkin(id) ? catalogue[id - 1] : null;
+  ).filter(item => !retired.has(item.id)).concat(PCWorldSkins.list);
+  const byId = new Map(catalogue.map(item => [item.id,item]));
+  const skin = id => byId.get(retired.get(id) ?? id) || null;
 
   // Outfits use separate silhouettes and accessories on top of the animated bunny frames.
-  function dress(canvas, design) {
+  function dress(canvas, design, frame=0) {
+    if (design.world) return PCWorldSkins.dress(canvas,design,frame);
     const g = canvas.getContext('2d');
     const ink = '#20192c';
     const { trim, accent, outfit, mark } = design;
@@ -131,9 +139,14 @@ window.PCArcade = (() => {
     }
     return [0,1].map(slot => {
       const current = (saved || memory)?.[slot];
-      const owned = Array.isArray(current?.owned) ? [...new Set(current.owned.filter(validSkin))] : [];
-      const balance = Number.isSafeInteger(current?.balance) ? Math.max(0,current.balance) : 0;
-      return { balance, owned, equipped: owned.includes(current?.equipped) ? current.equipped : 0 };
+      // Normalise on read. The next locked update persists both the IDs and refund together.
+      const savedIds = new Set(Array.isArray(current?.owned) ? current.owned.filter(skin) : []);
+      const owned = [...new Set([...savedIds].map(id => skin(id).id))];
+      const refund = (savedIds.size - owned.length) * COST;
+      const previous = Number.isSafeInteger(current?.balance) ? Math.max(0,current.balance) : 0;
+      const balance = Math.min(Number.MAX_SAFE_INTEGER, previous + refund);
+      const equipped = skin(current?.equipped)?.id;
+      return { balance, owned, equipped: owned.includes(equipped) ? equipped : 0 };
     });
   }
   function update(change) {
