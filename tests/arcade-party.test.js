@@ -86,3 +86,96 @@ test('se puede superar la campaña completa de seis jefes activando los objetivo
   }
   assert.ok(s.done&&s.win);
 });
+
+// Guest input: held keys, bit 256 and the presses in bits 64 (jump) and 128 (action).
+const remote = (k, i) => ((k + i * 17) % 150 < 70 ? 2 : (k + i * 17) % 150 < 110 ? 1 : 0) | 256 | ((k + i * 5) % 41 === 0 ? 64 : 0);
+
+test('la predicción del invitado repite sus teclas sobre la última imagen del anfitrión', () => {
+  // Left out: Suelo de cristal (a green tile restoring its neighbours) and Conejos encadenados (the rope also moves the
+  // partner), which the guest only learns from the next frame.
+  for (const id of ['rey', 'huevo', 'orbita', 'eclipse', 'jefes', 'apagon', 'infinita']) {
+    const game = create(id, [0, 1]), s = game.state, pred = PCParty.predictor(), dt = 1 / 60;
+    s.intro = 0;
+    for (const p of s.ps) { p.inv = 1e9; p.life = 1e9; }
+    s.ps[0].x = 40; // far from the guest: no stomps
+    const frames = [];
+    for (let k = 1; k <= 150; k++) {
+      const raw = remote(k, 1);
+      game.step(dt, [0, raw], [0, 1]);
+      pred.step(dt, k * dt, raw);
+      frames.push(PCParty.receive(JSON.parse(JSON.stringify(game.frame()))));
+      if (k < 20) continue;
+      // The host has applied the guest's keys up to 6 steps ago; the guest replays the rest.
+      const old = frames[k - 7];
+      pred.sync(old, 1, (k - 6) * dt, 0);
+      const host = s.ps[1], mine = pred.pos;
+      assert.ok(mine, id);
+      assert.ok(Math.hypot(mine.x - host.x, mine.y - host.y) < 0.6, `${id} paso ${k}: ${mine.x},${mine.y} frente a ${host.x},${host.y}`);
+    }
+  }
+});
+
+test('una pulsación del invitado llega aunque dos presencias caigan en el mismo fotograma', () => {
+  const game = create('rey', [0, 1]), s = game.state;
+  s.intro = 0;
+  s.ps[1].x = 30; // no platforms above
+  for (let k = 0; k < 20; k++) game.step(1 / 60, [0, 256], [0, 1]);
+  assert.ok(s.ps[1].on);
+  // Keys already released, but the jump counter went up: the press must still jump.
+  game.step(1 / 60, [0, 256 | 64], [0, 1]);
+  assert.ok(s.ps[1].vy < -300);
+  // A press just before landing jumps on landing (0.12 s buffer).
+  for (let k = 0; k < 120 && !(s.ps[1].vy > 250); k++) game.step(1 / 60, [0, 256], [0, 1]);
+  game.step(1 / 60, [0, 256 | 64], [0, 1]);
+  assert.ok(s.ps[1].vy > 0, 'aún cae');
+  let jumped = false;
+  for (let k = 0; k < 8; k++) { game.step(1 / 60, [0, 256], [0, 1]); jumped ||= s.ps[1].vy < -280; }
+  assert.ok(jumped, 'salta al aterrizar');
+});
+
+test('entre dos imágenes del anfitrión se interpola lo que se mueve poco', () => {
+  const a = { objects: [['monster', 10, 20, 5, 0, 0], ['txt', 0, 0, 'hola', 0, 5]], players: [[0, 100, 152, 1, 0, 0, 0, 0, 3, 1, 10, 0, 0, 1, 118]] };
+  const b = { objects: [['monster', 20, 20, 5, 0, 0], ['txt', 0, 0, 'adiós', 0, 5]], players: [[0, 110, 152, 1, 0, 0, 0, 0, 3, 1, 10, 0, 0, 1, 118]] };
+  const m = PCParty.blend(a, b, .5);
+  assert.equal(m.objects[0][1], 15);
+  assert.equal(m.objects[1][3], 'adiós');
+  assert.equal(m.players[0][1], 105);
+  // A jump of more than 24 px is not a slide: it switches at the halfway point.
+  const far = PCParty.blend(a, { ...b, objects: [['monster', 90, 20, 5, 0, 0], b.objects[1]] }, .4);
+  assert.equal(far.objects[0][1], 10);
+});
+
+test('en Conejos encadenados la cuerda tira del invitado como en el anfitrión', () => {
+  // The partner waits on the first platform and the guest walks under it, so the rope lifts the guest. The guest only
+  // knows the partner's last position and the floors before the camera shift, so the replay stays within 2.5 px.
+  for (const [me, other] of [[1, 0], [0, 1]]) {
+    const game = create('cadena', [0, 1]), s = game.state, pred = PCParty.predictor(), dt = 1 / 60;
+    s.intro = 0;
+    for (const p of s.ps) { p.inv = 1e9; p.life = 1e9; }
+    const shelf = s.floors[1];
+    Object.assign(s.ps[other], { x: shelf.x + 40, y: shelf.y });
+    s.ps[me].x = shelf.x;
+    let previous = null, lifted = 0;
+    for (let k = 1; k <= 90; k++) {
+      const raw = (k % 20 < 6 ? 1 : 0) | 256 | (k % 37 === 0 ? 64 : 0), inputs = [256, 256];
+      inputs[me] = raw;
+      const before = s.ps[me].vy;
+      game.step(dt, inputs, [0, 1]);
+      pred.step(dt, k * dt, raw);
+      if (previous) {
+        pred.sync(previous, me, (k - 1) * dt, 0);
+        const host = s.ps[me], mine = pred.pos;
+        assert.ok(Math.hypot(mine.x - host.x, mine.y - host.y) < 2.5, `puesto ${me} paso ${k}: ${mine.x},${mine.y} frente a ${host.x},${host.y}`);
+        if (host.vy < before - 30) lifted++;
+      }
+      previous = PCParty.receive(JSON.parse(JSON.stringify(game.frame())));
+    }
+    assert.ok(lifted > 1, `la cuerda levanta al puesto ${me}`);
+    // With the rope stretched, the lower bunny is lifted whichever seat it has.
+    const frame = PCParty.receive(JSON.parse(JSON.stringify(game.frame())));
+    for (const row of frame.players) { row[1] = 160; row[2] = row[0] === me ? 152 : 60; row[11] = row[12] = 0; }
+    pred.sync(frame, me, 90 * dt, 0);
+    pred.step(dt, 91 * dt, 256);
+    assert.ok(pred.pos.y < 150, `la cuerda sube al puesto ${me}: ${pred.pos.y}`);
+  }
+});

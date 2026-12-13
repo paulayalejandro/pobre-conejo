@@ -83,6 +83,50 @@ try {
   await Promise.all(clients.map(p=>p.waitForFunction(()=>__PC.board.round===2)));
   assert.deepEqual(errors,[]);
   step('cuatro clientes comparten movimientos, resultado, sala y siguiente ronda de Fiesta');
+
+  // A guest 80 ms away from the relay (each way): its own bunny answers at once and ends where the host has it.
+  const lag = `(()=>{const W=window.WebSocket;const pipe=()=>{const q=[];let t=0,on=false;
+    const pump=()=>{while(q.length&&q[0][0]<=performance.now())q.shift()[1]();if(q.length)setTimeout(pump,q[0][0]-performance.now());else on=false};
+    return f=>{t=Math.max(t,performance.now()+80);q.push([t,f]);if(!on){on=true;setTimeout(pump,80)}}};
+    window.WebSocket=function(u,p){const ws=new W(u,p),send=ws.send.bind(ws),out=pipe(),inn=pipe();let h=null;
+      ws.send=d=>out(()=>{if(ws.readyState===1)send(d)});
+      Object.defineProperty(ws,'onmessage',{set(f){h=f},get(){return h}});
+      ws.addEventListener('message',e=>{const d=e.data;inn(()=>h&&h({data:d}))});return ws};
+    Object.assign(window.WebSocket,W);window.WebSocket.prototype=W.prototype})()`;
+  const near = await page(), far = await browser.newPage();
+  far.setDefaultTimeout(9000);
+  far.on('pageerror', e => errors.push(e.message));
+  await far.addInitScript(lag);
+  await far.route('https://fonts.**', r => r.abort());
+  await far.goto(url);
+  await click(far,'arcade');
+  await click(near,'shelf-3');
+  await click(near,'world-rey');
+  await Promise.all([near,far].map(p=>click(p,'online')));
+  await click(near,'create');
+  await far.fill('#code',await near.innerText('.code'));
+  await click(far,'join');
+  await near.waitForFunction(()=>__PC.B.filter(b=>b.act).length===2);
+  await click(near,'go');
+  await far.waitForFunction(()=>__PC.board?.players.length===2&&__PC.G.ph==='play');
+  await near.evaluate(()=>{const s=__PC.challenge.state;s.intro=0;s.limit=0;for(const p of s.ps)p.inv=1e9});
+  await far.waitForFunction(()=>!__PC.board.intro);
+  await far.waitForTimeout(400);
+  const start = await far.evaluate(()=>__PC.B[__PC.NET.me].x);
+  await far.keyboard.down('ArrowLeft');
+  // Five frames is far less than the 160 ms round trip: only the prediction can move it this soon.
+  const moved = await far.evaluate(x=>new Promise(res=>{let n=0;const f=()=>{if(++n===5)res(__PC.B[__PC.NET.me].x);else requestAnimationFrame(f)};requestAnimationFrame(f)}),start);
+  assert.ok(moved < start - 3, `se mueve al momento (${start} → ${moved})`);
+  await far.waitForTimeout(300);
+  await far.keyboard.up('ArrowLeft');
+  // A 20 ms tap reaches the host as a jump.
+  await far.keyboard.down('ArrowUp');await far.waitForTimeout(20);await far.keyboard.up('ArrowUp');
+  await near.waitForFunction(()=>__PC.board.players[1][2]<140);
+  await far.waitForTimeout(900);
+  const [a, b] = await Promise.all([near,far].map(p=>p.evaluate(()=>{const b=__PC.B[1];return [b.x,b.y]})));
+  assert.ok(Math.abs(a[0]-b[0]) < 1 && Math.abs(a[1]-b[1]) < 1, `misma posición: ${a} / ${b}`);
+  assert.deepEqual(errors,[]);
+  step('con 160 ms de ida y vuelta el invitado mueve su conejo al instante, salta con un toque y coincide con el anfitrión');
 } finally {
   await browser?.close();
   server.close();
