@@ -121,7 +121,7 @@ Todos avisan antes: flechas con un triángulo rojo arriba (0,6 s), el resto con 
 | 18 | Compuerta orbital (Luna) | `b` centro del hueco, `d` sentido (±1) | Sortea el lado libre y una de cinco alturas disponibles para el hueco de 48 px. Las luces marcan el hueco y el sentido antes del cruce. Ciclo de 9,4 s. |
 | 19 | Sonda de fase (Luna) | `c` primera parada (0–2), `d` recorrido normal o reflejado (±1) | Marca su próxima aparición, materializa un pulso durante 0,52 s y se desplaza a la siguiente de tres posiciones. Cada parada dura 2,5 s. |
 
-Para los tipos 11–19, `addHz` elige al azar entre las ubicaciones libres compatibles con el escenario. Según el tipo, también varía el sentido, la altura del hueco o la primera parada. En online solo el anfitrión elige y publica los parámetros en `h`; todos los navegadores simulan los mismos ciclos.
+Los tipos 20–59 son los de las islas (§4.6). Para los tipos 11–19, `addHz` elige al azar entre las ubicaciones libres compatibles con el escenario. Según el tipo, también varía el sentido, la altura del hueco o la primera parada. En online solo el anfitrión elige y publica los parámetros en `h`; todos los navegadores simulan los mismos ciclos.
 
 `n` = zanahorias (las del jugador en solitario; la suma de todos en multijugador). Calendario del Bosque (`sched` en `worlds.js`; los otros mundos en §4.6) de obstáculos permanentes por zanahorias: 5 sierra · 14 mina · 24 maza · 34 mina · 44 cañón · 54 sierra (sentido contrario) · 64 cañón · 74 mina · 86 maza · 98 cañón · 110 mina · 122 cañón · 134 mina; después, uno más cada 12 (mina y cañón alternos). Estas cifras son estimaciones a partir de vídeos, no las del original.
 
@@ -164,20 +164,24 @@ Se elige mundo en la pantalla de Arcade (se guarda en `pc-world` y vale para un 
 
 Los temas recuerdan a los mundos del juego original (Bosque, Fábrica, Nieve y Luna, según su ficha en las tiendas y en Poki), pero los obstáculos, mecánicas, plataformas y dibujos son diseño propio. Para añadir un mundo: entrada en `PCWorlds.list` y su función de pintado en `worlds.js`; si trae obstáculos nuevos, sigue la norma de §6.
 
-Las diez islas de `arcade-islands.js` usan un calendario por tiempo. `prep` calcula eventos a partir de `theme` y `G.gt`. `touch` y `paint` consumen la misma lista, sin añadir tipos a la lista de obstáculos clásicos `G.hz`. `active` decide qué plataformas admiten aterrizaje. `drift` y `land` aplican efectos al jugador local.
+Las diez islas de `arcade-islands.js` (`window.PCIslands`) funcionan como los mundos clásicos. Tienen un obstáculo que cae desde los 3 s (`faller`, con `fallRate` y `fallCap` propios si hace falta) y tres obstáculos que se acumulan desde las 5 zanahorias con el mismo calendario para todas: 5 · 14 · 24 · 34 · 44 · 54 · 64 · 74 · 86 · 98 · 110 · 122, y después alternan los dos primeros. Cuando no quedan huecos libres para un tipo, se omite. Usan los tipos `k` 20–59 de `G.hz`: cuatro por isla, en el orden de la tabla. `game.js` delega en `PCIslands.pos`, `warnAt`, `add`, `valid` y `drawHz`; las definiciones están en el objeto `D`. Los obstáculos permanentes avisan con el triángulo durante 1 s al aparecer y cada ciclo se anuncia con su propio aviso (`ch`). Los que caen dibujan su aviso (`cue`).
 
-| Mundo | Peligros y reglas |
-|---|---|
-| Volcán | Marea de lava, géiseres, meteoritos y puentes que se funden |
-| Abismo | Medusas, remolinos, peces, nado y oxígeno |
-| Mansión | Oscuridad, suelos falsos, fantasmas y cuadros |
-| Desierto | Tormenta, arenas movedizas, escorpiones y cactus |
-| Setas | Rebote, protección, plantas, esporas y explosiones |
-| Neón | Puentes intermitentes, descargas, trenes y drones |
-| Azúcar | Gelatina, caramelo, chocolate, piruletas y dulces |
-| Tiempo | Péndulo, agujas y engranaje con velocidad variable y marcha atrás |
-| Vacío | Gravedad rotatoria, agujeros, planetas y grietas |
-| Cielo | Nubes temporales, corrientes, tormentas, tornados y rayos |
+Cada isla tiene además una mecánica, que solo depende de `G.gt` y avisa con un cartel antes de cambiar. `prep` mueve las galletas de Azúcar (empujan como las cintas, con `cv`) y devuelve la lava. `touch` decide si la lava alcanza al conejo, `active` qué plataformas admiten aterrizaje, `push` el empuje del viento, y `drift` y `land` aplican el agua, la ingravidez, las corrientes y los trampolines al jugador local.
+
+| Mundo | Mecánica | Cae | Obstáculos propios |
+|---|---|---|---|
+| Volcán | Marea de lava desde los 20 s, cada 30 s: avisa 3 s, cubre el suelo unos 7 s (las plataformas son seguras) | Bomba volcánica con marca de impacto | Salto de magma, fumarola en la pared, géiser en una plataforma |
+| Abismo | Agua: cae despacio, cada salto en el agua es una brazada. 15 s de aire, se recupera en la superficie | Pez de pared a pared | Medusa que sube y baja, anguila que sale de la pared, pez globo que se infla |
+| Mansión | Apagón de 6 s cada 24 s desde los 16 s, con parpadeo previo; solo se ve alrededor del conejo | Murciélago en picado | Fantasma que flota y se desvanece (sin daño), armadura con hacha, baúl que salta |
+| Desierto | Tormenta de 5 s cada 22 s desde los 14 s: empuja 48 px/s, alterna el sentido y avisa 2 s | Rodadora que bota por el suelo | Escorpión que patrulla, arena movediza, cactus que dispara púas |
+| Setas | Tres setas rosas son trampolines (con ↓ se atraviesan) | Espora que baja balanceándose | Planta carnívora, seta explosiva, seta saltarina que sube por una columna |
+| Neón | Los puentes laterales se apagan cada 8 pulsos (4 s) y parpadean el último segundo; los centrales no se apagan | Nota que cae al compás | Dron que rodea una plataforma, arco eléctrico entre postes, onda de altavoz por una fila |
+| Azúcar | Las galletas centrales van y vienen y llevan al conejo | Caramelo que bota | Gominola que rebota, cascada de chocolate hasta la primera superficie, piruleta giratoria |
+| Tiempo | Desde los 14 s, cada 26 s: campanada, 5 s de cámara lenta (×0,4), campanada y 2 s de prisa (×1,7). Solo afecta a sus obstáculos (`warp`) | Engranaje | Péndulo, manecillas, campana con onda circular |
+| Vacío | Gravedad baja; 5 s de casi ingravidez cada 22 s desde los 12 s | Asteroide lento | Planeta en órbita, grieta vertical, agujero negro que crece y encoge |
+| Cielo | Las nubes de arriba se deshacen 1,5 s cada 10 s (parpadean antes); dos corrientes ascendentes; caída suave | Rayo anunciado por una nube | Pájaro, tornado por el suelo, nube de granizo |
+
+Los minijuegos solo usan de este archivo `scene`, `shade` y las funciones de dibujo.
 
 ### 4.7 El Ascensor (`tower.js` + `game.js`)
 Mundo vertical (`vertical:true` en `PCWorlds.list`; se oculta si falta `window.PCTower`). Récords `pc-best-<modo>-ascensor` en **plantas**.
@@ -205,7 +209,7 @@ Mundo vertical (`vertical:true` en `PCWorlds.list`; se oculta si falta `window.P
 - Mantén la interfaz en español y el tono actual.
 - Datos de otros jugadores (nombres, presencia) son **no confiables**: valida y limita números (`num`, `clamp`), limpia nombres (`cleanName`) y escapa con `esc()` todo lo que vaya a `innerHTML`.
 - No rompas el determinismo: todo lo que afecte a la posición de un obstáculo debe depender solo de sus parámetros y de `G.gt`, nunca de `Math.random()` ni del fotograma.
-- Si añades un tipo de obstáculo: `hzPos`, `hzWarnAt`, `hits` (si aplica), `addHz`, `drawHz`, el filtro de tipos válidos en `applyW` y la tabla de §4.3.
+- Si añades un tipo de obstáculo: `hzPos`, `hzWarnAt`, `hits` (si aplica), `addHz`, `drawHz`, el filtro de tipos válidos en `applyW` y la tabla de §4.3. En las islas basta con su entrada en `D` (`arcade-islands.js`), con `add`, `pos`, `warn`, `draw` y `ok`, y la tabla de §4.6.
 - Si cambias la presencia: `packB/applyB` o `packW/applyW` a la vez, y la tabla de §3.2. Comprueba con `npm run test:e2e`.
 - Lo nuevo en el estado de un conejo que el otro deba ver tiene que viajar en `b`.
 - Respeta `prefers-reduced-motion` y los objetivos táctiles de 44 px de la interfaz HTML.

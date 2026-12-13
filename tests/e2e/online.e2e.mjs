@@ -426,6 +426,27 @@ try {
   }
   step('los láseres avisan y golpean en ambos ejes, y las compuertas varían el lado y el hueco');
 
+  await bothDie();
+  await A.click('[data-a=change-world]');
+  await A.click('[data-a=shelf-1]');
+  await A.click('[data-a=hworld-volcan]');
+  await B.waitForFunction(() => window.__PC.G.ph === 'lobby' && window.__PC.world === 'volcan');
+  await A.click('#go');
+  await B.waitForFunction(() => window.__PC.G.ph === 'play');
+  await B.evaluate(() => { window.__PC.B[1].inv = 999; });
+  await A.evaluate(() => { const { G, B } = window.__PC; B[0].inv = 999; G.sc[0] = 60; });
+  const volcanoOrder = [21, 22, 23, 21, 22, 23];
+  await B.waitForFunction(n => window.__PC.G.hz.filter(h => h.k !== 20).length === n, volcanoOrder.length);
+  await B.waitForFunction(() => window.__PC.G.hz.some(h => h.k === 20), null, { timeout: 8000 });
+  const islandView = page => page.evaluate(() => {
+    const { G, hzPos } = window.__PC;
+    return G.hz.filter(h => h.k !== 20).map(h => [h.k, JSON.stringify(hzPos(h, h.t0 + 3.7))]);
+  });
+  const hostIsland = await islandView(A);
+  assert.deepEqual(hostIsland.map(([k]) => k), volcanoOrder);
+  assert.deepEqual(await islandView(B), hostIsland);
+  step('las islas: el invitado recibe los obstáculos propios del Volcán y los ve en el mismo sitio');
+
   await B.close();
   await A.waitForFunction(() => /se ha ido/.test(document.querySelector('#toast').textContent), null, { timeout: 8000 });
   step('el anfitrión detecta que el invitado se va');

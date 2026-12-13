@@ -19,21 +19,7 @@ test('el selector tiene 15 mundos, 18 juegos y Fiesta sin repetir identificadore
   assert.equal(new Set(all.map(w=>w.id)).size, 34);
 });
 
-test('en las diez islas la posición depende del reloj, los avisos no dañan y hay trampas activas', () => {
-  for (const w of PCIslands.list) {
-    const kinds = new Set();
-    for(let i=0;i<240;i++) {
-      const t=i*.125, events=PCIslands.prep(w,t);
-      assert.deepEqual(events,PCIslands.prep(w,t));
-      for(const h of events) {
-        assert.ok(Number.isFinite(h.x+h.y));
-        assert.equal(PCIslands.touch({x:h.x,y:h.y+6},h),!h.warn);
-        if(!h.warn) kinds.add(h.kind);
-      }
-    }
-    assert.ok(kinds.size>=2,w.id);
-  }
-});
+// Las islas tienen sus propias pruebas en arcade-islands.test.js.
 
 test('cada prueba tolera cuatro conejos, se puede transmitir y conserva las posiciones', () => {
   for(const w of PCParty.list){
