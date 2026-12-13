@@ -198,14 +198,61 @@ for(const b of document.querySelectorAll('.pad button')){const k=b.dataset.k,on=
 /* ---------- state ---------- */
 // mode: 0 alive · 1 hit (flying off screen) · 2 inside the rescue bubble
 const G={ph:'menu',kind:'solo',gt:0,q:0,cn:0,cp:0,fl:[0,0],banked:[0,0],reward:[],car:null,gd:null,ng:0,nt:0,hz:[],lv:0,sc:[0,0],id:1,net:0,endAt:0};
-let trialPress=0;
 let islandEvents=[],challenge=null,board=null,rounds=5,eggTeams=false;
+const PRED=PCParty.predictor();
+// A guest draws the minigame a little in the past (view), sliding between the two host frames around that moment, so
+// frames that arrive unevenly don't make the world stutter. The delay follows the measured variation of arrival times.
+// Its own bunny is not delayed: it is predicted (PRED) and only moved into the drawn frame's scrolling.
+const TV={q:[],o:[],R:0};let view=null;
+function viewIn(f,now){
+  const last=TV.q.at(-1);
+  if(!f||f.intro||f.wait||f.done||!last||f.index!==last.index||f.round!==last.round||f.tm<last.tm-.5){
+    TV.q=f?[f]:[];TV.o=f?[now-f.tm]:[];TV.R=f?f.tm:0;return}
+  if(f.tm<=last.tm){if(f.tm===last.tm)TV.q[TV.q.length-1]=f;return}
+  TV.q.push(f);if(TV.q.length>20)TV.q.shift();
+  TV.o.push(now-f.tm);if(TV.o.length>120)TV.o.shift()
+}
+function viewStep(dt,now){
+  const q=TV.q,last=q.at(-1);if(!last)return board;
+  if(q.length<2){TV.R=last.tm;return last}
+  let lo=Infinity,hi=-Infinity;for(const o of TV.o){if(o<lo)lo=o;if(o>hi)hi=o}
+  const target=now-lo-clamp(hi-lo+.01,.02,.12),err=target-TV.R;
+  if(Math.abs(err)>.25)TV.R=target;else TV.R+=dt*clamp(1+err*5,.8,1.2);
+  TV.R=clamp(TV.R,q[0].tm,last.tm);
+  let i=0;while(i<q.length-2&&q[i+1].tm<=TV.R)i++;
+  const a=q[i+1].tm>q[i].tm?clamp((TV.R-q[i].tm)/(q[i+1].tm-q[i].tm),0,1):1;
+  return PCParty.blend(q[i],q[i+1],a)
+}
+// My predicted bunny lives in the newest frame's world; in the scrolling minigames the drawn (older) frame's world sits
+// elsewhere, so move it by that scroll.
+function ownInView(own){
+  const last=TV.q.at(-1);if(!last||!view||view===last)return own;
+  const d=Math.max(0,last.tm-TV.R),R=TV.R,id=PCParty.list[last.index]?.id;
+  if(id==='ola')return{...own,x:own.x+(42+Math.min(63,R*1.4))*d};
+  if(id==='mina')return{...own,y:own.y+(10+Math.min(23,R*.6))*d};
+  if(id==='cadena'){const fy=f=>f.objects.find(o=>o[0]==='flag')?.[2];const a=fy(last),b=fy(view);if(a!=null&&b!=null)return{...own,y:own.y-(a-b)}}
+  return own
+}
 const inputBits=b=>+down(b.set,'l')+2*down(b.set,'r')+4*down(b.set,'j')+8*down(b.set,'d');
-function trialStep(dt){
-  if(!auth()&&B[NET.me])trialPress|=inputBits(B[NET.me])&12;
+// A guest's input: held keys plus counters of jump (kj) and action (ka) presses. Counters survive two presences arriving
+// in the same frame, which would otherwise swallow a quick tap. Bit 256 tells PCParty that bits 64/128 carry the presses.
+function guestInput(b){
+  const pr=b.pr||{},keys=clamp(num(pr.keys)|0,0,15);
+  if(typeof pr.kj!=='number')return keys;
+  const kj=num(pr.kj)|0,ka=num(pr.ka)|0,press=(b.kj!=null&&kj!==b.kj?4:0)|(b.ka!=null&&ka!==b.ka?8:0);
+  b.kj=kj;b.ka=ka;return keys|256|press<<4
+}
+function trialStep(dt,now){
+  if(!auth()&&B[NET.me]){
+    // Count presses and move my own bunny at once (prediction); the host's snapshots correct it.
+    const k=inputBits(B[NET.me]),e=k&~(NET.th|0);NET.th=k;
+    if(e&4)NET.kj=((NET.kj|0)+1)%1000;
+    if(e&8)NET.ka=((NET.ka|0)+1)%1000;
+    PRED.step(dt,now,k|256|(e&12)<<4)
+  }
   if(auth()){
     if(!challenge)return;
-    const inputs=B.map(b=>!present(b)?0:b.loc?inputBits(b):clamp(num(b.pr?.keys)|0,0,15));
+    const inputs=B.map(b=>!present(b)?0:b.loc?inputBits(b):guestInput(b));
     challenge.step(dt,inputs,B.filter(present).map(b=>b.i));
     board=challenge.frame();
     if(challenge.state.sound)sfx(challenge.state.sound);
@@ -215,23 +262,27 @@ function trialStep(dt){
     }
   }
   if(!board)return;
-  for(const [i,x,y,f,st,dead,inv] of board.players){
+  view=auth()?board:viewStep(dt,now);
+  const own=!auth()&&PRED.pos&&ownInView(PRED.pos);
+  for(const [i,x,y,f,st,dead,inv] of view.players){
     const b=B[i];if(!b)continue;
-    const k=auth()||Math.hypot(x-b.x,y-b.y)>42?1:1-Math.exp(-dt*44);
-    b.x+=(x-b.x)*k;b.y+=(y-b.y)*k;b.f=f;b.st=st;b.an+=dt;b.mode=dead?1:0;b.inv=inv
+    if(own&&i===NET.me){b.x=own.x;b.y=own.y;b.f=own.face;b.st=own.st}
+    else{b.x=x;b.y=y;b.f=f;b.st=st}
+    b.an+=dt;b.mode=dead?1:0;b.inv=inv
   }
 }
 function drawTrial(){
   clearScr();
   if(!board)return;
-  PCParty.draw(cx,board,G.net?NET.me:0,row=>{
+  const me=G.net?NET.me:0,own=G.net&&!auth()&&PRED.pos&&B[me],f=(!auth()&&view)||board;
+  PCParty.draw(cx,f,me,row=>{
     const b=B[row[0]];if(!b||!present(b))return;
     cx.save();
     const scale=clamp(row[9],.6,1.6);
     if(scale!==1){cx.translate(b.x,b.y);cx.scale(scale,scale);cx.translate(-b.x,-b.y)}
     drawB(b);cx.restore();
     if(G.net)drawPlayerTag(b,b.x,Math.max(16,b.y-28))
-  })
+  },own?{x:own.x,y:own.y}:null)
 }
 let NET=null,shake=0,parts=[],pops=[];
 const myName=()=>(NET&&NET.nm)||cleanName(store.get('pc-name',''))||'Conejo';
@@ -746,7 +797,7 @@ function tick(dt,now){
   if(G.ph==='play'){
     const pg=G.gt;if(auth())G.gt+=dt;else stepGuestClock(dt,now);
     for(const h of G.hz)if(h.k!==0&&h.k!==9&&pg<h.t0+1&&G.gt>=h.t0&&Math.floor((G.gt-h.t0)*3)!==Math.floor((pg-h.t0)*3))sfx('warn');
-    if(WD.mini){trialStep(dt);return}
+    if(WD.mini){trialStep(dt,now);return}
     if(WD.island)islandEvents=PCIslands.prep(WD,G.gt);
     if(towerOn())twTick(dt,now);
     for(const b of B){if(!present(b))continue;if(b.loc)stepB(b,dt);else stepRemoteB(b,dt,now)}
@@ -1707,7 +1758,11 @@ function stepGuestClock(dt,now){
   if(Math.abs(err)>.5&&age<.08){G.gt=now+NET.clkOff;return}
   G.gt+=dt*rate*clamp(1+err*2,.9,1.1);
 }
-function packW(){const lob=G.ph==='lobby';return{...(WD.mini&&!lob?{trial:board}:{}),wd:WORLDS.indexOf(WD),bk:BANK,players:B.map(b=>b.act?[b.tk,b.nm,b.gone]:null),ph:G.ph,k:lob?(WD.mini?(['team','pair'].includes(WD.mode)?'coop':'vs'):NET.kind):G.kind,q:G.q,cn:G.cn,cp:G.cp,mapChange:true,shop:roundShop()||NET.otherShopping,next:NET.next?.action||'',gt:r2(G.gt),s:G.sc.slice(),c:G.car?[G.car.id,G.car.x,G.car.y]:0,g:G.gd?[G.gd.id,G.gd.x,G.gd.y,r2(G.gd.u)]:0,
+const r3=v=>Math.round(v*1000)/1000;
+// Per seat: send time (in that guest's clock) of the newest presence already applied, and ms simulated since then.
+function trialAcks(){const ok=b=>!b.loc&&b.pr&&b.prAt!=null&&num(b.pr.ts)>0;
+  return{ak:B.map(b=>ok(b)?r3(num(b.pr.ts)):0),ag:B.map(b=>ok(b)?Math.round((NET.outAt-b.prAt)*1000):0)}}
+function packW(){const lob=G.ph==='lobby';return{...(WD.mini&&!lob?{trial:board,...trialAcks()}:{}),wd:WORLDS.indexOf(WD),bk:BANK,players:B.map(b=>b.act?[b.tk,b.nm,b.gone]:null),ph:G.ph,k:lob?(WD.mini?(['team','pair'].includes(WD.mode)?'coop':'vs'):NET.kind):G.kind,q:G.q,cn:G.cn,cp:G.cp,mapChange:true,shop:roundShop()||NET.otherShopping,next:NET.next?.action||'',gt:r2(G.gt),s:G.sc.slice(),c:G.car?[G.car.id,G.car.x,G.car.y]:0,g:G.gd?[G.gd.id,G.gd.x,G.gd.y,r2(G.gd.u)]:0,
   h:G.hz.map(h=>[h.id,h.k,r2(h.t0),r2(h.a),r2(h.b),r2(h.c),r2(h.d)]),...(towerOn()&&!lob?{tw:twPack()}:{})}}
 function applyW(w,now){if(!w||typeof w!=='object')return;const prev=G.ph,ph=['lobby','play','over'].includes(w.ph)?w.ph:'lobby';G.kind=w.k==='vs'?'vs':'coop';setWorld(WORLDS[clamp(Math.floor(num(w.wd)),0,WORLDS.length-1)]);
   if(typeof w.bk==='number'&&(w.bk!==BANK||PEND)){bankSet(clamp(num(w.bk),0,1e7));PEND=0;store.set('pc-pend',0)}
@@ -1721,8 +1776,12 @@ function applyW(w,now){if(!w||typeof w!=='object')return;const prev=G.ph,ph=['lo
   }
   if(ph==='lobby'&&prev!=='lobby')resetArcadeLobby();
   if(ph==='over'&&NET.ctPending&&!contPlan())NET.ctPending=false;
-  if(WD.mini&&ph!=='lobby')board=PCParty.receive(w.trial);
-  else board=null;
+  if(WD.mini&&ph!=='lobby'){
+    board=PCParty.receive(w.trial);viewIn(board,now);const ak=Array.isArray(w.ak)?num(w.ak[NET.me]):0,ag=Array.isArray(w.ag)?clamp(num(w.ag[NET.me]),0,1000):0;PRED.sync(board,NET.me,ak>0?ak:NaN,ag/1000);
+    // Once the round is over nothing moves any more: show everyone where the host left them.
+    if(board&&ph!=='play'){view=board;for(const [i,x,y] of board.players)if(B[i]){B[i].x=x;B[i].y=y}}
+  }
+  else{board=view=null;PRED.reset();viewIn(null)}
   if(!WD.vertical||ph==='lobby')TW=null;else twApply(w.tw,ph,!sameRound);
   if(ph==='play'&&fresh){
     loadArcadeSkins();
@@ -1810,7 +1869,7 @@ function hostIn(guests,now,gap){
     if(G.ph==='over'&&pr.shop===true)shopping=true;
     const prev=b.pr;
     if(pr===prev)continue;
-    readBunny(b,pr,now);changed=true;
+    readBunny(b,pr,now);b.prAt=now;changed=true;
     if(G.ph==='over'&&prev){
       if(num(pr.mr)>num(prev.mr))requestRound('lobby');
       if(num(pr.ct)>num(prev.ct))requestRound('cont',pr.cw===1?b.i:-1);
@@ -1882,20 +1941,26 @@ function netIn(now){
   }
 }
 function netOut(now){
-  if(now<(NET.nextSend||0))return;
+  const me=B[NET.me],playing=G.ph==='play',trial=playing&&WD.mini&&!!me,fast=trial&&PCNet.kind()!=='claude';
+  // A guest's new key state or press goes out at once (not on the next tick of the 30 Hz clock).
+  const sig=trial&&NET.role==='g'?inputBits(me)+'.'+(NET.kj|0)+'.'+(NET.ka|0):'';
+  const urgent=!!sig&&sig!==NET.inSig&&now-(NET.sent||0)>=(fast?1/70:1/30);
+  // In minigames, 4 ms of slack so a 60 Hz display doesn't miss a 60 Hz send by a hair.
+  if(now+(trial?.004:0)<(NET.nextSend||0)&&!urgent)return;
+  // Minigames are simulated only by the host, so it publishes them at 60 Hz (the relay allows 80 messages/s).
+  const iv=fast&&NET.role==='h'?1/60:1/30;
   // Carry at most half an interval so rounding to a display frame doesn't drop a send every other frame.
-  NET.nextSend=Math.max(now-1/60,NET.nextSend||now)+1/30;
-  const me=B[NET.me],playing=G.ph==='play';
+  NET.nextSend=Math.max(now-iv/2,NET.nextSend||now)+iv;NET.outAt=now;
   const p={r:NET.role,nm:myName(),b:me?packB(me,playing?now:0):null,sv:NET.sv.slice()};
   if(NET.role==='h')p.w=packW();
-  else Object.assign(p,{...(playing&&WD.mini&&me?{keys:inputBits(me)|trialPress}:{}),cl:NET.cl.slice(),...(towerOn()?{tc:NET.tc||[],tp:NET.tp||[]}:{}),rq:NET.rq,mr:NET.mr||0,q:G.q,ct:NET.ct||0,cw:NET.cw||0,cn:G.cn,
+  else Object.assign(p,{...(trial?{keys:inputBits(me),kj:NET.kj|0,ka:NET.ka|0,ts:r3(now)}:{}),cl:NET.cl.slice(),...(towerOn()?{tc:NET.tc||[],tp:NET.tp||[]}:{}),rq:NET.rq,mr:NET.mr||0,q:G.q,ct:NET.ct||0,cw:NET.cw||0,cn:G.cn,
     shop:roundShop(),ready:guestReady()?NET.nextAction:'',bk:BANK,pd:PEND,tk:NET.tk});
   if(!playing){
     const key=JSON.stringify(p);
     if(key===NET.sentKey&&now-NET.sent<1)return;
     NET.sentKey=key
   }else NET.sentKey=null;
-  trialPress=0;NET.sent=now;NET.nr.presence(p).catch(()=>{})
+  NET.inSig=sig;NET.sent=now;NET.nr.presence(p).catch(()=>{})
 }
 addEventListener('pagehide',leaveNet);
 

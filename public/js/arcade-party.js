@@ -34,6 +34,94 @@ const tasks=['Enciende las hogueras','Rompe los cristales','Salta entre planetas
 const powers=['Gigante','Diminuto','Fantasma','Alas','Imán','Hielo','Teletransporte','Clones'];
 const orders=['No te muevas','Pisa el suelo rojo','Salta tres veces','Escóndete en la casa','Toca la zanahoria azul','Atrapa el huevo','Entra en la burbuja','Toca el techo'];
 const colors=['#ff5269','#42cfff','#58ed9d','#ca8bff','#ffdb62','#fff4dc','#201833','#936246','#4c4870','#ff8d49','#88ffff','#bcde68'];
+const r1=v=>round(v*10)/10;
+const PLANETS=[[69,65,21],[172,50,19],[250,111,24],[120,130,20]];
+function orbit(p,dx,dt,t,sound){
+ if(p.planet>=0){
+  const [x,y,r]=PLANETS[p.planet];
+  p.angle+=dx*dt*(p.planet===1?2:4);
+  p.x=x+(r+5)*cos(p.angle);p.y=y+(r+5)*sin(p.angle)+5;
+  if(p.jump||p.planet===2&&t%10>8){
+   p.vx=192*cos(p.angle);p.vy=192*sin(p.angle);p.planet=-1;p.cool=.22;sound('jump')
+  }
+ }else{
+  p.vx=clamp(p.vx+dx*dt*240,-210,210);
+  for(const [j,[x,y,r]] of PLANETS.entries()){
+   if(j===2&&t%10>8)continue;
+   const a=x-p.x,b=y-p.y+5,d=max(1,hypot(a,b));
+   if(!p.cool&&d<r+6){p.planet=j;p.angle=Math.atan2(-b,-a);break}
+   p.vx+=a*dt*6700/(d*d);p.vy+=b*dt*6700/(d*d)
+  }
+  p.x+=dt*p.vx;p.y+=dt*p.vy;
+  if(p.x<26||p.x>294)p.vx*=-1;
+  if(p.y<30||p.y>162)p.vy*=-1;
+  p.x=clamp(p.x,26,294);p.y=clamp(p.y,30,162)
+ }
+}
+// One bunny's movement for one step. The host runs it for every player; a guest runs it for its own bunny as a
+// prediction against the last snapshot it received (c.ghost: no scrolling, deaths, scores, sounds or world changes).
+// raw: bits 1 left, 2 right, 4 jump, 8 action. With bit 256, bits 64/128 are the jump/action presses (guests send press
+// counters, so a quick tap survives two presences arriving in the same frame); otherwise presses come from held edges.
+function move(p,raw,dt,c){
+ const {id,power,order,floors,t}=c,key=raw&15,press=raw&256?(raw>>4)&12:key&~p.held;
+ p.held=key;p.action=!!(press&8);p.jump=!!(press&4);
+ const dx=Number(!!(key&2))-Number(!!(key&1));
+ p.inv=max(0,p.inv-dt);p.cool=max(0,p.cool-dt);
+ if(dx)p.face=dx;
+ if(p.trapped)return;
+ if(id==='orbita'){orbit(p,dx,dt,t,c.sound);return}
+ if(id==='eclipse'&&p.action){p.dim=1-p.dim;c.sound('bub')}
+ if(id==='mutacion'){
+  p.scale=power===0?1.55:power===1?.62:1;
+  if(power===6&&p.jump)p.x=clamp(p.x+58*p.face,30,290);
+  if(power===7)c.emit('shadow',p.x-p.face*28,p.y,0,0,5,p.i+1)
+ }
+ const speed=c.ghost?p.top||118:id==='ladron'?max(65,126-p.bag*6):id==='rey'&&p.i===c.owner?max(68,118-p.score):id==='ola'?151:118;
+ p.top=speed;
+ p.vx+=(speed*dx-p.vx)*min(1,dt*(power===5||id==='jefes'&&c.boss===1?3:22));
+ // A press shortly before landing still jumps (0.12 s, as in Arcade): it also absorbs the network's timing differences.
+ p.buf=p.jump?.12:max(0,(p.buf||0)-dt);
+ if(p.buf>0&&(p.on||power===3||p.grace>0)){
+  p.vy=-326;p.on=false;p.grace=0;p.buf=0;c.sound('jump');p.jumps=(p.jumps||0)+1;c.jumped(p)
+ }
+ if(power===3&&key&4)p.vy=-132;
+ if(!c.ghost&&id==='ola')p.x-=dt*(42+min(63,t*1.4));
+ if(!c.ghost&&id==='mina')p.y-=dt*(10+min(23,t*.6));
+ p.x=clamp(p.x+p.vx*dt,29,291);
+ const before=p.y;
+ p.vy=clamp(p.vy+(order===7?-650:950)*dt,-340,390);
+ p.y+=p.vy*dt;p.on=false;p.grace=max(0,(p.grace||0)-dt);
+ if(p.y<30){p.y=30;p.vy=0}
+ if(!c.ghost&&id==='mina'&&p.y<=31)p.dead=true;
+ if(p.vy>=0)for(const f of floors){
+  if(f.off||p.x+3<f.x||p.x-3>f.x+f.width||before>f.y+2||p.y<f.y)continue;
+  if(id==='eclipse'&&f.dim>=0&&p.dim!==f.dim)continue;
+  if(id==='mina'&&key&8&&!p.cool){
+   f.off=true;p.cool=.18;c.sound('crack');
+   if(f.c===0)c.hurt(p);
+   else if(f.c===2)p.vy=-238;
+   else {
+    c.gain(p,f.c===4?4:f.c===5?8:1);
+    if(f.c===8)for(const other of floors)if(other.y===f.y&&abs(other.x-f.x)<=26)other.off=true
+   }
+   break
+  }
+  if(id==='cristal'&&!f.until)f.until=t+max(.18,.65-t*.008);
+  if(!c.ghost&&id==='pintura'){
+   const splash=p.vy>310||p.paint>t;
+   f.c=p.i;
+   if(splash)for(const q of floors)if(abs(q.x-f.x)<(p.paint>t?71:24)&&q.y===f.y)q.c=p.i
+  }
+  p.on=true;p.y=f.y;p.vy=0;p.grace=.08;break
+ }
+ if(!c.ghost&&id==='ola'){
+  p.score=floor(c.cam/6);
+  if(p.x<45||floors.some(f=>f.log&&near(p,f.x+27,f.y,13)))p.dead=true
+ }
+ if(!c.ghost&&id==='cristal')p.score=floor(t*10);
+ if(id==='cadena'&&p.y>177&&!p.dead){p.y=177;p.vy=0}
+ if(!c.ghost&&p.y>185)p.dead=true
+}
 const player=(i,x,y)=>({i,x,y,vx:0,vy:0,face:1,on:false,held:0,score:0,life:3,bag:0,cool:0,inv:0,dead:false,dim:0,scale:1,angle:0,planet:-1,light:10,history:[]});
 function create(w,ids,count=5,seed=1,teams=false){
  let state=seed>>>0;
@@ -87,7 +175,7 @@ function create(w,ids,count=5,seed=1,teams=false){
   if(id==='mutacion')s.powers=shuffle(powers.map((_,i)=>i));
   if(id==='infinita')s.orders=shuffle(orders.map((_,i)=>i));
   if(id==='gusano')s.rocks=[66,160,254];
-  if(id==='orbita')s.planets=[[69,65,21],[172,50,19],[250,111,24],[120,130,20]];
+  if(id==='orbita')s.planets=PLANETS.map(a=>a.slice());
  }
  function digRow(y){
   const safe=rand(10);
@@ -112,8 +200,8 @@ function create(w,ids,count=5,seed=1,teams=false){
   s.summary=team?(success?'¡Prueba superada!':'Reto pendiente'):s.game.name;
   if(n===deck.length-1)s.done=true;else s.wait=4
  }
- const emit=(k,x,y,a=0,b=0,c=5)=>s.objects.push([k,round(x),round(y),round(a),round(b),c]);
- const label=(x,y,str,c=5)=>s.objects.push(['txt',round(x),round(y),String(str),0,c]);
+ const emit=(k,x,y,a=0,b=0,c=5,o=0)=>s.objects.push(o?[k,round(x),round(y),round(a),round(b),c,o]:[k,round(x),round(y),round(a),round(b),c]);
+ const label=(x,y,str,c=5,o=0)=>s.objects.push(o?['txt',round(x),round(y),String(str),0,c,o]:['txt',round(x),round(y),String(str),0,c]);
  function gain(p,v=1){p.score+=v;s.sound='car'}
  function hurt(p){
   if(p.inv>0||p.dead)return;
@@ -193,91 +281,16 @@ function create(w,ids,count=5,seed=1,teams=false){
   }
   if(id==='jefes'&&s.boss===2)floors.slice(1).forEach((f,j)=>{f.off=(floor(t/2)+j)%5===0});
   else if(id==='jefes')for(const f of floors)f.off=false;
-  for(const p of live()){
-   const key=inputs[p.i]||0,press=key&~p.held;
-   p.held=key;p.action=!!(press&8);p.jump=!!(press&4);
-   const dx=Number(!!(key&2))-Number(!!(key&1));
-   p.inv=max(0,p.inv-dt);p.cool=max(0,p.cool-dt);
-   if(dx)p.face=dx;
-   if(p.trapped)continue;
-   if(id==='orbita'){orbit(p,dx,dt);continue}
-   if(id==='eclipse'&&p.action){p.dim=1-p.dim;s.sound='bub'}
-   if(id==='mutacion'){
-    p.scale=power===0?1.55:power===1?.62:1;
-    if(power===6&&p.jump)p.x=clamp(p.x+58*p.face,30,290);
-    if(power===7)emit('shadow',p.x-p.face*28,p.y)
-   }
-   const speed=id==='ladron'?max(65,126-p.bag*6):id==='rey'&&p.i===s.owner?max(68,118-p.score):id==='ola'?151:118;
-   p.vx+=(speed*dx-p.vx)*min(1,dt*(power===5||id==='jefes'&&s.boss===1?3:22));
-   if(p.jump&&(p.on||power===3||p.grace>0)){
-    p.vy=-326;p.on=false;p.grace=0;s.sound='jump';p.jumps=(p.jumps||0)+1;jumps[p.i]++
-   }
-   if(power===3&&key&4)p.vy=-132;
-   if(id==='ola')p.x-=dt*(42+min(63,t*1.4));
-   if(id==='mina')p.y-=dt*(10+min(23,t*.6));
-   p.x=clamp(p.x+p.vx*dt,29,291);
-   const before=p.y;
-   p.vy=clamp(p.vy+(order===7?-650:950)*dt,-340,390);
-   p.y+=p.vy*dt;p.on=false;p.grace=max(0,(p.grace||0)-dt);
-   if(p.y<30){p.y=30;p.vy=0}
-   if(id==='mina'&&p.y<=31)p.dead=true;
-   if(p.vy>=0)for(const f of floors){
-    if(f.off||p.x+3<f.x||p.x-3>f.x+f.width||before>f.y+2||p.y<f.y)continue;
-    if(id==='eclipse'&&f.dim>=0&&p.dim!==f.dim)continue;
-    if(id==='mina'&&key&8&&!p.cool){
-     f.off=true;p.cool=.18;s.sound='crack';
-     if(f.c===0)hurt(p);
-     else if(f.c===2)p.vy=-238;
-     else {
-      gain(p,f.c===4?4:f.c===5?8:1);
-      if(f.c===8)for(const other of floors)if(other.y===f.y&&abs(other.x-f.x)<=26)other.off=true
-     }
-     break
-    }
-    if(id==='cristal'&&!f.until)f.until=t+max(.18,.65-t*.008);
-    if(id==='pintura'){
-     const splash=p.vy>310||p.paint>t;
-     f.c=p.i;
-     if(splash)for(const q of floors)if(abs(q.x-f.x)<(p.paint>t?71:24)&&q.y===f.y)q.c=p.i
-    }
-    p.on=true;p.y=f.y;p.vy=0;p.grace=.08;break
-   }
-   if(id==='ola'){
-    p.score=floor(s.cam/6);
-    if(p.x<45||floors.some(f=>f.log&&near(p,f.x+27,f.y,13)))p.dead=true
-   }
-   if(id==='cristal')p.score=floor(t*10);
-   if(id==='cadena'&&p.y>177&&!p.dead){p.y=177;p.vy=0}
-   if(p.y>185)p.dead=true
-  }
-  for(const f of floors)if(!f.off&&f.y>=15&&f.y<179)emit(id==='mina'?'block':'floor',f.x,f.y,f.width,0,f.until?9:f.c);
+  s.power=power;s.order=order;
+  const ctx={id,t,floors,power,order,boss:s.boss,owner:s.owner,cam:s.cam,ghost:false,emit,hurt,gain,
+   sound:v=>{s.sound=v},jumped:p=>{jumps[p.i]++}};
+  for(const p of live())move(p,inputs[p.i]||0,dt,ctx);
+  for(const f of floors)if(!f.off&&f.y>=15&&f.y<179)emit(id==='mina'?'block':'floor',f.x,f.y,f.width,f.until?100+min(80,max(0,round((f.until-t)*100))):f.dim>=0?f.dim+1:0,f.until?9:f.c);
   objectives(t,dt,power,order,change,second);
   if(s.ended)return;
   if(!live().length||s.limit&&t>=s.limit)finish();
   else if(['ola','cristal','mina','ecos','infinita'].includes(id)&&ps.length>1&&live().length===1){
    gain(live()[0]);finish()
-  }
- }
- function orbit(p,dx,dt){
-  if(p.planet>=0){
-   const [x,y,r]=s.planets[p.planet];
-   p.angle+=dx*dt*(p.planet===1?2:4);
-   p.x=x+(r+5)*cos(p.angle);p.y=y+(r+5)*sin(p.angle)+5;
-   if(p.jump||p.planet===2&&s.t%10>8){
-    p.vx=192*cos(p.angle);p.vy=192*sin(p.angle);p.planet=-1;p.cool=.22;s.sound='jump'
-   }
-  }else{
-   p.vx=clamp(p.vx+dx*dt*240,-210,210);
-   for(const [j,[x,y,r]] of s.planets.entries()){
-    if(j===2&&s.t%10>8)continue;
-    const a=x-p.x,b=y-p.y+5,d=max(1,hypot(a,b));
-    if(!p.cool&&d<r+6){p.planet=j;p.angle=Math.atan2(-b,-a);break}
-    p.vx+=a*dt*6700/(d*d);p.vy+=b*dt*6700/(d*d)
-   }
-   p.x+=dt*p.vx;p.y+=dt*p.vy;
-   if(p.x<26||p.x>294)p.vx*=-1;
-   if(p.y<30||p.y>162)p.vy*=-1;
-   p.x=clamp(p.x,26,294);p.y=clamp(p.y,30,162)
   }
  }
  function objectives(t,dt,power,order,change,second){
@@ -306,7 +319,7 @@ function create(w,ids,count=5,seed=1,teams=false){
     }
     if(crown){
      if(p.i===s.owner){
-      p.score+=dt;emit('crown',p.x,p.y-22);emit('star',p.x-13*p.face,p.y-7,0,0,4);
+      p.score+=dt;emit('crown',p.x,p.y-22,0,0,5,p.i+1);emit('star',p.x-13*p.face,p.y-7,0,0,4,p.i+1);
       if(p.score>=45)return finish()
      }
     }else{
@@ -314,7 +327,7 @@ function create(w,ids,count=5,seed=1,teams=false){
      const j=items.findIndex(([x,y])=>near(p,x,y));
      if(j>=0){p.bag+=items.splice(j,1)[0][2]===4?3:1;s.sound='car'}
      if(near(p,p.home,152,16)&&p.bag){p.bank=(p.bank||0)+p.bag;p.bag=0;s.sound="gold"}
-     if(p.bag){emit('ball',p.x-7*p.face,p.y-5,min(9,4+p.bag),0,7);label(p.x+10,p.y-18,p.bag)}
+     if(p.bag){emit('ball',p.x-7*p.face,p.y-5,min(9,4+p.bag),0,7,p.i+1);label(p.x+10,p.y-18,p.bag,5,p.i+1)}
      p.score=p.bag+(p.bank||0);
     }
    }
@@ -329,7 +342,7 @@ function create(w,ids,count=5,seed=1,teams=false){
    for(const p of alive){
     const j=items.findIndex(([x,y])=>near(p,x,y));
     if(j>=0){items.splice(j,1);p.bag++;s.sound='car'}
-    label(p.x+9,p.y-14,p.bag,4);
+    label(p.x+9,p.y-14,p.bag,4,p.i+1);
     for(const b of s.bases)if(p.action&&near(p,b.x,152,21)&&b.hp){
      if(b.side===p.side){if(p.bag&&b.wall<4){p.bag--;b.wall++}}
      else if(!p.cool){p.cool=.55;if(b.wall)b.wall--;else b.hp--;gain(p)}
@@ -405,7 +418,7 @@ function create(w,ids,count=5,seed=1,teams=false){
    for(const [x,y] of items)emit('key',x,y);
    for(const p of alive){
     if(p.trapped){
-     emit('ball',p.x,p.y-6,13,0,3);
+     emit('ball',p.x,p.y-6,13,0,3,p.i+1);
      if(alive.some(q=>!q.trapped&&near(p,q.x,q.y,20))){p.trapped=false;p.inv=2}
      continue
     }
@@ -495,7 +508,7 @@ function create(w,ids,count=5,seed=1,teams=false){
    }
    for(const p of alive){
     if(j===4&&u>1.6&&abs(p.x-s.aim)<13)hurt(p);
-    if(j===5){emit('shadow',320-p.x,p.y);if(abs(p.x-160)<6)hurt(p)}
+    if(j===5){emit('shadow',320-p.x,p.y,0,0,5,-(p.i+1));if(abs(p.x-160)<6)hurt(p)}
     if(j===4?s.strike:near(p,a,b,15)){
      s.strike=false;s.clock=t;s.progress++;gain(p,2);
      if(s.progress===3){
@@ -512,7 +525,7 @@ function create(w,ids,count=5,seed=1,teams=false){
    const y=[152,117,82][s.progress],x=[43,60,67][s.progress];
    emit('home',x,y,0,0,1);emit('home',320-x,y,0,0,3);
    for(const p of alive){
-    emit('mirror',320-p.x,p.y,0,0,p.i);
+    emit('mirror',320-p.x,p.y,0,0,p.i,-(p.i+1));
     const spike=100+23*sin(t*2);
     emit('monster',spike,148,5,0,0);emit('monster',320-spike,148,5,0,0);
     if(!p.inv&&(near(p,spike,148,10)||near(p,320-spike,148,10))){hurt(p);respawn(p)}
@@ -558,7 +571,7 @@ function create(w,ids,count=5,seed=1,teams=false){
    for(const [x,y,d] of s.seals)emit('star',x,y,0,0,d?3:4);
    if(!s.seals.length)emit('home',160,47,0,0,2);
    for(const p of alive){
-    emit('ball',p.x,p.y-23,4,0,p.dim?3:4);
+    emit('ball',p.x,p.y-23,4,0,p.dim?3:4,p.i+1);
     const j=s.seals.findIndex(([x,y,d])=>d===p.dim&&near(p,x,y));
     if(j>=0){s.seals.splice(j,1);gain(p,2)}
     const x=160+110*sin(t),y=p.dim?117:82;
@@ -571,7 +584,9 @@ function create(w,ids,count=5,seed=1,teams=false){
   const {ps,objects,theme,game,intro,wait,limit,t,done,message,summary}=s;
   return {objects,theme,duos:s.bases?.length===2&&ps.length===4,index:game.index,round:n+1,count:deck.length,totals:totals.slice(),wins:wins.slice(),jumps:jumps.slice(),
    time:round(limit?max(0,limit-t):t),intro:max(0,Math.ceil(intro)),wait:max(0,Math.ceil(wait)),done,message,summary,
-   players:ps.map(p=>[p.i,round(p.x),round(p.y),p.face,p.on?abs(p.vx)>6?1:0:2,p.dead?1:0,p.inv>0?1:0,floor(p.score),p.life,p.scale,round(p.light)])}
+   tm:round(t*1000)/1000,pw:s.power??-1,od:s.order??-1,bs:s.boss,
+   players:ps.map(p=>[p.i,r1(p.x),r1(p.y),p.face,p.on?abs(p.vx)>6?1:0:2,p.dead?1:0,p.inv>0?1:0,floor(p.score),p.life,p.scale,round(p.light),
+    round(p.vx),round(p.vy),(p.on?1:0)|(p.dim?2:0)|(p.trapped?4:0)|(p.cool>0?8:0)|min(15,Math.ceil((p.buf||0)*100))<<4|(p.planet+1)<<8,round(p.top||118)])}
  }
  return {step,frame,get state(){return s}}
 }
@@ -583,9 +598,92 @@ function receive(raw){
  const index=Number.isInteger(raw.index)&&list[raw.index]?raw.index:0;
  const theme=Number.isInteger(raw.theme)&&PCIslands.list[raw.theme]?raw.theme:0;
  const arr=a=>Array.from({length:4},(_,i)=>max(0,floor(num(a[i]))));
- return {index,theme,duos:raw.duos===true,players:raw.players.slice(0,4).filter(a=>Array.isArray(a)&&a.length===11&&[0,1,2,3].includes(a[0])).map(a=>a.map(num)),
-  objects:raw.objects.slice(0,144).filter(a=>Array.isArray(a)&&a.length===6).map(([k,x,y,a,b,c])=>[str(k),clamp(num(x),-360,680),clamp(num(y),-190,370),k==='txt'?str(a):clamp(num(a),-320,320),clamp(num(b),-180,180),num(c)]),
-  message:str(raw.message),summary:str(raw.summary),totals:arr(raw.totals),wins:arr(raw.wins),jumps:arr(Array.isArray(raw.jumps)?raw.jumps:[]),intro:num(raw.intro),wait:num(raw.wait),round:num(raw.round),count:num(raw.count),time:num(raw.time),done:!!raw.done}
+ const int=(x,a,b)=>Number.isInteger(x)?clamp(x,a,b):a;
+ return {index,theme,duos:raw.duos===true,players:raw.players.slice(0,4).filter(a=>Array.isArray(a)&&a.length===15&&[0,1,2,3].includes(a[0])).map(a=>a.map(num)),
+  objects:raw.objects.slice(0,144).filter(a=>Array.isArray(a)&&(a.length===6||a.length===7)).map(([k,x,y,a,b,c,o])=>{
+   const row=[str(k),clamp(num(x),-360,680),clamp(num(y),-190,370),k==='txt'?str(a):clamp(num(a),-320,320),clamp(num(b),-180,180),num(c)];
+   if(int(o,-4,4))row.push(int(o,-4,4));return row}),
+  message:str(raw.message),summary:str(raw.summary),totals:arr(raw.totals),wins:arr(raw.wins),jumps:arr(Array.isArray(raw.jumps)?raw.jumps:[]),intro:num(raw.intro),wait:num(raw.wait),round:num(raw.round),count:num(raw.count),time:num(raw.time),done:!!raw.done,
+  tm:max(0,num(raw.tm)),pw:int(raw.pw,-1,7),od:int(raw.od,-1,7),bs:int(raw.bs,0,6)}
+}
+// A guest predicts its own bunny so it answers the keys at once instead of after a round trip to the host.
+// sync() starts from the host's latest state for this bunny and replays the local inputs the host had not yet received:
+// those after ack (the send time, in this computer's clock, of the newest presence the host has applied). The host has
+// already moved the bunny for age seconds since then with those keys, so that much replay time is skipped, but presses
+// made meanwhile still count. step() keeps moving it every frame. Corrections fade out instead of jumping.
+function predictor(){
+ let p=null,c=null,id='',lane=null,ox=0,oy=0;const log=[];
+ const none=()=>{};
+ function run(raw,dt){
+  const was=floor(c.t/6);c.t+=dt;
+  if(id==='cristal')for(const f of c.floors)if(f.until&&c.t>=f.until){f.off=true;f.until=0}
+  if(id==='eclipse'&&floor(c.t/6)!==was)for(const f of c.floors)if(f.dim>=0)f.dim=1-f.dim;
+  move(p,raw,dt,c);
+  // Gravity well of Conejos orbitales (its damage is the host's business).
+  if(id==='orbita'&&p.planet<0&&near(p,162,94,32)){p.vx+=(162-p.x)*dt*18;p.vy+=(94-p.y)*dt*18}
+  // Conejos encadenados: the rope pulls towards the partners' last known positions.
+  if(id==='cadena')for(const q of c.rope){
+   const x=q.x-p.x,y=q.y-p.y,d=hypot(x,y)||1,k=max(0,d-54)/d;
+   if(!k)continue;
+   // As on the host: of the two, only the lower bunny is lifted.
+   if(q.after?y<=0:y<0){p.y+=y*k*.66;p.vy+=y*k*dt*100}
+   p.x+=x*k*.33
+  }
+  if(lane){p.x=clamp(p.x,lane[0],lane[1]);if(near(p,37+(c.t*35)%250,152,9))p.vy=-185}
+ }
+ function sync(f,me,ack,age=0){
+  const at=f&&f.players.findIndex(r=>r[0]===me),row=at>=0?f.players[at]:null;
+  const was=p&&{x:p.x+ox,y:p.y+oy};
+  id=f?list[f.index]?.id:'';
+  if(!row||row[5]||f.intro||f.wait||f.done||!(ack>0)){p=null;ox=oy=0;return}
+  const floors=[];
+  for(const [k,x,y,a,b,col] of f.objects)if(k==='floor'||k==='block')floors.push({x,y,width:a,c:col,dim:b>=100?-1:b-1,until:b>=100?f.tm+(b-100)/100:0});
+  c={id,t:f.tm,power:f.pw,order:f.od,boss:f.bs,ghost:true,floors,emit:none,sound:none,jumped:none,hurt:none,gain:none};
+  const flags=row[13];
+  p={i:me,x:row[1],y:row[2],face:row[3]||1,vx:row[11],vy:row[12],on:!!(flags&1),grace:flags&1?.08:0,dim:flags&2?1:0,
+   trapped:!!(flags&4),cool:flags&8?.1:0,buf:(flags>>4&15)/100,top:row[14],scale:row[9],held:0,inv:0,jumps:0,planet:(flags>>8&7)-1,angle:0};
+  if(p.planet>=0){const [x,y]=PLANETS[p.planet];p.angle=Math.atan2(p.y-5-y,p.x-x)}
+  // Rope neighbours in the host's order of live bunnies: the one before me and the one after me.
+  const alive=f.players.filter(r=>!r[5]),k=alive.indexOf(row);
+  c.rope=[alive[k-1],alive[k+1]].map((r,j)=>r&&{x:r[1],y:r[2],after:j===1}).filter(Boolean);
+  if(id==='cosecha'){const cx=160+(at-(f.players.length-1)/2)*66;lane=[cx-30,cx+30]}else lane=null;
+  let skip=age,carry=0;
+  for(const e of log){
+   if(e.t<=ack+1e-4)continue;
+   if(skip>1e-6){
+    carry|=e.k&192;
+    if(skip>=e.dt-1e-6){skip-=e.dt;continue}
+    const rest=e.dt-skip;skip=0;run(e.k|carry,rest);carry=0;continue
+   }
+   run(e.k|carry,e.dt);carry=0
+  }
+  ox=oy=0;
+  if(was){const dx=was.x-p.x,dy=was.y-p.y;if(dx*dx+dy*dy<48*48){ox=dx;oy=dy}}
+ }
+ function step(dt,now,raw){
+  log.push({t:now,dt,k:raw});
+  while(log.length&&log[0].t<now-1.5)log.shift();
+  if(!p)return;
+  run(raw,dt);
+  const k=Math.exp(-dt*14);ox*=k;oy*=k;if(abs(ox)<.05)ox=0;if(abs(oy)<.05)oy=0
+ }
+ return {sync,step,reset(){p=null;ox=oy=0;log.length=0},
+  get pos(){return p&&{x:p.x+ox,y:p.y+oy,face:p.face,st:p.on?abs(p.vx)>6?1:0:2}}}
+}
+// Between two received frames (a from 0 to 1): what moved a little slides, the rest switches halfway.
+function blend(f0,f1,a){
+ if(!f0||f0===f1||a>=1)return f1;
+ const mix=(u,v,lim)=>abs(v-u)<lim?u+(v-u)*a:a<.5?u:v;
+ let objects=a<.5?f0.objects:f1.objects;
+ if(f0.objects.length===f1.objects.length)objects=f1.objects.map((o,i)=>{
+  const q=f0.objects[i];if(q[0]!==o[0]||q[6]!==o[6])return a<.5?q:o;
+  const r=o.slice();r[1]=mix(q[1],o[1],24);r[2]=mix(q[2],o[2],24);
+  if(o[0]==='line'){r[3]=mix(q[3],o[3],24);r[4]=mix(q[4],o[4],24)}
+  return r});
+ const players=f1.players.map(o=>{
+  const q=f0.players.find(r=>r[0]===o[0]);if(!q)return o;
+  const r=o.slice();r[1]=mix(q[1],o[1],40);r[2]=mix(q[2],o[2],40);return r});
+ return {...f1,objects,players}
 }
 const {rect,dot,line,star}=PCIslands;
 function text(g,x,y,value,c='#fff6d8',size=8){
@@ -631,12 +729,17 @@ function sprite(g,[k,x,y,a,b,i]){
  case 'monster':D(ink,0,0,r+1);D(color,0,0,r);R(cream,-4,-3,3,4);R(cream,2,-3,3,4);R(ink,-3,2,6,2);break
  }
 }
-function draw(g,f,me,bunny){
+function draw(g,f,me,bunny,own){
  const game=list[f.index];
  g.save();g.drawImage(PCIslands.scene(PCIslands.list[f.theme]).bk,0,0);
- for(const obj of f.objects)sprite(g,obj);
  const mine=f.players.find(p=>p[0]===me);
- if(game.id==='apagon'&&mine)PCIslands.shade(g,mine[1],mine[2],44+clamp(mine[10],0,10)*8);
+ const dx=own&&mine?own.x-mine[1]:0,dy=own&&mine?own.y-mine[2]:0,tag=me+1;
+ for(const obj of f.objects){
+  const o=obj[6];
+  if((dx||dy)&&(o===tag||o===-tag)){const moved=obj.slice(0,6);moved[1]+=o>0?dx:-dx;moved[2]+=dy;sprite(g,moved)}
+  else sprite(g,obj)
+ }
+ if(game.id==='apagon'&&mine)PCIslands.shade(g,mine[1]+dx,mine[2]+dy,44+clamp(mine[10],0,10)*8);
  for(const p of f.players)if(!p[5])bunny(p);
  rect(g,'#130d29e8',0,0,320,15);
  text(g,160,8,f.message||game.name,colors[5],8);text(g,302,8,f.time+'s',colors[4]);
@@ -671,5 +774,5 @@ function cover(w,g){
  else sprite(g,[k,0,k==='shadow'||k==='mirror'?9:0,k==='boss'?0:k==='crop'?4:13,0,[9,1,10,4,9,2,9,2,4,3,6,4,9,1,6,4,2,3,4][w.index]]);
  g.restore()
 }
-return {list,create,receive,draw,cover}
+return {list,create,receive,predictor,blend,draw,cover}
 })();
