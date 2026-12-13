@@ -312,6 +312,7 @@ const platOf=b=>PL.findIndex(p=>Math.abs(p.y-b.y)<1.5&&b.x>p.x-4&&b.x<p.x+p.w+4)
 //    11 steam vent (a=x) · 12 electrified belt (a=x,b=surface y) · 13 robot gripper (a=rail center,b=work height,d=direction)
 //    14 ice fissure (a=patch center,d=direction) · 15 frost wave (a,b=center) · 16 avalanche (d=direction)
 //    17 gravity well (a,b=center) · 18 orbital gate (b=gap center,d=direction) · 19 phase probe (c=first stop,d=route mirror)
+//    20–59 island hazards: positions, warnings, placement and drawing live in arcade-islands.js (PCIslands).
 const PER=2*((AR-AL)+GY);
 const WELL_RANGE=40, WELL_CORE=9;
 const PHASE_STOPS=[[82,98],[160,68],[238,129]];
@@ -320,7 +321,7 @@ const GATE_GAPS=[92,100,108,116,124];
 const METEOR_TOP=-12, METEOR_IMPACT=GY-2;
 function perim(s){s=((s%PER)+PER)%PER;const h=GY,w=AR-AL;if(s<h)return[AL,GY-s];s-=h;if(s<w)return[AL+s,0];s-=w;if(s<h)return[AR,s];s-=h;return[AR-s,GY]}
 function refl(v,a,b){const L=b-a,u=((v-a)%(2*L)+2*L)%(2*L);return a+(u>L?2*L-u:u)}
-function hzPos(h,g){const age=g-h.t0,wn=h.k===0?.6:1;if(age<wn)return{w:1,age};const t=age-wn;
+function hzPos(h,g){if(h.k>=20)return PCIslands.pos(h,g);const age=g-h.t0,wn=h.k===0?.6:1;if(age<wn)return{w:1,age};const t=age-wn;
   if(h.k===0){const y=-14+t*h.b+.5*55*t*t;return y>200?null:{x:h.a,y,c:[]}}
   if(h.k===1){const[x,y]=perim(h.a+h.b*h.c*t);return{x,y,rot:h.b*h.c*t/11,c:[[x,y,10]]}}
   if(h.k===2){const x=refl(h.a+h.c*t,AL+6,AR-6),y=refl(h.b+h.d*t,8,GY-6);return{x,y,c:[[x,y,5]]}}
@@ -390,13 +391,13 @@ function hzPos(h,g){const age=g-h.t0,wn=h.k===0?.6:1;if(age<wn)return{w:1,age};c
     return{x,y,ch:u<.95,c:u>=.95&&u<1.47?[[x,y,15]]:[]};
   }
   return null}
-const hzWarnAt=h=>h.k===0?[h.a,4]:h.k===1?perim(h.a):h.k===2?[h.a,h.b]:h.k===3?[h.c||MX,h.d||MY]:h.k===4?[h.a<0?AL+10:AR-10,h.b]:
+const hzWarnAt=h=>h.k>=20?PCIslands.warnAt(h):h.k===0?[h.a,4]:h.k===1?perim(h.a):h.k===2?[h.a,h.b]:h.k===3?[h.c||MX,h.d||MY]:h.k===4?[h.a<0?AL+10:AR-10,h.b]:
   h.k===5?[h.a,24]:h.k===6||h.k===7?[h.a,GY-10]:h.k===8?[h.a<0?AL+12:AR-12,80]:h.k===9?[h.b,GY-4]:
   h.k===10?(h.b===1?[h.a,16]:[AL+12,h.a]):h.k===11?[h.a,GY-8]:h.k===12?[h.a,h.b-7]:h.k===13?[h.a-h.d*24,h.b-28]:
   h.k===14?[h.a-h.d*18,GY-8]:h.k===15||h.k===17?[h.a,h.b]:h.k===16?[160-h.d*118,36]:
   h.k===18?[h.d>0?AL+12:AR-12,h.b]:h.k===19?[160+(PHASE_STOPS[h.c][0]-160)*h.d,PHASE_STOPS[h.c][1]]:[AL+12,h.a];
 function horizontalPush(b){
-  let push=0;
+  let push=WD.island?PCIslands.push(WD,b,G.gt):0;
   for(const h of G.hz){
     if(h.k!==8&&h.k!==17)continue;
     const s=hzPos(h,G.gt);
@@ -416,6 +417,7 @@ const MACE_ANCHORS=[[96,64],[128,84],[MX,MY],[192,84],[224,64]];
 const randomItem=items=>items[Math.floor(rand(0,items.length))];
 function far(x,y){let d=1e9;for(const b of B)if(b.act&&b.mode===0)d=Math.min(d,Math.hypot(b.x-x,b.y-6-y));return d}
 function addHz(k){const n=level(),h={id:G.id++,k,t0:G.gt,a:0,b:0,c:0,d:0};
+  if(k>=20){if(PCIslands.add(h,{rand,n,hz:G.hz,far,alive:B.filter(b=>b.act&&b.mode===0)}))G.hz.push(h);return}
   if(k===1){let bx=160,bd=-1;for(let x=40;x<=280;x+=16){const d=far(x,GY);if(d>bd){bd=d;bx=x}}const nS=G.hz.filter(z=>z.k===1).length;h.a=(PER-(AR-AL))+(AR-bx);h.b=nS%2?-1:1;h.c=Math.min(58,40+n*.12)}
   else if(k===2){let bp=null,bd=-1;for(let i=0;i<20;i++){const x=rand(40,280),y=rand(20,130),d=far(x,y);if(d>bd){bd=d;bp=[x,y]}}
     const an=rand(.35,1.2)+Math.floor(rand(0,4))*Math.PI/2,sp=rand(58,72);h.a=bp[0];h.b=bp[1];h.c=Math.cos(an)*sp;h.d=Math.sin(an)*sp}
@@ -541,12 +543,12 @@ function doContinue(payer){if(G.ph!=='over')return;const cost=contCost(G.cn);
   if(payer===0){const plan=contPlan();if(!plan)return;if(plan.src==='w')void PCArcade.spend(plan.slot,cost);else bankAdd(-cost)}
   else if(payer===-1){if(BANK<cost)return;bankAdd(-cost)}
   loadArcadeSkins();
-  G.cn++;G.cp=payer;G.ph='play';G.endAt=0;G.hz=G.hz.filter(h=>h.k!==0&&h.k!==9);G.nt=G.gt+1.5;
+  G.cn++;G.cp=payer;G.ph='play';G.endAt=0;G.hz=G.hz.filter(h=>h.k!==0&&h.k!==9&&h.k!==WD.faller);G.nt=G.gt+1.5;
   // continuing in El Ascensor: falling traps go and Barón Topo's drill backs off below the screen
   if(towerOn()){TW.s.hazards=TW.s.hazards.filter(h=>h.k==='spikes');TW.s.wallY=Math.max(TW.s.wallY,TW.cam+H+60)}
   for(const b of B)if(present(b))resetB(b,3);
   pops.push({x:160,y:(towerOn()?TW.cam:0)+90,s:'+',t:1});sfx('rev');PCMusic.cont(ac(),musOn);show(null)}
-function restart(){discardDeparted();loadArcadeSkins();G.q++;G.cn=0;G.cp=0;G.banked=emptyScores();G.reward=[];G.ph='play';G.gt=0;G.hz=[];G.lv=0;G.sc=emptyScores();G.nt=1;G.ng=rand(10,16);G.gd=null;G.endAt=0;parts=[];pops=[];
+function restart(){discardDeparted();loadArcadeSkins();G.q++;G.cn=0;G.cp=0;G.banked=emptyScores();G.reward=[];G.ph='play';G.gt=0;G.hz=[];G.lv=0;G.sc=emptyScores();G.nt=WD.island?3:1;G.ng=rand(10,16);G.gd=null;G.endAt=0;parts=[];pops=[];
   TW=null;if(WD.vertical)twStart(Math.floor(Math.random()*2147483646)+1);
   for(const b of B)if(b.act)resetB(b);
   board=challenge=null;
@@ -601,7 +603,7 @@ function stepB(b,dt){if(towerOn()){twStepB(b,dt);return}
   if(D&&b.on&&platOf(b)>0){b.drop=.2;b.on=0}b.drop-=dt;
   const P=phys(),pi=b.on?platOf(b):-1,push=(pi>=0&&PL[pi].cv||0)+horizontalPush(b);
   b.vy=Math.min(b.vy+P.g*dt,P.fall);const py=b.y;b.x=clamp(b.x+(b.vx+push)*dt,AL+5,AR-5);b.y+=b.vy*dt;b.on=0;
-  if(b.vy>=0)for(const p of PL){if(!p.g&&(b.drop>0||WD.island&&!PCIslands.active(WD.theme,p.j,G.gt)))continue;if(b.x+4>p.x&&b.x-4<p.x+p.w&&py<=p.y+.01&&b.y>=p.y){b.y=p.y;b.vy=0;b.on=1;if(WD.island)PCIslands.land(WD.theme,p,b);break}}
+  if(b.vy>=0)for(const p of PL){if(!p.g&&(b.drop>0||WD.island&&!PCIslands.active(WD.theme,p.j,G.gt)))continue;if(b.x+4>p.x&&b.x-4<p.x+p.w&&py<=p.y+.01&&b.y>=p.y){b.y=p.y;b.vy=0;b.on=1;if(WD.island)PCIslands.land(WD.theme,p,b,D);break}}
   if(b.y>GY){b.y=GY;b.vy=0;b.on=1}if(b.y<14){b.y=14;if(b.vy<0)b.vy=0}
   animateB(b,dt);
   if(WD.island&&b.inv<=0&&(b.air<=0||islandEvents.some(h=>PCIslands.touch(b,h)))){b.air=12;die(b);return}
@@ -796,7 +798,7 @@ function twDraw(){const cam=Math.round(TW.cam);
 function tick(dt,now){
   if(G.ph==='play'){
     const pg=G.gt;if(auth())G.gt+=dt;else stepGuestClock(dt,now);
-    for(const h of G.hz)if(h.k!==0&&h.k!==9&&pg<h.t0+1&&G.gt>=h.t0&&Math.floor((G.gt-h.t0)*3)!==Math.floor((pg-h.t0)*3))sfx('warn');
+    for(const h of G.hz)if(h.k!==0&&h.k!==9&&h.k!==WD.faller&&pg<h.t0+1&&G.gt>=h.t0&&Math.floor((G.gt-h.t0)*3)!==Math.floor((pg-h.t0)*3))sfx('warn');
     if(WD.mini){trialStep(dt,now);return}
     if(WD.island)islandEvents=PCIslands.prep(WD,G.gt);
     if(towerOn())twTick(dt,now);
@@ -807,9 +809,9 @@ function tick(dt,now){
       NET.sv[o.i]++;o.mode=o.rm=0;o.saveT=now;burst(o.x,o.y-6,'#bff3ff',16);sfx('rev')
     }
     if(auth()){const n=level();
-      if(!towerOn()){if(!WD.island){const SC=WD.sched;while(G.lv<SC.length&&n>=SC[G.lv][0]){addHz(SC[G.lv][1]);G.lv++}
+      if(!towerOn()){{const SC=WD.sched;while(G.lv<SC.length&&n>=SC[G.lv][0]){addHz(SC[G.lv][1]);G.lv++}
       if(G.lv>=SC.length&&n>=SC[SC.length-1][0]+12*(G.lv-SC.length+1)){addHz(WD.after[G.lv%2]);G.lv++}
-      if(G.gt>=G.nt){if(G.hz.filter(h=>h.k===WD.faller).length<Math.min(4,2+Math.floor(n/30)))addHz(WD.faller);G.nt=G.gt+Math.max(.9,2.2*Math.pow(.98,n))*rand(.85,1.15)}
+      if(G.gt>=G.nt){if(G.hz.filter(h=>h.k===WD.faller).length<(WD.fallCap?WD.fallCap(n):Math.min(4,2+Math.floor(n/30))))addHz(WD.faller);G.nt=G.gt+Math.max(.9,2.2*Math.pow(.98,n))*rand(.85,1.15)*(WD.fallRate||1)}
       G.hz=G.hz.filter(h=>hzPos(h,G.gt)!==null)}
       if(G.gd&&G.gt>G.gd.u){G.gd=null;G.ng=G.gt+rand(12,20)}
       if(!G.gd&&G.gt>G.ng){const s=spot(40);G.gd={id:G.id++,x:s.x,y:s.y,u:G.gt+4.5}}}
@@ -870,6 +872,7 @@ function drawSprite(img,x,y){
 function blit(img,x,y){drawSprite(img,Math.round(x-img.width/2),Math.round(y-img.height/2))}
 function drawSaw(s){cx.save();cx.translate(Math.round(s.x),Math.round(s.y));cx.rotate(Math.round(s.rot*8)/8);drawSprite(SAW,-15,-15);cx.restore()}
 function drawHz(h,layer){const s=hzPos(h,G.gt);if(!s)return;
+  if(h.k>=20){PCIslands.drawHz(cx,h,s,G.gt,layer,warnTri);return}
   if(h.k===9){
     if(layer!==1)return;
     if(s.boom==null)drawMeteorGuide(h,s);
@@ -1096,7 +1099,7 @@ function prewarm(w){const sc=sceneOf(w),imgs=[sc.bk,sc.fg,...(w.vertical?WORLDS.
   // graphics card now; otherwise the first frame that shows a new hazard stalls while that happens.
   cx.save();cx.globalAlpha=.01;for(const img of imgs){const e=enlargeSprite(img);cx.drawImage(e,0,0,2,2);cx.drawImage(img,0,0,2,2);cx.rotate(.3);cx.drawImage(e,0,0,2,2);cx.rotate(-.3)}cx.restore()}
 function drawWorldFx(){const vt=reducedMotion.matches?0:performance.now()/1000;
-  for(const p of PL)if(p.cv){const d=p.cv>0?1:-1,off=((vt*p.cv)%6+6)%6;for(let x=p.x+5+off;x<p.x+p.w-6;x+=6){const ix=Math.round(x);box('#ffd23f',ix,p.y+1,1,1);box('#ffd23f',ix+d,p.y+2,1,1);box('#ffd23f',ix,p.y+3,1,1)}}
+  if(!WD.island)for(const p of PL)if(p.cv){const d=p.cv>0?1:-1,off=((vt*p.cv)%6+6)%6;for(let x=p.x+5+off;x<p.x+p.w-6;x+=6){const ix=Math.round(x);box('#ffd23f',ix,p.y+1,1,1);box('#ffd23f',ix+d,p.y+2,1,1);box('#ffd23f',ix,p.y+3,1,1)}}
   if(WD.id==='nieve')for(let i=0;i<40;i++){const x=((i*71+vt*(10+i%5*4))%330)-5,y=((i*37+vt*(16+i%4*5))%175);box(i%6?'#ffffff':'#e3f2ff',Math.round(x),Math.round(y),i%7?1:2,i%7?1:2)}}
 const arcadeSprites=new Map(),arcadePreviews=new Map();
 function arcadeSprite(id){
@@ -1804,7 +1807,7 @@ function applyW(w,now){if(!w||typeof w!=='object')return;const prev=G.ph,ph=['lo
   G.car=Array.isArray(w.c)?{id:num(w.c[0]),x:num(w.c[1]),y:num(w.c[2])}:null;
   G.gd=Array.isArray(w.g)?{id:num(w.g[0]),x:num(w.g[1]),y:num(w.g[2]),u:num(w.g[3])}:null;
   G.hz=(Array.isArray(w.h)?w.h:[]).slice(0,80).filter(Array.isArray).map(a=>({id:num(a[0]),k:num(a[1]),t0:num(a[2]),a:num(a[3]),b:num(a[4]),c:num(a[5]),d:num(a[6])}))
-    .filter(h=>Number.isInteger(h.k)&&h.k>=0&&h.k<=19&&(h.k!==0||h.b>0)&&(h.k!==4||(h.c>.5&&h.d>0))&&(![5,8,10].includes(h.k)||h.c>2)
+    .filter(h=>Number.isInteger(h.k)&&h.k>=20?PCIslands.valid(h,WD):Number.isInteger(h.k)&&h.k>=0&&h.k<=19&&(h.k!==0||h.b>0)&&(h.k!==4||(h.c>.5&&h.d>0))&&(![5,8,10].includes(h.k)||h.c>2)
       &&(h.k!==10||(h.b===0&&h.a>=0&&h.a<=GY)||(h.b===1&&h.a>=AL+5&&h.a<=AR-5))
       &&(h.k<11||h.k>13||(WD.id==='fabrica'&&h.a>=AL+31&&h.a<=AR-31))
       &&(h.k!==12||(h.b>=30&&h.b<=GY))&&(h.k!==13||(h.b>=45&&h.b<=GY-5&&Math.abs(h.d)===1))
