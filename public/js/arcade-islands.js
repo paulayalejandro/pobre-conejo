@@ -35,7 +35,8 @@ const TRAMP=[1,3,5]; // Setas: plataformas trampolín
 const SHIELD=[0,8],BOOST=[2,6],JELLY=[0,5,6];
 const DRAFTS=[111,203]; // Cielo: corrientes ascendentes
 const list=data.map(([id,name,tag,desc,colors],i)=>{
- const pl=[{x:AL,y:GY,w:AR-AL,g:1},...Array.from({length:9},(_,j)=>{
+ const ledges=id==='abismo'?0:9;
+ const pl=[{x:AL,y:GY,w:AR-AL,g:1},...Array.from({length:ledges},(_,j)=>{
   const row=floor(j/3),col=j%3;
   return {x:38+col*94+round(10*sin(i*7+j)),y:118-row*35,w:44+(i+j)%3*4,j}
  })];
