@@ -128,6 +128,12 @@ test('en Cielo cada nube responde a la primera pisada y vuelve a admitir saltos'
   assert.equal(c[1], 8);
 });
 
+test('Abismo solo conserva el fondo marino como límite de movimiento', () => {
+  const { pl } = PCIslands.list.find(w => w.id === 'abismo');
+  assert.equal(pl.length, 1);
+  assert.ok(pl[0].g);
+});
+
 test('Abismo permite nadar en ambas direcciones y respirar bajo el agua', () => {
   const w = PCIslands.list[1], a = PCIslands.airPocket(5);
   const b = { x: 35, y: 120, vy: 0, air: 2, inv: 0 };
