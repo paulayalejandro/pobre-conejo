@@ -165,3 +165,77 @@ test('en Conejos encadenados la cuerda tira del invitado como en el anfitrión',
     assert.ok(pred.pos.y < 150, `la cuerda sube al puesto ${me}: ${pred.pos.y}`);
   }
 });
+
+test('El reflejo exige llegar juntos y permite completar los tres saltos con los controles normales', () => {
+  const run = create('reflejo',[0]), s = run.state, p = s.ps[0];
+  s.intro = 0;
+  for (let k=0; k<200 && !s.done; k++) {
+    const dx = [54,112,68][s.progress] - p.x;
+    const jump = p.on && p.twin.on && k%4===0;
+    run.step(1/60, [(Math.abs(dx)<3 ? 0 : dx<0 ? 1 : 2) + (jump ? 4 : 0)], [0]);
+  }
+  assert.ok(s.win && s.progress===3);
+});
+
+test('Ecos mantiene las rutas anteriores al grabar una vuelta nueva', () => {
+  const run = create('ecos',[0]), s = run.state, p = s.ps[0];
+  s.intro = 0;
+  p.inv = 99;
+  for (let k=0; k<31*60; k++) {
+    p.x = [50,154,230][Math.floor(k/900)];
+    run.step(1/60, [0], [0]);
+  }
+  const shadows = run.frame().objects.filter(o=>o[0]==='shadow');
+  assert.deepEqual(Array.from(shadows,o=>o[1]), [50,154]);
+});
+
+test('pisar al ladrón deja botín recuperable sin tocar su banco', () => {
+  const run = create('ladron',[0,1]), s = run.state, [p,q] = s.ps;
+  s.intro = 0;
+  s.items = Array.from({length:6},()=>[50,40,9]);
+  Object.assign(p,{x:160,y:140,vy:100,on:0});
+  Object.assign(q,{x:160,y:152,inv:0,bag:6,bank:4});
+  run.step(1/60,[0,0],[0,1]);
+  assert.equal(q.bag,3);
+  assert.equal(q.bank,4);
+  assert.equal(s.drops[0].v,3);
+});
+
+test('El eclipse abre un puente en la dimensión opuesta al sello', () => {
+  const run = create('eclipse',[0]), s = run.state;
+  const n = s.floors.length;
+  s.intro = 0;
+  Object.assign(s.ps[0],{x:58,y:117,dim:0});
+  run.step(1/60,[0],[0]);
+  assert.equal(s.seals.length,3);
+  assert.equal(s.floors.length,n+1);
+  assert.equal(s.floors[n].dim,1);
+});
+
+test('el resultado de la corona resuelve los empates con la precisión del marcador', () => {
+  const run = create('rey',[0,1]), s = run.state;
+  s.intro = 0;
+  s.limit = .01;
+  s.ps[0].score = 2.95;
+  s.ps[1].score = 2.99;
+  run.step(1/60,[0,0],[0,1]);
+  assert.deepEqual(Array.from(run.frame().wins).slice(0,2),[1,1]);
+});
+
+test('Conejos encadenados permite alcanzar juntos los 16 peldaños sin perder pie al subir la cámara', () => {
+  const run = create('cadena',[0,1]), s = run.state;
+  s.intro = 0;
+  let level = 1;
+  for (let k=0; k<1800 && !s.done; k++) {
+    const f = s.floors[level];
+    const input = s.ps.map(p=>{
+      const dx = f.x+43-p.x;
+      const jump = p.on && p.y>f.y+10 && Math.abs(dx)<82 && k%3===0;
+      return (Math.abs(dx)<3 ? 0 : dx<0 ? 1 : 2) + (jump ? 4 : 0);
+    });
+    run.step(1/60,input,[0,1]);
+    if (s.progress>=level && level<16) level++;
+  }
+  assert.equal(s.progress,16);
+  assert.ok(s.win);
+});

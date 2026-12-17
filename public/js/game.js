@@ -198,7 +198,7 @@ for(const b of document.querySelectorAll('.pad button')){const k=b.dataset.k,on=
 /* ---------- state ---------- */
 // mode: 0 alive · 1 hit (flying off screen) · 2 inside the rescue bubble
 const G={ph:'menu',kind:'solo',gt:0,q:0,cn:0,cp:0,fl:[0,0],banked:[0,0],reward:[],car:null,gd:null,ng:0,nt:0,hz:[],lv:0,sc:[0,0],id:1,net:0,endAt:0};
-let islandEvents=[],challenge=null,board=null,rounds=5,eggTeams=false;
+let clouds=[-10,-10,-10],islandEvents=[],challenge=null,board=null,rounds=5,eggTeams=false;
 const PRED=PCParty.predictor();
 // A guest draws the minigame a little in the past (view), sliding between the two host frames around that moment, so
 // frames that arrive unevenly don't make the world stutter. The delay follows the measured variation of arrival times.
@@ -282,7 +282,7 @@ function drawTrial(){
     if(scale!==1){cx.translate(b.x,b.y);cx.scale(scale,scale);cx.translate(-b.x,-b.y)}
     drawB(b);cx.restore();
     if(G.net)drawPlayerTag(b,b.x,Math.max(16,b.y-28))
-  },own?{x:own.x,y:own.y}:null)
+  },own?{x:own.x,y:own.y}:null,!G.net&&multiplayer(),reducedMotion.matches)
 }
 let NET=null,shake=0,parts=[],pops=[];
 const myName=()=>(NET&&NET.nm)||cleanName(store.get('pc-name',''))||'Conejo';
@@ -296,7 +296,7 @@ const emptyScores=()=>B.map(()=>0);
 function resetB(b,inv=1.2){
   const group=B.filter(present),n=group.length;
   const x=n===1?160:n===2?(b.i?230:90):58+204*group.indexOf(b)/(n-1);
-  Object.assign(b,{trail:[],x,y:GY,vx:0,vy:0,f:x>160?-1:1,on:1,mode:0,rm:0,dt:0,inv,co:0,jb:0,drop:0,st:0,tx:null,buf:[],saveT:0,air:12,low:0,spring:false,plat:0});
+  Object.assign(b,{trail:[],x,y:GY,vx:0,vy:0,f:x>160?-1:1,on:1,mode:0,rm:0,dt:0,inv,co:0,jb:0,drop:0,st:0,tx:null,buf:[],saveT:0,air:15,sw:false,pull:0,boost:0,shieldAt:0,sink:0,low:0,spring:false,plat:0});
   if(inv===3&&towerOn())twPlace(b)
 }
 const auth=()=>!G.net||NET.role==='h';
@@ -397,7 +397,7 @@ const hzWarnAt=h=>h.k>=20?PCIslands.warnAt(h):h.k===0?[h.a,4]:h.k===1?perim(h.a)
   h.k===14?[h.a-h.d*18,GY-8]:h.k===15||h.k===17?[h.a,h.b]:h.k===16?[160-h.d*118,36]:
   h.k===18?[h.d>0?AL+12:AR-12,h.b]:h.k===19?[160+(PHASE_STOPS[h.c][0]-160)*h.d,PHASE_STOPS[h.c][1]]:[AL+12,h.a];
 function horizontalPush(b){
-  let push=WD.island?PCIslands.push(WD,b,G.gt):0;
+  let push=WD.island?PCIslands.push(WD,b,G.gt,G.hz):0;
   for(const h of G.hz){
     if(h.k!==8&&h.k!==17)continue;
     const s=hzPos(h,G.gt);
@@ -548,7 +548,7 @@ function doContinue(payer){if(G.ph!=='over')return;const cost=contCost(G.cn);
   if(towerOn()){TW.s.hazards=TW.s.hazards.filter(h=>h.k==='spikes');TW.s.wallY=Math.max(TW.s.wallY,TW.cam+H+60)}
   for(const b of B)if(present(b))resetB(b,3);
   pops.push({x:160,y:(towerOn()?TW.cam:0)+90,s:'+',t:1});sfx('rev');PCMusic.cont(ac(),musOn);show(null)}
-function restart(){discardDeparted();loadArcadeSkins();G.q++;G.cn=0;G.cp=0;G.banked=emptyScores();G.reward=[];G.ph='play';G.gt=0;G.hz=[];G.lv=0;G.sc=emptyScores();G.nt=WD.island?3:1;G.ng=rand(10,16);G.gd=null;G.endAt=0;parts=[];pops=[];
+function restart(){clouds=[-10,-10,-10];discardDeparted();loadArcadeSkins();G.q++;G.cn=0;G.cp=0;G.banked=emptyScores();G.reward=[];G.ph='play';G.gt=0;G.hz=[];G.lv=0;G.sc=emptyScores();G.nt=WD.island?3:1;G.ng=rand(10,16);G.gd=null;G.endAt=0;parts=[];pops=[];
   TW=null;if(WD.vertical)twStart(Math.floor(Math.random()*2147483646)+1);
   for(const b of B)if(b.act)resetB(b);
   board=challenge=null;
@@ -594,20 +594,27 @@ function stepB(b,dt){if(towerOn()){twStepB(b,dt);return}
     b.bvx=clamp(b.bvx+(R-L)*100*dt,-42,42);b.bvy=clamp(b.bvy+(D-U)*100*dt,-42,42);b.x+=b.bvx*dt;b.y+=b.bvy*dt;b.an+=dt;
     if(b.x<AL+12){b.x=AL+12;b.bvx=Math.abs(b.bvx)}if(b.x>AR-12){b.x=AR-12;b.bvx=-Math.abs(b.bvx)}if(b.y<20){b.y=20;b.bvy=Math.abs(b.bvy)}if(b.y>GY-6){b.y=GY-6;b.bvy=-Math.abs(b.bvy)}
     if(B.some(o=>touchesBubble(o,b)))freeB(b);return}
-  b.inv=Math.max(0,b.inv-dt);const D=moveB(b,dt);
+  b.inv=Math.max(0,b.inv-dt);
+  const swimming=WD.id==='abismo'||WD.id==='vacio'&&PCIslands.gravity(G.gt).index!==0;
+  const D=moveB(b,dt,false,swimming?{l:down(b.set,'l'),r:down(b.set,'r'),j:false,d:down(b.set,'d')}:null);
   if(WD.island){
-    b.steer=Number(down(b.set,'r'))-Number(down(b.set,'l'));
-    PCIslands.drift(WD,b,G.gt,dt,down(b.set,'j'),D,islandEvents);
+    PCIslands.drift(WD,b,G.gt,dt,down(b.set,'j'),D,islandEvents,G.hz);
     if(b.vy>=0)b.spring=false
   }
   if(D&&b.on&&platOf(b)>0){b.drop=.2;b.on=0}b.drop-=dt;
   const P=phys(),pi=b.on?platOf(b):-1,push=(pi>=0&&PL[pi].cv||0)+horizontalPush(b);
-  b.vy=Math.min(b.vy+P.g*dt,P.fall);const py=b.y;b.x=clamp(b.x+(b.vx+push)*dt,AL+5,AR-5);b.y+=b.vy*dt;b.on=0;
-  if(b.vy>=0)for(const p of PL){if(!p.g&&(b.drop>0||WD.island&&!PCIslands.active(WD.theme,p.j,G.gt)))continue;if(b.x+4>p.x&&b.x-4<p.x+p.w&&py<=p.y+.01&&b.y>=p.y){b.y=p.y;b.vy=0;b.on=1;if(WD.island)PCIslands.land(WD.theme,p,b,D);break}}
+  b.vy=Math.min(b.vy+P.g*dt,P.fall);const py=b.y;b.x=clamp(b.x+(b.vx+push)*dt,AL+5,AR-5);b.y+=(b.vy+(b.pull||0))*dt;b.on=0;
+  if(b.vy>=0)for(const p of PL){if(!p.g&&(b.drop>0||WD.island&&!PCIslands.active(WD.theme,p.j,G.gt,clouds)))continue;if(b.x+4>p.x&&b.x-4<p.x+p.w&&py<=p.y+.01&&b.y>=p.y){b.y=p.y;b.vy=0;b.on=1;if(WD.island)PCIslands.land(WD.theme,p,b,D,G.gt,clouds);break}}
   if(b.y>GY){b.y=GY;b.vy=0;b.on=1}if(b.y<14){b.y=14;if(b.vy<0)b.vy=0}
   animateB(b,dt);
   if(WD.island&&b.inv<=0&&(b.air<=0||islandEvents.some(h=>PCIslands.touch(b,h)))){b.air=12;die(b);return}
-  if(b.inv<=0)for(const h of G.hz)if(hits(b,h,hzPos(h,G.gt))){die(b);return}
+  let sinking=false;
+  if(b.inv<=0)for(const h of G.hz)if(hits(b,h,hzPos(h,G.gt))){
+    if(h.k===34){sinking=true;continue}
+    die(b);return
+  }
+  b.sink=sinking?(b.sink||0)+dt:0;
+  if(b.sink>.65){die(b);return}
   const guest=G.net&&NET.role==='g';
   if(G.car&&!(guest&&NET.cl[0]===G.car.id)&&Math.hypot(b.x-G.car.x,b.y-6-G.car.y)<10){burst(G.car.x,G.car.y,'#f28c28',8);sfx('car');
     if(guest){NET.cl[0]=G.car.id;claimScore(1);pops.push({x:G.car.x,y:G.car.y-6,s:'+1',t:.9})}else{award(b.i,1,G.car.x,G.car.y-6);spawnCarrot()}}
@@ -800,7 +807,12 @@ function tick(dt,now){
     const pg=G.gt;if(auth())G.gt+=dt;else stepGuestClock(dt,now);
     for(const h of G.hz)if(h.k!==0&&h.k!==9&&h.k!==WD.faller&&pg<h.t0+1&&G.gt>=h.t0&&Math.floor((G.gt-h.t0)*3)!==Math.floor((pg-h.t0)*3))sfx('warn');
     if(WD.mini){trialStep(dt,now);return}
-    if(WD.island)islandEvents=PCIslands.prep(WD,G.gt);
+    if(WD.island){
+      islandEvents=PCIslands.prep(WD,G.gt);
+      if(WD.id==='neon'&&musOn&&Math.floor(pg*2)!==Math.floor(G.gt*2)){
+        const note=Math.floor(G.gt*2)%8===0?660:330;tone('triangle',note,note*.5,.07,.045)
+      }
+    }
     if(towerOn())twTick(dt,now);
     for(const b of B){if(!present(b))continue;if(b.loc)stepB(b,dt);else stepRemoteB(b,dt,now)}
     // Each rescue has its own recipient, even when two bubbles overlap.
@@ -1201,12 +1213,20 @@ function draw(){
   const sc=sceneOf(WD);drawSprite(sc.bk,0,0);
   if(playing)for(const h of G.hz)drawHz(h,0);
   drawSprite(sc.fg,0,0);drawWorldFx();
-  if(playing&&WD.island)PCIslands.paint(cx,WD,G.gt,islandEvents,B[G.net?NET.me:0],reducedMotion.matches);
+  if(playing&&WD.island)PCIslands.paint(cx,WD,G.gt,islandEvents,WD.id==='abismo'?B.filter(b=>b.loc&&present(b)):[],reducedMotion.matches,clouds);
   if(playing){const bob=Math.round(Math.sin(G.gt*5));
     if(G.car&&!(G.net&&NET.role==='g'&&NET.cl[0]===G.car.id))drawSprite(CAR,Math.round(G.car.x)-7,Math.round(G.car.y)-8+bob);
     if(G.gd&&!(G.net&&NET.role==='g'&&NET.cl[1]===G.gd.id)&&(G.gd.u-G.gt>1.2||blink(G.gt,8))){drawSprite(GOLD,Math.round(G.gd.x)-7,Math.round(G.gd.y)-8+bob);if(blink(G.gt,3)){cx.fillStyle='#fff';cx.fillRect(Math.round(G.gd.x)+5,Math.round(G.gd.y)-8,1,3);cx.fillRect(Math.round(G.gd.x)+4,Math.round(G.gd.y)-7,3,1)}}
     for(const h of G.hz)drawHz(h,1);
     if(G.net)drawOnlinePlayers();else for(const b of B)drawB(b);
+    if(WD.id==='mansion'&&PCIslands.dark(G.gt)===1){
+      const alive=B.filter(b=>present(b)&&b.mode!==1),locals=alive.filter(b=>b.loc);
+      PCIslands.lights(cx,(locals.length?locals:alive).map(b=>[b.x,b.y-6,78]))
+    }
+    for(const b of B)if(present(b)&&!b.mode){
+      if(b.sink){box('#20132a',b.x-9,b.y-24,18,4);box('#ffb251',b.x-8,b.y-23,16*(1-Math.min(1,b.sink/.65)),2)}
+      if(b.boost>0)for(let k=1;k<4;k++)box('#8efa73',b.x-b.f*(6+k*3),b.y-2*k,3,1)
+    }
     for(const h of G.hz)drawHz(h,2)
   }
   drawEffects();
@@ -1268,10 +1288,11 @@ function arcadeRewards(){
       <span class="wallet-earned">+${earned.toLocaleString('es-ES')} en esta ronda</span>
     </div>`).join('');
 }
-const menuRecord=mode=>{const w=pickedWorld();return esc(store.get(recKey(mode,w),0))+(w.vertical?' plantas':'')};
+const miniScore=(w,value)=>w.id==='cristal'?(num(+value)/10).toFixed(1)+' s':esc(value)+' '+({ola:'m',pintura:'%',rey:'s'}[w.id]||'pts');
+const menuRecord=mode=>{const w=pickedWorld(),v=store.get(recKey(mode,w),0);return w.mini?miniScore(w,v):esc(v)+(w.vertical?' plantas':'')};
 const thumbs={};
 function worldThumb(w){if(!thumbs[w.id]){const c=mk(W,H),g=c.getContext('2d'),sc=sceneOf(w);g.drawImage(sc.bk,0,0);g.drawImage(sc.fg,0,0);
-  if(w.island)PCIslands.paint(g,w,3,PCIslands.prep(w,3),null,true);
+  if(w.island)PCIslands.paint(g,w,3,PCIslands.prep(w,3),[],true);
   if(w.mini)PCParty.cover(w,g);
   thumbs[w.id]=c.toDataURL()}return thumbs[w.id]}
 const shelves=['Clásicos','Aventura','Fantasía','Rivales','Desafíos','En equipo','Ingenio','Fiesta'];
@@ -1545,7 +1566,7 @@ const screens={
       h=team?esc(board.summary):ranked.length<2?WD.name:top===board.totals[ranked[1].i]?'¡Empate!':'¡Gana '+esc(first.nm)+'!';
       if(WD.id==='huevo'&&ranked.length===4&&board.duos&&board.totals[0]!==board.totals[1])
         h=board.totals[0]>board.totals[1]?'¡Ganan P1 y P3!':'¡Ganan P2 y P4!';
-      p='<div class="podium">'+ranked.map((b,j)=>`<div><b style="color:${COL[b.i].c}">${team?'':(j+1)+' · '}P${b.i+1} ${esc(b.nm)}</b> · ${board.totals[b.i]} ${WD.id==='ola'?'m':WD.id==='pintura'?'%':'pts'}${WD.id==='fiesta'?medals(b):''}</div>`).join('')+'</div><p>Récord '+bestShown()+' · Hasta 50 zanahorias por partida</p>'
+      p='<div class="podium">'+ranked.map((b,j)=>`<div><b style="color:${COL[b.i].c}">${team?'':(j+1)+' · '}P${b.i+1} ${esc(b.nm)}</b> · ${miniScore(WD,board.totals[b.i])}${WD.id==='fiesta'?medals(b):''}</div>`).join('')+'</div><p>Récord '+miniScore(WD,bestShown())+' · Hasta 50 zanahorias por partida</p>'
     }else if(towerOn()){
       if(!two){h=G.rec?'¡Nuevo récord de altura!':'¡Te pilló el Barón Topo!';p=`<div class="big">Planta ${G.fl[0]}</div><p>${car(G.sc[0])} en ${tm} · récord: ${fl(store.get(bestKey(),0))}</p>`}
       else{
@@ -1717,11 +1738,19 @@ function leaveNet(){if(NET&&NET.nr){try{NET.nr.leave().catch(()=>{})}catch{}}NET
 function packB(b,now){
   const moving=G.ph==='play'&&b.mode===0;
   const vx=moving?b.vx+(b.on?(PL[platOf(b)]?.cv||0):0)+horizontalPush(b):b.mode===2?b.bvx:0;
-  return [r1(b.x),r1(b.y),b.f,b.st,b.mode,b.inv>0?1:0,b.skin||0,r1(vx),r1(b.mode===2?b.bvy:b.vy),Math.round(now%1e5*1000)/1000];
+  return [r1(b.x),r1(b.y),b.f,b.st,b.mode,b.inv>0?1:0,b.skin||0,r1(vx),r1(b.mode===2?b.bvy:b.vy),Math.round(now%1e5*1000)/1000,
+    ...(WD.id==='cielo'?[clouds.map(r2)]:[])];
 }
 // The other bunny is drawn from a small buffer of its recent positions, slightly in the past, so uneven message arrival
 // (normal on the internet) still gives smooth movement. Samples carry the sender's clock (index 9); the delay adapts to the jitter.
 function applyB(b,a,now,snap=false){if(!Array.isArray(a))return;const tw=towerOn(),x=clamp(num(a[0]),0,320),y=tw?clamp(num(a[1]),-1e7,1e7):clamp(num(a[1]),-40,260),m0=clamp(num(a[4])|0,0,2),m=m0===2&&b.saveT&&now-b.saveT<1.5?0:m0;
+  // Los contactos de hasta tres nubes viajan en el reloj compartido. El primero fija la caída.
+  if(WD.id==='cielo'&&G.ph==='play'&&Array.isArray(a[10]))for(let j=0;j<3;j++){
+    const at=a[10][j];
+    if(!Number.isFinite(at)||at<0||at>G.gt+.2||at<G.gt-3.1)continue;
+    if(NET.role==='h')PCIslands.cloudStep(clouds,j+6,at);
+    else if(b.i===0)clouds[j]=at
+  }
   const jump=snap||b.tx===null||m!==b.rm||Math.hypot(x-b.tx,y-b.ty)>60;
   if(jump){b.x=x;b.y=y;b.buf=[]}
   b.tx=x;b.ty=y;b.sampleAt=now;b.netVx=clamp(num(a[7]),-230,230);b.netVy=clamp(num(a[8]),-500,550);
@@ -1789,7 +1818,7 @@ function applyW(w,now){if(!w||typeof w!=='object')return;const prev=G.ph,ph=['lo
   if(ph==='play'&&fresh){
     loadArcadeSkins();
     const continuing=sameRound&&cn===G.cn+1;
-    if(!sameRound){G.banked=emptyScores();G.reward=[];NET.tc=[];NET.tp=[];parts=[];pops=[]}
+    if(!sameRound){clouds=[-10,-10,-10];G.banked=emptyScores();G.reward=[];NET.tc=[];NET.tp=[];parts=[];pops=[]}
     if(continuing){
       if(w.cp===NET.me)void PCArcade.spend(0,contCost(G.cn));
       pops.push({x:160,y:(towerOn()?TW.cam:0)+90,s:'+',t:1});sfx('rev');PCMusic.cont(ac(),musOn)

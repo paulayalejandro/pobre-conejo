@@ -5,12 +5,12 @@ const {floor,round,abs,hypot,sin,cos,min,max,PI}=Math;
 const clamp=(v,a,b)=>max(a,min(v,b)),near=(a,x,y,r=13)=>hypot(a.x-x,a.y-y)<r;
 const rows=[
  // id, nombre, categoría, fondo, tiempo, modalidad, ayuda
- ['ladron','El ladrón de zanahorias',3,3,90,'duel','Salta sobre tus rivales para robar. Vuelve a tu casa de color para guardar la mochila.'],
+ ['ladron','El ladrón de zanahorias',3,3,90,'duel','Pisa a un rival para que suelte su botín. La mochila te frena. Vuelve a casa para poner las zanahorias a salvo.'],
  ['ola','¡Que viene la ola!',4,9,0,'race','Corre a la derecha y salta troncos y barrancos. Busca las balsas. Récord en metros.'],
  ['cristal','Suelo de cristal',4,1,0,'race','Las baldosas se rompen al pisarlas. Rojo rompe las vecinas y verde las regenera. Sobrevive.'],
- ['rey','El rey de la colina',3,7,90,'duel','Atrapa la corona y consérvala 45 s. Salta encima de su dueño para arrebatársela.'],
+ ['rey','El rey de la colina',3,7,90,'duel','Suma 45 s con la corona o lidera al acabar. Pisa al rey para robársela. Vigila los escalones que se hunden.'],
  ['mina','Al centro de la Tierra',4,0,0,'race','Excava con ↓. Busca gemas y fósiles, esquiva la lava y usa las raíces para subir. Huye del techo.'],
- ['huevo','El último huevo',3,4,90,'duel','Recoge madera. Usa ↓ en casa para construir y en la base rival para romper. Sin huevo no reapareces.'],
+ ['huevo','El último huevo',3,4,90,'duel','Con madera, ↓ en casa levanta muros y ↓ fuera coloca pinchos. Ataca con ↓ en la base rival. Sin huevo, la próxima caída es definitiva.'],
  ['gusano','El gusano gigante',5,3,65,'team','Atrae al gusano bajo los cristales y sal cuando tiemble la tierra. Rompe tres.'],
  ['cosecha','La gran cosecha',3,4,60,'race','En tu parcela pulsa ↓ para plantar, regar y cosechar. Espera para ganar más. Salta para espantar cuervos.'],
  ['apagon','Apagón',5,2,75,'team','Reúne las tres llaves, recarga la luz y pisa los interruptores amarillos a la vez. Toca a un amigo atrapado para rescatarlo.'],
@@ -18,11 +18,11 @@ const rows=[
  ['mutacion','Mutación',4,6,60,'race','Cada 10 s cambia tu poder y el objetivo. Sigue la consigna de arriba.'],
  ['pintura','Guerra de pintura',3,5,90,'duel','Pisa para pintar. Las caídas largas salpican. Recoge cubos y evita que la lluvia borre tu color.'],
  ['jefes','Cazajefes',5,0,0,'team','Supera las seis batallas. Activa los objetivos dorados y esquiva al jefe. Cada golpe cambia su ataque.'],
- ['reflejo','El reflejo',6,1,60,'team','Mueve a tu doble en espejo. Alcanza las dos madrigueras a la vez sin tocar las espinas.'],
- ['ecos','Ecos del pasado',6,7,0,'race','Recoge zanahorias. Cada 15 s una copia repite tus pasos. Evita las sombras.'],
+ ['reflejo','El reflejo',6,1,60,'team','Tu doble corre al revés y salta contigo. Aterrizad a la vez en las dos casas. Cada uno tiene su propio camino.'],
+ ['ecos','Ecos del pasado',6,7,0,'race','Cada 15 s un eco repite en bucle tu último recorrido. Planifica caminos distintos para recoger zanahorias.'],
  ['cadena','Conejos encadenados',6,9,80,'pair','Escalad juntos hasta la bandera. La cuerda elástica os permite levantar al compañero que cae.'],
  ['infinita','La madriguera infinita',6,2,0,'race','Cumple las órdenes antes de que se agote el tiempo. En cada sala tendrás menos segundos.'],
- ['eclipse','El eclipse',6,8,70,'team','Pulsa ↓ para cruzar de dimensión. Activa los dos sellos de cada color y toca el portal de arriba.'],
+ ['eclipse','El eclipse',6,8,70,'team','↓ alterna entre luz y sombra. Cada sello abre un puente en el otro mundo. Reúne cuatro y sube al portal.'],
  ['fiesta','Fiesta Conejil',7,5,0,'duel','Pruebas al azar sin repetir. Gana 5, 3, 2 o 1 puntos por posición. La última ronda vale el doble.']
 ];
 const list=rows.map(([id,name,group,theme,time,mode,desc],index)=>({
@@ -39,7 +39,10 @@ const PLANETS=[[69,65,21],[172,50,19],[250,111,24],[120,130,20]];
 function orbit(p,dx,dt,t,sound){
  if(p.planet>=0){
   const [x,y,r]=PLANETS[p.planet];
-  p.angle+=dx*dt*(p.planet===1?2:4);
+  // El segundo planeta es de hielo. Se conserva la velocidad angular en vx durante el contacto.
+  if(p.planet===1){
+   p.vx+=clamp(dx*118-p.vx,-210*dt,210*dt);p.angle+=p.vx*dt/29
+  }else p.angle+=dx*dt*4;
   p.x=x+(r+5)*cos(p.angle);p.y=y+(r+5)*sin(p.angle)+5;
   if(p.jump||p.planet===2&&t%10>8){
    p.vx=192*cos(p.angle);p.vy=192*sin(p.angle);p.planet=-1;p.cool=.22;sound('jump')
@@ -49,13 +52,18 @@ function orbit(p,dx,dt,t,sound){
   for(const [j,[x,y,r]] of PLANETS.entries()){
    if(j===2&&t%10>8)continue;
    const a=x-p.x,b=y-p.y+5,d=max(1,hypot(a,b));
-   if(!p.cool&&d<r+6){p.planet=j;p.angle=Math.atan2(-b,-a);break}
+   if(!p.cool&&d<r+6){
+    p.planet=j;p.angle=Math.atan2(-b,-a);
+    p.vx=p.vy=0;
+    p.x=x+(r+5)*cos(p.angle);p.y=y+(r+5)*sin(p.angle)+5;
+    return
+   }
    p.vx+=a*dt*6700/(d*d);p.vy+=b*dt*6700/(d*d)
   }
   p.x+=dt*p.vx;p.y+=dt*p.vy;
-  if(p.x<26||p.x>294)p.vx*=-1;
-  if(p.y<30||p.y>162)p.vy*=-1;
-  p.x=clamp(p.x,26,294);p.y=clamp(p.y,30,162)
+  if(p.x<26||p.x>294)p.vx*=-.85;
+  if(p.y<27||p.y>162)p.vy*=-.85;
+  p.x=clamp(p.x,26,294);p.y=clamp(p.y,27,162)
  }
 }
 // One bunny's movement for one step. The host runs it for every player; a guest runs it for its own bunny as a
@@ -74,7 +82,7 @@ function move(p,raw,dt,c){
  if(id==='mutacion'){
   p.scale=power===0?1.55:power===1?.62:1;
   if(power===6&&p.jump)p.x=clamp(p.x+58*p.face,30,290);
-  if(power===7)c.emit('shadow',p.x-p.face*28,p.y,0,0,5,p.i+1)
+  if(power===7)c.emit('mirror',p.x-p.face*28,p.y,0,0,p.i,p.i+1)
  }
  const speed=c.ghost?p.top||118:id==='ladron'?max(65,126-p.bag*6):id==='rey'&&p.i===c.owner?max(68,118-p.score):id==='ola'?151:118;
  p.top=speed;
@@ -96,7 +104,8 @@ function move(p,raw,dt,c){
  if(p.vy>=0)for(const f of floors){
   if(f.off||p.x+3<f.x||p.x-3>f.x+f.width||before>f.y+2||p.y<f.y)continue;
   if(id==='eclipse'&&f.dim>=0&&p.dim!==f.dim)continue;
-  if(id==='mina'&&key&8&&!p.cool){
+  if(id==='mutacion'&&power===2&&(key&8)&&f.y<152)continue;
+  if(id==='mina'&&(p.action||key&8)&&!p.cool){
    f.off=true;p.cool=.18;c.sound('crack');
    if(f.c===0)c.hurt(p);
    else if(f.c===2)p.vy=-238;
@@ -106,9 +115,9 @@ function move(p,raw,dt,c){
    }
    break
   }
-  if(id==='cristal'&&!f.until)f.until=t+max(.18,.65-t*.008);
+  if(id==='cristal'&&!f.until)f.until=t+max(.28,.78-t*.008);
   if(!c.ghost&&id==='pintura'){
-   const splash=p.vy>310||p.paint>t;
+   const splash=p.vy>348||p.paint>t;
    f.c=p.i;
    if(splash)for(const q of floors)if(abs(q.x-f.x)<(p.paint>t?71:24)&&q.y===f.y)q.c=p.i
   }
@@ -120,7 +129,7 @@ function move(p,raw,dt,c){
  }
  if(!c.ghost&&id==='cristal')p.score=floor(t*10);
  if(id==='cadena'&&p.y>177&&!p.dead){p.y=177;p.vy=0}
- if(!c.ghost&&p.y>185)p.dead=true
+ if(!c.ghost&&p.y>175)p.dead=true
 }
 const player=(i,x,y)=>({i,x,y,vx:0,vy:0,face:1,on:false,held:0,score:0,life:3,bag:0,cool:0,inv:0,dead:false,dim:0,scale:1,angle:0,planet:-1,light:10,history:[]});
 function create(w,ids,count=5,seed=1,teams=false){
@@ -147,7 +156,10 @@ function create(w,ids,count=5,seed=1,teams=false){
    if(id==='cristal')p.y=37;
    if(id==='mina')p.y=52;
    if(id==='orbita'){p.planet=j;p.angle=-PI/2}
-   if(id==='reflejo')p.x=138-j*12;
+   if(id==='reflejo'){
+    p.x=134-j*8;
+    p.twin=player(p.i,320-p.x,152)
+   }
    if(id==='apagon')p.trapped=false;
    if(id==='cosecha'){p.plots=[0,0,0];p.growth=[0,0,0]}
   }
@@ -169,8 +181,22 @@ function create(w,ids,count=5,seed=1,teams=false){
   }
   if(id==='mina')for(let j=0;j<9;j++)digRow(52+22*j);
   if(id==='ola')for(let j=0;j<6;j++)platform(j*83+12,133,78);
-  if(id==='eclipse')s.seals=[[58,109,0],[248,74,0],[60,39,1],[252,109,1]];
-  if(id==='rey')s.owner=-1;
+  if(id==='eclipse'){
+   s.seals=[[58,109,0],[248,74,0],[60,39,1],[252,109,1]];
+   // El rellano de cada sello bajo es accesible desde el comienzo.
+   floors.slice(1).forEach((f,j)=>{f.dim=[0,-1,1,1,-1,0,1,-1,0][j]})
+  }
+  if(id==='rey'){
+   s.owner=-1;
+   for(const f of floors.slice(1))f.c=4
+  }
+  if(id==='reflejo'){
+   // Los descansillos intermedios ocupan lados distintos. Ambos conejos comparten las teclas, no la altura.
+   floors.length=1;
+   for(const [x,y,w] of [[35,117,60],[199,117,82],[81,82,60],[181,82,46],[42,47,63],[222,47,62]])platform(x,y,w,x<160?1:3)
+  }
+  if(id==='huevo')s.traps=[];
+  if(id==='ladron')s.drops=[];
   if(id==='jefes'&&party)s.boss=rand(6);
   if(id==='mutacion')s.powers=shuffle(powers.map((_,i)=>i));
   if(id==='infinita')s.orders=shuffle(orders.map((_,i)=>i));
@@ -190,11 +216,14 @@ function create(w,ids,count=5,seed=1,teams=false){
   s.ended=true;s.win=success;
   const team=['pair','team'].includes(s.game.mode);
   for(const p of s.ps){
-   if(team)p.score=success?max(1,p.score+5):p.score;
-   p.score=floor(p.score);
+   if(team&&success)p.score+=5;
+   p.score=floor(p.score)
+  }
+  // Compute places only after every player's score has been rounded.
+  for(const p of s.ps){
    const place=s.ps.filter(q=>!q.left&&q.score>p.score).length;
    if(p.left)continue;
-   if(!place&&(!team||success))wins[p.i]++;
+   if(team?success:!place)wins[p.i]++;
    totals[p.i]+=party?(team?(success?5:0):[5,3,2,1][place])*(n===deck.length-1?2:1):p.score
   }
   s.summary=team?(success?'¡Prueba superada!':'Reto pendiente'):s.game.name;
@@ -230,14 +259,14 @@ function create(w,ids,count=5,seed=1,teams=false){
    s.cam+=dt*speed;s.theme=[9,4,3,0][floor(s.cam/900)%4];
    for(const f of floors)f.x-=speed*dt;
    while(floors[0].x+floors[0].width<0)floors.shift();
-   const edge=floors.at(-1),end=edge.x+edge.width;
+   const edge=floors.filter(f=>!f.upper).at(-1),end=edge.x+edge.width;
    if(end<335){
     const type=rand(4);
     floors.push({x:end+10+rand(25),y:clamp(edge.y+rand(3)*22-22,89,145),width:54+rand(37),c:type===1?4:7,log:type===2});
-    if(!type)floors.push({x:end+20,y:max(52,edge.y-32),width:48,c:2})
+    if(!type)floors.push({x:end+20,y:max(52,edge.y-32),width:48,c:2,upper:true})
    }
-   for(const f of floors)if(f.log)emit('box',f.x+20,f.y-11,13,11,7);
-   emit('wave',42,0);s.message='¡Huye! '+floor(s.cam/6)+' m'
+   for(const f of floors)if(f.log)emit('log',f.x+27,f.y-6,13,11,7);
+   emit('wave',42,0,floor(t*30)%38);s.message=['Escollos','Bosque','Cañón','Volcán'][floor(s.cam/900)%4]+' · '+floor(s.cam/6)+' m'
   }
   if(id==='cristal'){
    for(const f of floors){
@@ -251,6 +280,14 @@ function create(w,ids,count=5,seed=1,teams=false){
    }
    s.message='¡No te pares!'
   }
+  if(id==='rey'){
+   const beat=floor(t/6);
+   for(const [j,f] of floors.slice(1).entries()){
+    const moving=j%3!==1&&j%2===beat%2;
+    f.off=moving&&t%6>4.7;
+    f.c=moving&&t%6>3.5?0:4
+   }
+  }
   if(id==='mina'){
    const speed=10+min(23,t*.6);
    s.cam+=speed*dt;
@@ -258,25 +295,25 @@ function create(w,ids,count=5,seed=1,teams=false){
    while(floors[0].y<0)floors.shift();
    if(floors.at(-1).y<180)digRow(floors.at(-1).y+22);
    s.theme=[0,8,3,0][floor(s.cam/350)%4];
-   emit('box',24,12,272,9,0);s.message='↓ Excava · '+floor(s.cam/4)+' m'
+   emit('ceiling',24,15);s.message=['Galerías','Geodas','Ruinas','Núcleo'][floor(s.cam/350)%4]+' · ↓ Excava · '+floor(s.cam/4)+' m'
   }
   if(id==='cadena'){
-   const shift=dt*(live().some(p=>p.y<65)?76:3);
+   const shift=min(max(0,456-s.cam),dt*(live().some(p=>p.y<65)?76:0));
    s.cam+=shift;
    for(const f of floors)f.y+=shift;
+   for(const p of live())p.y+=shift;
    const flag=floors.at(-1);emit('flag',flag.x+43,flag.y,0,0,4);
-   s.message='Subid juntos · '+min(16,floor(s.cam/32))+'/16'
+   s.message='Subid juntos · '+s.progress+'/16'
   }
   if(id==='eclipse'){
-   floors.slice(1).forEach((f,j)=>{f.dim=j%3===1?-1:(j+floor(t/6))%2;f.c=f.dim<0?8:f.dim?3:4});
-   for(const f of floors)if(f.dim>=0&&s.seals.some(([x,y])=>x>=f.x&&x<=f.x+f.width&&y===f.y-8))f.dim=-1
+   for(const f of floors.slice(1))f.c=f.dim<0?8:f.dim?3:4;
   }
   if(id==='pintura'){
    for(const f of floors)if(f.y===80){
     f.base??=f.x;f.x=f.base+9*sin(t*2)
    }
   }
-  if(id==='pintura'&&second&&floor(t)%15===0){
+  if(id==='pintura'&&second&&t<s.limit-1&&floor(t)%15===0){
    for(const f of floors)if(!rand(3))f.c=8;
   }
   if(id==='jefes'&&s.boss===2)floors.slice(1).forEach((f,j)=>{f.off=(floor(t/2)+j)%5===0});
@@ -284,7 +321,14 @@ function create(w,ids,count=5,seed=1,teams=false){
   s.power=power;s.order=order;
   const ctx={id,t,floors,power,order,boss:s.boss,owner:s.owner,cam:s.cam,ghost:false,emit,hurt,gain,
    sound:v=>{s.sound=v},jumped:p=>{jumps[p.i]++}};
-  for(const p of live())move(p,inputs[p.i]||0,dt,ctx);
+  for(const p of live()){
+   const key=inputs[p.i]||0;
+   move(p,key,dt,ctx);
+   if(p.twin){
+    const flipped=(key&~3)|((key&1)<<1)|((key&2)>>1);
+    move(p.twin,flipped,dt,{...ctx,jumped:()=>{}})
+   }
+  }
   for(const f of floors)if(!f.off&&f.y>=15&&f.y<179)emit(id==='mina'?'block':'floor',f.x,f.y,f.width,f.until?100+min(80,max(0,round((f.until-t)*100))):f.dim>=0?f.dim+1:0,f.until?9:f.c);
   objectives(t,dt,power,order,change,second);
   if(s.ended)return;
@@ -305,17 +349,28 @@ function create(w,ids,count=5,seed=1,teams=false){
   if(id==='ladron'||id==='rey'){
    const crown=id==='rey';
    if(crown){
-    s.message='Corona · 45 s';
+    s.message='Corona · '+(party?'más tiempo': '45 s')+' · pisa al rey';
     if(s.owner<0||!alive.some(p=>p.i===s.owner)){
      emit('crown',160,38);
      s.owner=alive.find(p=>near(p,160,45))?.i??-1
     }
-   }else{scatter('carrot',6,true);s.message='Regresa a tu casa para guardar'}
+   }else{
+    scatter('carrot',6,true);s.message='Pisa, recoge y vuelve a tu casa';
+    s.drops=s.drops.filter(d=>d.until>t);
+    for(const d of s.drops){
+     d.x=clamp(d.x+d.vx*dt,32,288);d.vy+=660*dt;d.y=min(146,d.y+d.vy*dt);
+     if(d.y===146)d.vx=0;
+     emit('carrot',d.x,d.y,0,0,4);if(d.v>1)label(d.x,d.y-13,d.v,4)
+    }
+   }
    for(const p of alive){
     for(const q of alive)if(q!==p&&!q.inv&&abs(q.x-p.x)<14&&q.y-p.y>4&&q.y-p.y<18&&p.vy>20){
      p.vy=-247;q.inv=1.1;s.sound='bub';
      if(crown&&s.owner===q.i)s.owner=p.i;
-     if(!crown){const v=Math.ceil(q.bag/2);p.bag+=v;q.bag-=v}
+     if(!crown&&q.bag&&s.drops.length<10){
+      const v=Math.ceil(q.bag/2);q.bag-=v;
+      s.drops.push({x:q.x,y:q.y-6,vx:q.x>160?-60:60,vy:-123,v,until:t+7,pick:t+.22})
+     }
     }
     if(crown){
      if(p.i===s.owner){
@@ -323,17 +378,22 @@ function create(w,ids,count=5,seed=1,teams=false){
       if(p.score>=45)return finish()
      }
     }else{
-     emit('home',p.home,152,0,0,p.i);
+     emit('home',p.home,152,0,0,p.i);label(p.home,126,p.bank||0,p.i);
+     const drop=s.drops.findIndex(d=>d.pick<t&&near(p,d.x,d.y));
+     if(drop>=0){p.bag+=s.drops.splice(drop,1)[0].v;s.sound='gold'}
      const j=items.findIndex(([x,y])=>near(p,x,y));
      if(j>=0){p.bag+=items.splice(j,1)[0][2]===4?3:1;s.sound='car'}
      if(near(p,p.home,152,16)&&p.bag){p.bank=(p.bank||0)+p.bag;p.bag=0;s.sound="gold"}
-     if(p.bag){emit('ball',p.x-7*p.face,p.y-5,min(9,4+p.bag),0,7,p.i+1);label(p.x+10,p.y-18,p.bag,5,p.i+1)}
-     p.score=p.bag+(p.bank||0);
+     if(p.bag){emit('pack',p.x-7*p.face,p.y-5,min(9,4+p.bag),0,7,p.i+1);label(p.x+10,p.y-18,p.bag,5,p.i+1)}
+
     }
    }
+   if(!crown)for(const p of alive)p.score=p.bag+(p.bank||0)
   }
   if(id==='huevo'){
    scatter('wood',4);s.message=s.bases.length<ps.length?'P1 + P3 contra P2 + P4 · ↓ en las bases':'↓ Construye o ataca · pisa al rival';
+   s.traps=s.traps.filter(trap=>t-trap.at<12);
+   for(const trap of s.traps)emit('spikes',trap.x,trap.y,0,0,trap.side);
    for(const b of s.bases){
     if(b.hp)emit('egg',b.x,145,0,0,b.side);
     label(b.x,120,b.hp+' + '+b.wall,b.side);
@@ -343,11 +403,21 @@ function create(w,ids,count=5,seed=1,teams=false){
     const j=items.findIndex(([x,y])=>near(p,x,y));
     if(j>=0){items.splice(j,1);p.bag++;s.sound='car'}
     label(p.x+9,p.y-14,p.bag,4,p.i+1);
+    if(p.dead)continue;
+    if(p.action&&p.bag&&p.on&&!s.bases.some(b=>near(p,b.x,152,21))&&!s.traps.some(tr=>near(p,tr.x,tr.y,22))){
+     s.traps.push({x:p.x,y:p.y,side:p.side,at:t});p.bag--;s.sound='crack'
+    }
+    const trap=s.traps.findIndex(tr=>tr.side!==p.side&&t>tr.at+.5&&!p.inv&&near(p,tr.x,tr.y,10));
+    if(trap>=0){
+     s.traps.splice(trap,1);s.sound='hit';
+     if(s.bases[p.side].hp)respawn(p);else p.dead=true;
+     continue
+    }
     for(const b of s.bases)if(p.action&&near(p,b.x,152,21)&&b.hp){
      if(b.side===p.side){if(p.bag&&b.wall<4){p.bag--;b.wall++}}
      else if(!p.cool){p.cool=.55;if(b.wall)b.wall--;else b.hp--;gain(p)}
     }
-    for(const q of alive)if(q.side!==p.side&&!q.inv&&p.vy>0&&near(p,q.x,q.y-12,10)){
+    for(const q of alive)if(!q.dead&&q.side!==p.side&&!q.inv&&p.vy>0&&near(p,q.x,q.y-12,10)){
      if(s.bases[q.side].hp)respawn(q);else q.dead=true;
      p.vy=-230;gain(p,2)
     }
@@ -363,17 +433,23 @@ function create(w,ids,count=5,seed=1,teams=false){
    if(u<1.6&&alive.length)s.worm=alive[floor(t/4)%alive.length].x;
    const x=s.worm||160;
    for(const a of s.rocks)emit('star',a,82,0,0,10);
-   if(u<2.6){emit('box',x-12,148,24,4,0);label(x,133,'!',4)}
+   if(u<2.6){
+    emit('box',x-12,148,24,4,u<1.6?4:0);label(x,133,u<1.6?'P'+((alive[floor(t/4)%alive.length]?.i??0)+1):'¡Sal!',4);
+    for(let n=0;n<5;n++)emit('ball',x+sin(n*8+t*4)*13,150-abs(sin(t*12+n))*7,1,0,7)
+   }
    else{
     const y=152-120*sin((u-2.6)*PI/1.4);
-    for(let k=0;k<6;k++)emit('monster',x,y+k*18,10+s.progress,0,9);
+    for(let k=0;k<6;k++)emit(k?'segment':'worm',x,y+k*18,10+s.progress,0,9);
     s.rocks=s.rocks.filter(a=>{
      if(abs(x-a)>17||y>82)return true;
      s.progress++;s.sound='gold';for(const p of alive)gain(p,3);return false
     });
     for(const p of alive)if(p.y>=y-8&&abs(p.x-x)<15)hurt(p)
    }
-   if(s.progress){const x=28+(t*54)%265;emit('monster',x,148,5,0,0);for(const p of alive)if(near(p,x,148,10))hurt(p)}
+   for(let k=0;k<s.progress;k++){
+    const x=28+(t*54+k*126)%265;emit('worm',x,148,5,0,0);
+    for(const p of alive)if(near(p,x,148,10))hurt(p)
+   }
    s.message='Guía al gusano · '+s.progress+'/3';if(!s.rocks.length)return finish(true)
   }
   if(id==='cosecha'){
@@ -393,27 +469,36 @@ function create(w,ids,count=5,seed=1,teams=false){
     if(danger&&p.jump)p.scared=t+3;
     const mole=37+(t*35)%250;
     if(near(p,mole,152,9))p.vy=-185;
-    if(p.slot===0)emit('monster',mole,156,5,0,7);
+    if(p===alive[0])emit('mole',mole,155,5,0,7);
+    if(near(p,mole,152,10)&&p.on)for(let k=0;k<3;k++)p.growth[k]=max(0,p.growth[k]-dt*4);
     if(danger&&!(p.scared>t)){
-     emit('monster',cx,87+(t%7-4)*16,7,0,6);
+     emit('crow',cx+19*(floor(t/7)%3-1),87+(t%7-4)*16,7,0,6);
      if(t%7>6.8)p.plots[floor(t/7)%3]=0
     }
     for(let j=0;j<3;j++){
      const x=cx+19*(j-1);
-     if(p.action&&abs(x-p.x)<10){
+     if(p.action&&p.on&&clamp(round((p.x-cx)/19)+1,0,2)===j){
       if(p.plots[j]<2){p.plots[j]++;p.growth[j]=0;s.sound='bub'}
       else if(p.growth[j]>=2){gain(p,min(6,floor(p.growth[j])));p.plots[j]=0}
      }
      if(rain&&p.plots[j]===1)p.plots[j]=2;
      if(p.plots[j]===2)p.growth[j]+=dt*(rain?2:1);
      emit('box',x-8,150,17,5,p.i);
-     if(p.plots[j])emit('crop',x,144,min(6,p.growth[j]),0,p.plots[j]===1?10:2)
+     if(p.plots[j]){
+      emit('crop',x,144,min(6,p.growth[j]),0,p.plots[j]===1?10:2);
+      label(x,115,p.plots[j]===1?'↓':p.growth[j]<2?'…':'+'+min(6,floor(p.growth[j])),p.plots[j]===1?10:4)
+     }
     }
 
    }
   }
   if(id==='apagon'){
-   s.dark=true;const x=160+110*cos(t*1.6),y=100+45*sin(t*2);
+   const loudest=alive.filter(p=>!p.trapped&&abs(p.vx)>12).sort((a,b)=>abs(b.vx)-abs(a.vx))[0];
+   const tx=loudest?.x??160+110*cos(t),ty=loudest?.y??100+45*sin(t*2);
+   s.hunter??={x:160,y:40};
+   const dist=max(1,hypot(tx-s.hunter.x,ty-s.hunter.y)),stride=min(1,(loudest?54:24)*dt/dist);
+   s.hunter.x+=(tx-s.hunter.x)*stride;s.hunter.y+=(ty-s.hunter.y)*stride;
+   const {x,y}=s.hunter;
    emit('monster',x,y,8,0,0);emit('star',160,144,0,0,10);
    for(const [x,y] of items)emit('key',x,y);
    for(const p of alive){
@@ -423,6 +508,7 @@ function create(w,ids,count=5,seed=1,teams=false){
      continue
     }
     p.light=near(p,160,152,23)?10:max(0,p.light-dt);
+    emit('star',p.x+9,p.y-13,0,0,p.light>2?4:0,p.i+1);
     if(!p.inv&&abs(p.vx)>10&&near(p,x,y)){
      if(alive.length>1)p.trapped=true;else hurt(p)
     }
@@ -434,50 +520,60 @@ function create(w,ids,count=5,seed=1,teams=false){
    if(!items.length){
     const pads=alive.length>1?[54,266]:[160];s.message='Pisad las placas amarillas';
     for(const x of pads)emit('box',x-12,148,24,5,4);
-    if(pads.every(x=>alive.some(p=>near(p,x,152,16))))return finish(true)
+    if(pads.every(x=>alive.some(p=>!p.trapped&&near(p,x,152,16))))return finish(true)
    }
   }
   if(id==='orbita'){
    const j=s.progress%4;
    s.planets.forEach(([x,y,r],k)=>{
-    if(k===2&&t%10>8)return;
+    if(k===2&&t%10>8){
+     for(let q=0;q<8;q++){const a=q*PI/4,d=25+18*(t%10-8);emit('ball',x+d*cos(a),y+d*sin(a),2,0,9)}
+     return
+    }
     emit('planet',x,y,r,0,k===2&&t%10>6?0:[3,10,9,2][k])
    });
    const [x,y,r]=s.planets[j],a=x+r+7;
    emit(s.progress<6?'star':'home',a,y,0,0,4);
-   const cx=26+(t*75)%268;emit('monster',cx,99,5,0,9);emit('ball',162,94,8,0,6);
+   const cx=26+(t*75)%268;emit('comet',cx,99,5,0,9);emit('hole',162,94,8,0,6);
    for(const p of alive){
+    if(p.planet>=0)for(let q=1;q<=3;q++)emit('ball',p.x+q*7*cos(p.angle),p.y-5+q*7*sin(p.angle),1,0,p.i,p.i+1);
     if(near(p,cx,99,9))hurt(p);
     if(near(p,162,94,32)&&p.planet<0){p.vx+=(162-p.x)*dt*18;p.vy+=(94-p.y)*dt*18;if(near(p,162,94))hurt(p)}
     if(near(p,a,y,15)){if(s.progress>=6)return finish(true);s.progress++;gain(p);break}
    }
-   s.message=s.progress<6?'Estrellas '+s.progress+'/6':'¡Al portal!'
+   s.message=t%10>6&&t%10<=8?'¡El planeta rojo va a estallar!':s.progress<6?'Estrellas '+s.progress+'/6 · ↑ Despega':'¡Al portal!'
   }
   if(id==='mutacion'||id==='ecos'){
    const mut=id==='mutacion',goal=mut?floor(t/10)%3:0;
    if(change&&mut)items.length=0;
    if(goal!==1)scatter(goal===2?'star':'carrot',4);
-   s.message=mut?powers[power]+' · '+['Recoge zanahorias','Quédate arriba','Caza estrellas'][goal]:'Evita tus ecos · '+(15-floor(t%15))+' s';
+   s.message=mut?powers[power]+(power===2?' ↓':'')+' · '+['Recoge zanahorias','Quédate arriba','Caza estrellas'][goal]:'Evita tus ecos · '+(15-floor(t%15))+' s';
    for(const p of alive){
     if(goal===1&&p.y<=51)p.score+=dt*2;
     const j=items.findIndex(([x,y])=>near(p,x,y,power===4?48:13*p.scale)||power===7&&near(p,x+p.face*28,y));
     if(j>=0){items.splice(j,1);gain(p)}
     if(!mut){
-     const idx=floor(t*12);
-     p.history[idx%1081]=[p.x,p.y];
-     for(let q=1;q<=6&&idx>=q*180;q++){
-      const old=p.history[(idx-q*180)%1081];if(!old)continue;
-      emit('shadow',...old);
+     // Cada copia conserva una vuelta entera, incluso cuando empieza a grabarse la siguiente.
+     const lap=floor(t/15),index=floor((t%15)*12);
+     if(!p.history.length||p.history.at(-1).lap!==lap){
+      p.history.push({lap,path:[]});if(p.history.length>7)p.history.shift()
+     }
+     p.history.at(-1).path[index]=[p.x,p.y];
+     for(const echo of p.history.slice(0,-1)){
+      const old=echo.path[index];if(!old)continue;
+      emit('shadow',...old,0,0,p.i);
       if(near(p,...old,10))hurt(p)
      }
     }else{
      const x=160+122*sin(t*2),y=96+50*cos(t);
-     emit('monster',x,y,6,0,0);if(power!==2&&near(p,x,y,12*p.scale)&&!p.inv){p.score=max(0,p.score-2);respawn(p)}
+     if(p===alive[0])emit('monster',x,y,6,0,0);if(power!==2&&near(p,x,y,12*p.scale)&&!p.inv){p.score=max(0,p.score-2);respawn(p)}
     }
    }
   }
   if(id==='pintura'){
-   scatter('bucket',1);s.message=t%15>=14?'¡Viene lluvia!':'Pinta el mapa · %';
+   scatter('bucket',1);
+   if(t%15>=14&&t<s.limit-1)for(let k=0;k<18;k++)emit('box',31+15*k,20+(t*141+k*39)%127,1,6,10);
+   s.message=t%15>=14&&t<s.limit-1?'¡Viene lluvia!':'Pinta el mapa · %';
    for(const p of alive){
     if(near(p,...items[0])){p.paint=t+3;items.length=0;s.sound='gold';break}
    }
@@ -486,16 +582,17 @@ function create(w,ids,count=5,seed=1,teams=false){
   if(id==='jefes'){
    const j=s.boss,h=s.progress;
    s.theme=[3,1,8,7,0,2][j];
-   s.message=t-s.clock<2?titles[j]:tasks[j]+' · '+h+'/3';
+   s.message=t-s.clock<1.6&&h===0?titles[j]:tasks[j]+' · '+h+'/3';
    const x=160+86*sin(t*(.7+h*.18)),y=46+14*sin(t*2);
    emit('boss',x,y,j,0,[9,10,3,4,7,6][j]);
    const f=floors[1+(j*4+h*5)%9],a=j===4?(h%2?34:286):f.x+24,b=j===4?151:f.y-6;
-   emit(['fire','star','planet','gear','flag','star'][j],a,b,8,0,4);
+   emit(['fire','gem','planet','gear','flag','star'][j],a,b,8,0,4);
    const period=3.6-h*.4,u=(t-s.clock)%period;
    if(j===4){
     if(u<1&&alive.length)s.aim=alive[0].x;
     const aim=s.aim||160;
-    emit('box',aim-11,u<1.6?150:60,22,u<1.6?3:95,0);
+    if(u<1.6){emit('box',aim-11,150,22,3,0);label(aim,136,'!',4)}
+    else emit('drill',aim,152);
     if(u>=1.6&&abs(aim-a)<20)s.strike=true
    }
    for(let k=0;k<=h;k++){
@@ -503,7 +600,7 @@ function create(w,ids,count=5,seed=1,teams=false){
     const px=j===0?30+(k*77+t*77)%260:j===1?52+((k*78+floor(t/2)*61)%210):j===3?160+65*cos(angle):x+29*cos(angle);
     const py=j===0?109+33*sin(angle):j===1?t%2*92:j===3?88+65*sin(angle):y+38+27*sin(angle);
     if(j===4||j===5)break;
-    emit(j===3?'gear':'monster',px,py,7,0,j===1?10:0);
+    emit(['crow','icicle','comet','gear'][j],px,py,7,0,j===1?10:0);
     for(const p of alive)if(near(p,px,py,12))hurt(p)
    }
    for(const p of alive){
@@ -521,15 +618,19 @@ function create(w,ids,count=5,seed=1,teams=false){
    }
   }
   if(id==='reflejo'){
-   s.message='Llega a las dos casas en espejo';
-   const y=[152,117,82][s.progress],x=[43,60,67][s.progress];
+   const y=[117,82,47][s.progress],x=[54,112,68][s.progress];
+   s.message='Dos casas a la vez · '+s.progress+'/3';
    emit('home',x,y,0,0,1);emit('home',320-x,y,0,0,3);
+   const spike=100+23*sin(t*2);
+   emit('spikes',spike,152,0,0,0);emit('spikes',320-spike,152,0,0,0);
    for(const p of alive){
-    emit('mirror',320-p.x,p.y,0,0,p.i,-(p.i+1));
-    const spike=100+23*sin(t*2);
-    emit('monster',spike,148,5,0,0);emit('monster',320-spike,148,5,0,0);
-    if(!p.inv&&(near(p,spike,148,10)||near(p,320-spike,148,10))){hurt(p);respawn(p)}
-    if((near(p,x,y,10)||near(p,320-x,y,10))&&p.on){gain(p,3);if(++s.progress===3)return finish(true);break}
+    const q=p.twin;emit('mirror',q.x,q.y,0,0,p.i);
+    if(!p.inv&&[p,q].some(b=>near(b,spike,152,9)||near(b,320-spike,152,9))){
+     hurt(p);respawn(p);respawn(q);p.x=138;q.x=182
+    }
+    if(p.on&&q.on&&near(p,x,y,13)&&near(q,320-x,y,13)){
+     gain(p,3);if(++s.progress===3)return finish(true);break
+    }
    }
   }
   if(id==='cadena'){
@@ -544,13 +645,14 @@ function create(w,ids,count=5,seed=1,teams=false){
     }
    }
    const flag=floors.at(-1);
-   if(alive.every(p=>p.y>=171))return finish();
-   for(const p of alive)p.score=max(p.score,floor((s.cam+152-p.y)/32));
+   if(alive.length!==ps.length)return finish();
+   for(const p of alive)if(p.on)p.score=max(p.score,min(16,round((s.cam+152-p.y)/32)));
+   s.progress=min(...alive.map(p=>p.score));
    if(alive.every(p=>p.y<=flag.y+10&&p.on))return finish(true)
   }
   if(id==='infinita'){
    const duration=max(5,12-s.stage*.45),age=t-s.clock;
-   s.message=orders[order]+' · '+Math.ceil(duration-age)+' s';
+   s.message='Sala '+(s.stage+1)+' · '+orders[order]+' · '+max(0,Math.ceil(duration-age))+' s';
    const x=s.stage%2?70:250;
    if(order===1)emit('box',x-24,148,48,5,0);
    if(order===3)emit('home',x,152,0,0,2);
@@ -558,8 +660,11 @@ function create(w,ids,count=5,seed=1,teams=false){
    if(order===5)emit('egg',x,22+125*age/duration,0,0,4);
    if(order===6)emit('ball',x,111,12,0,10);
    for(const p of alive){
-    if(order===0&&(abs(p.vx)>1||p.jump)&&age>.4)p.failed=true;
+    if(order===0&&(p.held&7||p.jump)&&age>.4)p.failed=true;
     if([!p.failed,near(p,x,152,24),p.jumps>=3,near(p,x,152),near(p,55+70*(s.stage%4),142),near(p,x,22+125*age/duration,16),near(p,x,111,16),p.y<=31][order])p.ok=true
+   }
+   for(const p of alive)if(p.failed||p.ok||order===2){
+    label(p.x,p.y-32,p.failed?'×':order===2?min(3,p.jumps||0)+'/3':order===0?'…':'✓',p.failed?0:2,p.i+1)
    }
    if(age>duration||order!==0&&alive.every(p=>p.ok)){
     for(const p of alive){if(p.ok&&!p.failed)gain(p);else p.dead=true;p.ok=p.failed=false;p.jumps=0}
@@ -570,23 +675,31 @@ function create(w,ids,count=5,seed=1,teams=false){
    s.message='↓ Cambia de dimensión · '+(4-s.seals.length)+'/4';
    for(const [x,y,d] of s.seals)emit('star',x,y,0,0,d?3:4);
    if(!s.seals.length)emit('home',160,47,0,0,2);
+   for(const dim of [0,1])emit('monster',160+110*sin(t+dim*PI),dim?117:82,6,0,dim?3:4);
    for(const p of alive){
     emit('ball',p.x,p.y-23,4,0,p.dim?3:4,p.i+1);
     const j=s.seals.findIndex(([x,y,d])=>d===p.dim&&near(p,x,y));
-    if(j>=0){s.seals.splice(j,1);gain(p,2)}
-    const x=160+110*sin(t),y=p.dim?117:82;
-    emit('monster',x,y,6,0,p.dim?3:4);if(near(p,x,y,10))hurt(p);
+    if(j>=0){
+     const [sx,sy,dim]=s.seals.splice(j,1)[0];
+     // El sello abre un puente en la dimensión contraria. La altura y la posición se publican como cualquier suelo.
+     floors.push({x:sx<160?92:185,y:sy+8,width:40,dim:1-dim,c:dim?4:3});
+     gain(p,2)
+    }
+    const x=160+110*sin(t+p.dim*PI),y=p.dim?117:82;
+    if(near(p,x,y,10))hurt(p);
     if(!s.seals.length&&near(p,160,47,17))return finish(true)
    }
   }
  }
  function frame(){
   const {ps,objects,theme,game,intro,wait,limit,t,done,message,summary}=s;
+  // Un pequeño error de posición se amplifica al despegar en dirección radial.
+  const orbiting=game.id==='orbita',position=orbiting?v=>round(v*1000)/1000:r1,velocity=orbiting?position:round;
   return {objects,theme,duos:s.bases?.length===2&&ps.length===4,index:game.index,round:n+1,count:deck.length,totals:totals.slice(),wins:wins.slice(),jumps:jumps.slice(),
    time:round(limit?max(0,limit-t):t),intro:max(0,Math.ceil(intro)),wait:max(0,Math.ceil(wait)),done,message,summary,
    tm:round(t*1000)/1000,pw:s.power??-1,od:s.order??-1,bs:s.boss,
-   players:ps.map(p=>[p.i,r1(p.x),r1(p.y),p.face,p.on?abs(p.vx)>6?1:0:2,p.dead?1:0,p.inv>0?1:0,floor(p.score),p.life,p.scale,round(p.light),
-    round(p.vx),round(p.vy),(p.on?1:0)|(p.dim?2:0)|(p.trapped?4:0)|(p.cool>0?8:0)|min(15,Math.ceil((p.buf||0)*100))<<4|(p.planet+1)<<8,round(p.top||118)])}
+   players:ps.map(p=>[p.i,position(p.x),position(p.y),p.face,p.on?abs(p.vx)>6?1:0:2,p.dead?1:0,p.inv>0?1:0,floor(p.score),p.life,p.scale,round(p.light),
+    velocity(p.vx),velocity(p.vy),(p.on?1:0)|(p.dim?2:0)|(p.trapped?4:0)|(p.cool>0?8:0)|min(15,Math.ceil((p.buf||0)*100))<<4|(p.planet+1)<<8,round(p.top||118)])}
  }
  return {step,frame,get state(){return s}}
 }
@@ -615,9 +728,9 @@ function predictor(){
  let p=null,c=null,id='',lane=null,ox=0,oy=0;const log=[];
  const none=()=>{};
  function run(raw,dt){
-  const was=floor(c.t/6);c.t+=dt;
+  c.t+=dt;
   if(id==='cristal')for(const f of c.floors)if(f.until&&c.t>=f.until){f.off=true;f.until=0}
-  if(id==='eclipse'&&floor(c.t/6)!==was)for(const f of c.floors)if(f.dim>=0)f.dim=1-f.dim;
+
   move(p,raw,dt,c);
   // Gravity well of Conejos orbitales (its damage is the host's business).
   if(id==='orbita'&&p.planet<0&&near(p,162,94,32)){p.vx+=(162-p.x)*dt*18;p.vy+=(94-p.y)*dt*18}
@@ -698,7 +811,37 @@ function sprite(g,[k,x,y,a,b,i]){
  case 'floor':R(ink,-1,0,a+2,8);R(color,0,0,a,5);R('#ffffff80',0,0,a,2);R('#00000044',2,4,a-4,2);break;
  case 'block':R(ink,0,0,a,22);R(color,1,1,a-2,20);R('#ffffff55',1,1,a-2,2);R('#26133455',7,8,7,3);R('#26133455',16,14,5,4);if(i===4||i===5)star(g,x+11,y+10,cream);break;
  case 'box':R(ink,-1,-1,a+2,b+2);R(color,0,0,a,b);R('#ffffff77',1,0,a-2,2);break;
- case 'wave':for(let j=0;j<175;j+=9){D('#357ed0',-28,j,26);D('#78eaff',-12,j,12);D(cream,-4,j,5)}break;
+ case 'wave':
+  for(let j=0;j<175;j+=9){const v=round(2*sin(j*.26+a/6));D('#357ed0',-28,j,26);D('#78eaff',-12+v,j,12);D(cream,-4+v,j,5)}
+  break;
+ case 'log':
+  R(ink,-8,-6,16,12);R('#965030',-7,-5,14,10);R('#d38c48',-7,-4,12,2);
+  D(ink,6,0,6);D('#ffd686',6,0,5);D('#945535',6,0,3);D('#ffc978',6,0,1);break;
+ case 'ceiling':
+  R(ink,0,0,272,4);for(let n=0;n<272;n+=8)for(let m=0;m<4;m++)R('#bd6150',n+m,m+3,8-2*m,2);break;
+ case 'pack':
+  R(ink,-r,-r,r*2,r*2);R('#a76235',1-r,1-r,r*2-2,r*2-2);R(gold,-r,-r+1,2*r,2);R(cream,-1,-1,2,3);break;
+ case 'spikes':
+  R(ink,-8,-2,16,3);for(let k=-6;k<=6;k+=6)for(let n=0;n<3;n++)R(color,k-n,-9+n*3,1+2*n,3);break;
+ case 'worm':case 'segment':
+  D(ink,0,0,r+1);D('#c34b34',0,0,r);R('#ffac50',-r+1,-2,2*r-2,3);
+  if(k==='worm'){
+   D(ink,0,0,max(2,r-2));D('#8e2243',0,0,max(1,r-4));
+   for(let j=0;j<8;j++)D(cream,(r-2)*cos(j*PI/4),(r-2)*sin(j*PI/4),1)
+  }break;
+ case 'crow':
+  D(ink,0,0,6);R('#53456e',-12,-6,8,5);R('#53456e',4,-6,8,5);
+  R(cream,-4,-2,3,2);R(cream,2,-2,3,2);R(gold,-2,1,5,2);break;
+ case 'mole':
+  D(ink,0,0,7);D('#844535',0,0,6);R(cream,-4,-3,8,3);R(ink,-1,-3,2,3);D('#ff929e',0,1,2);break;
+ case 'gem':case 'icicle':
+  for(let n=-7;n<=7;n++){const w=k==='icicle'?floor((7-n)/3):5-floor(abs(n)*.65);R('#74e4ff',-w,n,2*w+1,1);R(cream,-w,n,1,1)}break;
+ case 'drill':
+  R(ink,-11,-92,22,80);for(let n=0;n<8;n++)R('#ad91b8',-9,-91+n*10,18,6);
+  for(let n=0;n<11;n++)R(n%2?gold:'#f2713d',n-11,-12+n,22-2*n,2);break;
+ case 'comet':
+  for(let n=0;n<13;n+=3)D('#ff6e2d',n-13,0,1+floor(n/3));D(gold,0,0,r);D(cream,1,0,r-2);break;
+ case 'hole':D('#b48cff',0,0,10);D('#0c0921',0,0,9);R('#b48cff',-14,0,28,1);break;
  case 'line':line(g,color,x,y,a,b,2);break;
  case 'crown':R(ink,-10,-6,20,11);R(gold,-8,0,16,4);for(let j=-1;j<2;j++)R(gold,j*6-2,-4,4,6);R(colors[0],-1,0,2,2);break;
  case 'egg':D(color,0,0,8);D(cream,0,-2,6);R(color,-2,-4,4,4);break;
@@ -707,14 +850,22 @@ function sprite(g,[k,x,y,a,b,i]){
  case 'flag':R(cream,0,-30,2,30);R(color,2,-30,14,10);break;
  case 'wood':R(ink,-7,-4,14,8);R('#d59053',-6,-3,12,6);R(cream,-5,-3,2,6);break;
  case 'key':D(gold,0,-5,5);D(ink,0,-5,2);R(gold,-1,0,3,7);R(gold,0,4,5,3);break;
- case 'crop':R(color,-2,-4-a,4,10+a);R(color,-5,-3-a,10,3);if(a>=2)D(colors[9],0,1,r);break;
+ case 'crop':
+  if(a<2){R(color,-2,-4,4,10);R(color,-5,-3,10,3)}
+  else{
+   for(let n=0;n<=r;n++)R(colors[9],-n,5-3*n,1+2*n,3);
+   R('#72ec79',-2,-3*r,5,6);R('#a1fc85',-6,-3*r+1,13,2);R(gold,1-r,7-3*r,2,4)
+  }break;
  case 'carrot':R(ink,-5,-6,10,10);R(color,-4,-5,8,7);R(color,-2,2,4,3);R('#9af343',-2,-9,4,4);R(cream,-3,-4,4,2);break;
  case 'bucket':R(cream,-6,-7,12,13);for(let j=0;j<4;j++)R(colors[j],-6+j*3,-5,3,9);break;
  case 'planet':D(ink,0,0,r+1);D(color,0,0,r);D('#00000035',0,3,max(1,r-4));D('#ffffff66',-r*.4,-r*.4,floor(r/4));break;
- case 'gear':case 'ball':D(ink,0,0,r+1);D(color,0,0,r);D(cream,-2,-2,1);break;
+ case 'gear':
+  for(let j=0;j<8;j++)D(color,r*sin(j*PI/4),r*cos(j*PI/4),2);
+  D(color,0,0,r);D(ink,0,0,3);break;
+ case 'ball':D(ink,0,0,r+1);D(color,0,0,r);D(cream,-2,-2,1);break;
  case 'star':for(let j=0;j<7;j++){R(color,-j,6-j,2*j+1,1);R(color,-j,j-6,2*j+1,1)}star(g,x,y,cream);break;
  case 'shadow':case 'mirror':
-  g.save();g.globalAlpha=.76;R(k==='mirror'?colors[10]:ink,-7,-13,14,13);
+  g.save();g.globalAlpha=.76;R(k==='mirror'?colors[10]:ink,-7,-13,14,13);R(color,-6,-3,12,2);
   for(const d of [-5,2]){R(k==='mirror'?colors[10]:ink,d,-20,4,9);R('#ff6882',d,-10,3,3)}g.restore();break;
  case 'boss':
   if(a===5)for(const d of [-16,6])R(ink,d,-36,10,26);
@@ -729,17 +880,55 @@ function sprite(g,[k,x,y,a,b,i]){
  case 'monster':D(ink,0,0,r+1);D(color,0,0,r);R(cream,-4,-3,3,4);R(cream,2,-3,3,4);R(ink,-3,2,6,2);break
  }
 }
-function draw(g,f,me,bunny,own){
+// Los suelos conservan su caja de colisión pero muestran qué ocurre al aterrizar.
+function detail(g,obj,game,t,stage){
+ const [k,x,y,w,b,i]=obj;
+ if(k==='block'){
+  if(i===2)for(let n=1;n<20;n++)rect(g,'#205535',x+11+sin(n*.53)*4,y+n,3,1);
+  if(i===5){dot(g,'#8e775d',x+12,y+10,7);for(let n=0;n<17;n++)dot(g,'#fff2c3',x+12+cos(n*.71)*n/3,y+10+sin(n*.71)*n/3,1)}
+  if(i===4)sprite(g,['gem',x+12,y+10,0,0,10]);
+  if(i===0)for(let n=0;n<6;n++)rect(g,colors[4],x+4*n,y+3+sin(n+t*3),4,2);
+  return
+ }
+ if(k!=='floor')return;
+ if(game==='cristal'){
+  line(g,'#ffffffaa',x+3,y+4,x+8,y,1);
+  if(b>=100){
+   const cracks=clamp(1+floor((180-b)/20),1,5);
+   for(let n=0;n<cracks;n++)line(g,colors[6],x+4+n*3,y+(n%2)*5,x+7+n*3,y+5-(n%2)*5)
+  }else if(i===2)star(g,x+11,y+2,colors[6]);
+  else if(i===0)rect(g,colors[6],x+6,y+2,10,2)
+ }
+ if(game==='ola'&&i===4){
+  for(let n=2;n<w;n+=10){dot(g,'#784128',x+n,y+4,4);dot(g,'#ebac69',x+n,y+4,3)}
+  rect(g,'#ffe4ac',x+2,y+2,w-4,2)
+ }
+ if(game==='jefes'&&stage===2&&y!==152){
+  dot(g,colors[3],x+w/2,y+3,11);rect(g,'#f8c783',x+3,y+2,w-6,2)
+ }
+ if(game==='cadena'&&y<152)for(let n=0;n<w-5;n+=8)rect(g,'#839c75',x+n,y+4,6,4+(n%5))
+}
+function draw(g,f,me,bunny,own,localPair=false,still=false){
  const game=list[f.index];
- g.save();g.drawImage(PCIslands.scene(PCIslands.list[f.theme]).bk,0,0);
+ g.save();
+ const sky=PCIslands.scene(PCIslands.list[f.theme]).bk;
+ if(['ola','mina','orbita','cristal','cadena'].includes(game.id))g.drawImage(sky,0,0,320,151,0,0,320,180);
+ else g.drawImage(sky,0,0);
  const mine=f.players.find(p=>p[0]===me);
  const dx=own&&mine?own.x-mine[1]:0,dy=own&&mine?own.y-mine[2]:0,tag=me+1;
+ const dim=mine?.[13]&2?2:1;
+ if(game.id==='eclipse'&&!localPair)rect(g,dim===1?'#ffcd6233':'#33105070',0,15,320,149);
  for(const obj of f.objects){
+  if(game.id==='eclipse'&&!localPair&&(obj[0]==='floor'&&obj[4]&&obj[4]!==dim||obj[0]==='monster'&&obj[5]!== (dim===1?4:3)))g.globalAlpha=.25;
   const o=obj[6];
   if((dx||dy)&&(o===tag||o===-tag)){const moved=obj.slice(0,6);moved[1]+=o>0?dx:-dx;moved[2]+=dy;sprite(g,moved)}
-  else sprite(g,obj)
+  else sprite(g,obj);
+  detail(g,obj,game.id,still?0:f.tm,f.bs);g.globalAlpha=1
  }
- if(game.id==='apagon'&&mine)PCIslands.shade(g,mine[1]+dx,mine[2]+dy,44+clamp(mine[10],0,10)*8);
+ if(game.id==='apagon'&&mine){
+  const lamps=(localPair?f.players:[mine]).filter(p=>!p[5]).map(p=>[p[1]+(p===mine?dx:0),p[2]+(p===mine?dy:0),44+clamp(p[10],0,10)*8]);
+  PCIslands.lights(g,lamps)
+ }
  for(const p of f.players)if(!p[5])bunny(p);
  rect(g,'#130d29e8',0,0,320,15);
  text(g,160,8,f.message||game.name,colors[5],8);text(g,302,8,f.time+'s',colors[4]);
@@ -747,7 +936,8 @@ function draw(g,f,me,bunny,own){
  rect(g,'#130d29ea',0,164,320,16);
  f.players.forEach(([i,,,,,dead,,,life],j)=>{
   const p=f.players[j],lives=['jefes','gusano','ecos','orbita','apagon','reflejo','eclipse','mina'].includes(game.id);
-  text(g,(j+.5)*320/f.players.length,172,'P'+(i+1)+' '+p[7]+(dead?' ×':lives?' ♥'+life:''),colors[i],9)
+  const value=game.id==='cristal'?(p[7]/10).toFixed(1)+'s':p[7]+({rey:'s',pintura:'%',ola:'m'}[game.id]||'');
+  text(g,(j+.5)*320/f.players.length,172,'P'+(i+1)+' '+value+(dead?' ×':lives?' ♥'+life:''),colors[i],9)
  });
  if(f.intro||f.wait){
   rect(g,'#100d22ed',11,36,298,106);rect(g,colors[4],11,36,298,2);
@@ -756,7 +946,8 @@ function draw(g,f,me,bunny,own){
    const ranked=[...f.players].sort((a,b)=>f.totals[b[0]]-f.totals[a[0]]);
    ranked.forEach(([i],j)=>text(g,160,70+j*13,'P'+(i+1)+'   '+f.totals[i]+' puntos',colors[i],10))
   }else{
-   const lines=[''];for(const word of game.desc.split(' ')){
+   const how=f.count>1&&game.id==='jefes'?titles[f.bs]+' · '+tasks[f.bs]+'. Logra tres aciertos.':game.desc;
+   const lines=[''];for(const word of how.split(' ')){
     if(lines.at(-1).length+word.length>51)lines.push('');
     lines[lines.length-1]+=' '+word
    }

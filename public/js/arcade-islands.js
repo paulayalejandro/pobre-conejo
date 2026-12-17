@@ -2,20 +2,20 @@
    Cada isla funciona como un mundo clásico: un obstáculo que cae desde el principio (faller), tres obstáculos propios que se
    acumulan según las zanahorias (sched/after) y una mecánica del mundo que avisa antes de cambiar. Los obstáculos viajan en
    G.hz con k 20–59 (4 por isla: el que cae y tres permanentes); game.js delega en pos, warnAt, add, valid y drawHz.
-   Todo lo que mueve un obstáculo o la mecánica depende solo de sus parámetros y del reloj de la partida (G.gt). */
+   Los obstáculos dependen de sus parámetros y del reloj de partida. En Cielo se comparten además las pisadas. */
 window.PCIslands=(()=>{
 'use strict';
 const data=[
- ['volcan','El Volcán','Marea de lava','Cuando retumbe el volcán, la lava cubre el suelo: sube a las plataformas. Esquiva bombas, magma, fumarolas y géiseres.','401434 b74238 ff9654 65233a ffce66'],
- ['abismo','El Abismo','Bajo el agua','Salta para dar brazadas y sube a respirar antes de quedarte sin aire. Esquiva peces, medusas, anguilas y peces globo.','134c73 125078 122445 082749 59ffe3'],
- ['mansion','Mansión Encantada','Apagones','Cuando parpadeen las luces, solo verás a tu alrededor. Esquiva murciélagos, fantasmas, armaduras y baúles.','191533 47356c 98658e 231d44 d2abff'],
- ['desierto','El Desierto','Tormenta de arena','La tormenta te empuja hacia un lado: compénsalo. Salta rodadoras, escorpiones, arenas movedizas y púas de cactus.','c55157 f78c51 ffd895 944143 ffe291'],
- ['setas','Bosque de Setas','Setas trampolín','Las setas rosas te lanzan muy alto; con ↓ las atraviesas. Esquiva esporas, plantas, setas explosivas y saltarinas.','14284a 165063 368980 163948 ff83ae'],
- ['neon','Ciudad Neón','Al compás','Los puentes laterales se apagan cada ocho pulsos y parpadean antes. Esquiva notas, drones, arcos eléctricos y ondas.','10102e 39216c c13686 1a1637 5dfffa'],
- ['azucar','Reino de Azúcar','Galletas flotantes','Las galletas del centro van y vienen y te llevan con ellas. Esquiva caramelos, gominolas, chocolate y piruletas.','884c9b e88baf ffd5b6 754168 97f9e3'],
- ['tiempo','Torre del Tiempo','Cámara lenta','Tras cada campanada el reloj frena o acelera los peligros. Esquiva engranajes, péndulos, manecillas y ondas de campana.','171b47 525285 d39176 30294a fddd87'],
- ['vacio','El Vacío','Ingravidez','Gravedad baja y, a ratos, casi ninguna: calcula los saltos. Esquiva asteroides, planetas, grietas y agujeros negros.','07091e 211441 553181 120f30 b398ff'],
- ['cielo','El Cielo','Nubes fugaces','Las nubes de arriba se deshacen un momento y las corrientes te suben. Esquiva rayos, pájaros, tornados y granizo.','3368b4 60b4dc ffcda2 5066aa e0fcff']
+ ['volcan','El Volcán','Marea de lava','Sube al oír el aviso. La lava funde las rocas agrietadas. Busca las repisas negras y esquiva las bombas.','401434 b74238 ff9654 65233a ffce66'],
+ ['abismo','El Abismo','Bolsas de aire','Mantén ↑ o ↓ para nadar. Respira en la superficie o en las burbujas azules y escapa del remolino.','134c73 125078 122445 082749 59ffe3'],
+ ['mansion','Mansión Encantada','Suelos fantasma','En los apagones sigue tu farol. Los cuadros abren los ojos antes de que desaparezca el suelo que tienen debajo.','191533 47356c 98658e 231d44 d2abff'],
+ ['desierto','El Desierto','Tormenta de arena','El viento cambia de lado. Salta para salir de las arenas movedizas y esquiva cactus rodantes y escorpiones.','c55157 f78c51 ffd895 944143 ffe291'],
+ ['setas','Bosque de Setas','Setas mágicas','Rosa para rebotar, azul para protegerte y verde para correr. Con ↓ atraviesas los sombreros.','14284a 165063 368980 163948 ff83ae'],
+ ['neon','Ciudad Neón','Último tren','Sigue los ocho pulsos de luz. Los puentes cambian al final del compás. Salta los trenes que anuncian los altavoces.','10102e 39216c c13686 1a1637 5dfffa'],
+ ['azucar','Reino de Azúcar','Gelatina y caramelo','La gelatina verde te lanza y el caramelo dorado te frena. Las galletas móviles son un atajo.','884c9b e88baf ffd5b6 754168 97f9e3'],
+ ['tiempo','Torre del Tiempo','Rebobinado','Las campanadas anuncian cámara lenta, retroceso y aceleración. Los engranajes que caen nunca vuelven.','171b47 525285 d39176 30294a fddd87'],
+ ['vacio','El Vacío','Gravedad giratoria','La flecha marca la gravedad. Cuando gire, usa las cuatro direcciones para ir contra ella y escapar de los agujeros negros.','07091e 211441 553181 120f30 b398ff'],
+ ['cielo','El Cielo','Nubes de paso','Las nubes se deshacen al pisarlas y tardan en volver. Sube con las corrientes de aire y esquiva rayos y tornados.','3368b4 60b4dc ffcda2 5066aa e0fcff']
 ];
 const {sin,cos,PI,abs,floor,round,hypot,min,max,sqrt,ceil}=Math, tau=2*PI;
 const AL=24,AR=296,GY=152;
@@ -32,6 +32,7 @@ const PHYS=[BASE,{g:430,jv:-235,acc:1100,air:800,fall:100,cut:-200},BASE,BASE,BA
 const FALL_RATE=[1,1.1,1.2,1.5,.9,1,1,1,1.6,1.4];
 const FALL_CAP=[null,null,null,n=>min(2,1+floor(n/40)),n=>min(5,2+floor(n/25)),null,null,null,n=>min(3,1+floor(n/30)),n=>min(3,1+floor(n/30))];
 const TRAMP=[1,3,5]; // Setas: plataformas trampolín
+const SHIELD=[0,8],BOOST=[2,6],JELLY=[0,5,6];
 const DRAFTS=[111,203]; // Cielo: corrientes ascendentes
 const list=data.map(([id,name,tag,desc,colors],i)=>{
  const pl=[{x:AL,y:GY,w:AR-AL,g:1},...Array.from({length:9},(_,j)=>{
@@ -125,10 +126,19 @@ function storm(t){
  const u=(t-14)%22,dir=floor((t-14)/22)%2?-1:1;
  return{warn:u<2,k:ramp(u,2,7,.5),dir}
 }
-// Vacío: 5 s de casi ingravidez cada 22 s desde los 12 s, con 1,5 s de aviso.
+// El primer tramo conserva los saltos lunares. Después de cada aviso hay una transición suave.
+const directions=[[0,1],[1,0],[0,-1],[-1,0]];
+function gravity(t){
+ const phase=max(0,t-6),index=floor(phase/6)%4,u=phase%6;
+ const [x,y]=directions[index],next=(index+1)%4;
+ return {index,x,y,next,warn:u>=4.5,force:min(1,u/.55,(6-u)/.55)}
+}
+function vortex(t){return {x:160+67*sin(.54*t),y:91+22*cos(.81*t)}}
+function airPocket(t){return {x:160+103*cos(t*.57),y:109+19*sin(t*.97)}}
+
 function weight(t){if(t<12)return{warn:0,k:1};const u=(t-12)%22;return{warn:u<1.5,k:1-.65*ramp(u,1.5,6.5,.4)}}
 // Tiempo: a partir de los 14 s, cada 26 s: normal, campanada, cámara lenta, normal, campanada y prisa.
-const WARP=[[10,1,0],[1.5,1,'slow-warn'],[5,.4,'slow'],[6,1,0],[1.5,1,'fast-warn'],[2,1.7,'fast']];
+const WARP=[[10,1,0],[1.5,1,'slow-warn'],[5,.4,'slow'],[1.5,1,'back-warn'],[2.5,1,'back'],[2,1,0],[1.5,1,'fast-warn'],[2,1.7,'fast']];
 const WARP_LEN=26,WARP_SUM=WARP.reduce((s,[d,v])=>s+d*v,0);
 function warp(t){
  if(t<14)return t;
@@ -137,18 +147,30 @@ function warp(t){
  return out
 }
 function warpTag(t){if(t<14)return 0;let u=(t-14)%WARP_LEN;for(const [d,,tag] of WARP){if(u<d)return tag;u-=d}return 0}
+// Mantener el reloj de vida de los proyectiles monótono evita que reaparezcan. Solo rebobina la maquinaria fija.
+function machinery(t){
+ const u=max(0,t-14);
+ return warp(t)-2*(2.5*floor(u/WARP_LEN)+clamp(u%WARP_LEN-18,0,2.5))
+}
 // Neón: 120 pulsos por minuto; los puentes laterales cambian cada 8 pulsos (4 s).
 const BEAT=.5;
 const neonGroup=j=>(floor(j/3)+(j%3===2?1:0))%2;
-function active(i,j,t){
+// Las nubes se activan al pisarlas. El anfitrión comparte el instante de inicio de cada una.
+function cloudStep(clouds,j,t){
+ if(j>=6&&j<=8&&t-(clouds[j-6]??-10)>=3.1)clouds[j-6]=t
+}
+function active(i,j,t,clouds=[]){
+ if(i===0&&[0,2,4].includes(j))return lava(t).y>155;
+ if(i===2&&j%3!==1&&dark(t)===1)return (j+floor((t-16)/24))%2===0;
  if(i===5)return j%3===1||floor(t/4)%2===neonGroup(j);
- if(i===9&&j>=6)return cyc(t,10,(j-6)*3.3)<8.5;
+ if(i===9&&j>=6){const age=t-(clouds[j-6]??-10);return age<1.15||age>=3.1}
  return true
 }
 // Avisa en el último segundo antes de que la plataforma desaparezca.
-function fading(i,j,t){
+function fading(i,j,t,clouds=[]){
+ if(i===0||i===2)return active(i,j,t)&&!active(i,j,t+1.4);
  if(i===5)return j%3!==1&&active(i,j,t)&&t%4>3;
- if(i===9&&j>=6){const u=cyc(t,10,(j-6)*3.3);return u>=7.3&&u<8.5}
+ if(i===9&&j>=6){const age=t-(clouds[j-6]??-10);return age>=0&&age<1.15}
  return false
 }
 
@@ -319,8 +341,8 @@ const D={
   pos(h,t){const x=h.a<0?14+h.c*t:306-h.c*t;if(x<-12||x>332)return null;const y=146-h.b*abs(sin(t*PI/.6));return{x,y,c:[[x,y,6]]}},
   warn:h=>[h.a<0?AL+10:AR-10,144],
   cue(g,h,age,t){const x=h.a<0?AL+4:AR-4;puffs(g,x,150,t,'#e9c48f',3)},
-  draw(g,h,s,t){const x=s.x,y=s.y,a=-h.a*t*8;dot(g,ink,x,y,7);dot(g,'#b9874a',x,y,6);
-   for(let k=0;k<5;k++){const b=a+k*1.26;line(g,'#6e4a25',x+cos(b)*5,y+sin(b)*5,x-cos(b+1)*4,y-sin(b+1)*4,1)}},
+  draw(g,h,s,t){const x=s.x,y=s.y,a=-h.a*t*8;dot(g,ink,x,y,7);dot(g,'#54ad66',x,y,6);
+   for(let k=0;k<5;k++){const b=a+k*1.26;line(g,'#ffec93',x+cos(b)*4,y+sin(b)*4,x+cos(b)*8,y+sin(b)*8,1)}},
   ok:h=>abs(h.a)===1&&inR(h.b,8,40)&&inR(h.c,40,160)},
  33:{i:3,plat:h=>h.a>=0?h.a:-1, // escorpión: patrulla una plataforma y lanza el aguijón
   add(h,c){const ground=[70,160,250].filter(x=>!mine(c,33).some(z=>z.a<0&&z.b===x)).map(x=>-x);
@@ -439,11 +461,16 @@ const D={
   add(h,c){const slots=[];for(const a of [-1,1])for(const b of [GY,118,83])if(!mine(c,43).some(z=>z.a===a&&z.b===b))slots.push([a,b]);
    if(!slots.length)return false;[h.a,h.b]=pickFar(c,slots,([a,b])=>[a<0?AL+30:AR-30,b]);h.c=4;h.d=BEAT*floor(c.rand(0,8));return true},
   pos(h,t){const u=cyc(t,h.c,h.d),k=u-1,x=(h.a<0?AL:AR)-h.a*150*k,on=k>=0&&x>AL-4&&x<AR+4;
-   return{x:on?x:(h.a<0?AL+20:AR-20),y:h.b-8,on,ch:u<1?u:null,c:[],rects:on?[[x-2,h.b-14,4,13]]:[]}},
+   return{x:on?x:(h.a<0?AL+20:AR-20),y:h.b-8,on,ch:u<1?u:null,c:[],rects:on?[[x-13,h.b-14,26,13]]:[]}},
   warn:h=>[h.a<0?AL+10:AR-10,h.b-8],
   draw(g,h,s,t){const x0=h.a<0?AL-6:AR,y=h.b-14,p=s.ch!=null&&floor(t*8)%2?1:0;
    outline(g,'#2a2450',x0,y,6,13);dot(g,ink,x0+3,y+4,2+p);dot(g,pink,x0+3,y+4,1+p);dot(g,ink,x0+3,y+10,1);
-   if(s.on){const d=-h.a;for(let k=0;k<3;k++){const xx=s.x-d*k*3;for(let m=0;m<13;m++)rect(g,k?pink:cyan,xx+d*abs(m-6)*.4,y+m,1,1)}}},
+   if(s.ch!=null)for(let k=0;k<12;k++)rect(g,pink,29+k*23,y+12,12,1);
+   if(s.on){
+    outline(g,'#392c6e',s.x-13,y,26,12);rect(g,cyan,s.x-13,y,26,2);
+    for(let n=-10;n<12;n+=6)rect(g,white,s.x+n,y+3,4,4);
+    rect(g,pink,s.x-13,y+9,26,2);dot(g,yellow,s.x-h.a*12,y+7,2)
+   }},
   ok:h=>abs(h.a)===1&&[GY,118,83].includes(h.b)&&h.c===4&&inR(h.d,0,4)},
  /* ----- Azúcar ----- */
  44:{i:6,fall:1,wn:.6, // caramelo: cae girando y bota una vez
@@ -597,7 +624,8 @@ const D={
 function pos(h,g){
  const d=D[h.k];if(!d)return null;
  const wn=d.wn??1,age=g-h.t0;if(age<wn)return{w:1,age};
- const t=d.i===7?warp(g)-warp(h.t0+wn):age-wn,s=d.pos(h,t,g);
+ const clock=d.fall?warp:machinery;
+ const t=d.i===7?clock(g)-clock(h.t0+wn):age-wn,s=d.pos(h,t,g);
  if(s&&!s.c)s.c=[];
  return s
 }
@@ -613,21 +641,34 @@ function drawHz(g,h,s,t,layer,tri){
 }
 
 /* ---------- plataformas, física del conejo local y dibujo de la mecánica ---------- */
-function bridge(g,p,i,t){
+function bridge(g,p,i,t,clouds,still){
  const [,,,d,e]=list[i].palette,{y,w,j}=p,x=round(p.x);
- const live=active(i,j,t),warn=fading(i,j,t);
- if(!live)g.globalAlpha=.18;else if(warn&&floor(t*8)%2)g.globalAlpha=.45;
- if(i===4&&TRAMP.includes(j)){ // seta trampolín
-  rect(g,ink,x-1,y-3,w+2,9);rect(g,'#ff6f9f',x,y-2,w,7);rect(g,'#ffc2d6',x+2,y-2,w-4,1);
+ const live=active(i,j,t,clouds),warn=fading(i,j,t,clouds);
+ if(i===2&&j%3!==1){
+  const mid=x+round(w/2);
+  outline(g,'#9b6749',mid-8,y-25,16,19);rect(g,'#271931',mid-6,y-23,12,15);
+  dot(g,'#835381',mid,y-16,5);
+  for(const off of [-3,1])rect(g,warn||!live?red:white,mid+off,y-17,2,warn||!live?4:1)
+ }
+ if(!live)g.globalAlpha=.18;else if(warn&&(still||floor(t*8)%2))g.globalAlpha=.45;
+ if(i===4&&(TRAMP.includes(j)||SHIELD.includes(j)||BOOST.includes(j))){
+  const cap=SHIELD.includes(j)?cyan:BOOST.includes(j)?green:'#ff6f9f'; // seta trampolín
+  rect(g,ink,x-1,y-3,w+2,9);rect(g,cap,x,y-2,w,7);rect(g,'#ffc2d6',x+2,y-2,w-4,1);
   for(let k=4;k<w-3;k+=9)dot(g,white,x+k,y+1,1);rect(g,'#f4e6d0',x+w/2-3,y+6,6,4);
+ }else if(i===6&&!p.amp){
+  const jelly=JELLY.includes(j);
+  outline(g,jelly?'#2cd4a0':'#b3682c',x,y,w,7);
+  rect(g,jelly?'#a4ffcf':'#fabe4e',x+1,y,w-2,2);
+  for(let n=5;n<w;n+=10)rect(g,jelly?white:'#ef9e36',x+n,y+(jelly?3:6),3,jelly?1:4)
  }else if(i===9&&j>=6){ // nube
   for(let k=3;k<w;k+=8){dot(g,ink,x+k,y+2,5);}for(let k=3;k<w;k+=8)dot(g,'#f4fbff',x+k,y+2,4);rect(g,'#d6e8f8',x,y+4,w,2)
  }else if(i===6&&p.amp){ // galleta que se mueve
   rect(g,ink,x-1,y-1,w+2,8);rect(g,'#e6b06b',x,y,w,6);rect(g,'#ffd79c',x,y,w,2);for(let k=4;k<w-3;k+=7)rect(g,'#6b3b2a',x+k,y+3,2,2)
  }else{
-  const c=i===6&&j%2?'#ffbf57':i===5&&j%3===1?'#ffffff':e;
+  const c=i===0&&[0,2,4].includes(j)?orange:i===6&&j%2?'#ffbf57':i===5&&j%3===1?'#ffffff':e;
   rect(g,ink,x-1,y-1,w+2,8);rect(g,d,x,y,w,6);rect(g,c,x,y,w,2);
-  for(let k=2;k<w-2;k+=7)rect(g,c,x+k,y+3,3,1)
+  for(let k=2;k<w-2;k+=7)rect(g,c,x+k,y+3,3,1);
+  if(i===0&&[0,2,4].includes(j))for(let k=6;k<w;k+=12)line(g,warn?yellow:red,x+k,y,x+k-3,y+5,2)
  }
  g.globalAlpha=1
 }
@@ -638,22 +679,54 @@ function prep(w,t){
  return []
 }
 const AIR=15,SURF=36;
-function drift(w,b,t,dt,up,down,events){
- const i=w.theme;
+// La aceleración se limita por segundo y siempre queda margen para nadar o salir de un campo.
+function drift(w,b,t,dt,up,down,events,hz=[]){
+ const i=w.theme,control=Number(down)-Number(up);
  if(i===1){
-  if(b.air==null||b.inv>1)b.air=AIR;
-  // Brazada: cada pulsación de salto en el agua te impulsa hacia arriba.
-  if(up&&!b.sw&&!b.on&&b.vy>-200)b.vy=-185;
-  b.sw=up;b.air=b.y<SURF+8?AIR:b.air-dt
+  const air=airPocket(t),v=vortex(t),dx=v.x-b.x,dy=v.y-b.y+6;
+  if(up&&!b.sw&&!b.on&&b.vy>-180)b.vy=-165;
+  b.sw=up;
+  const target=control*100+(control?0:24)+clamp((dx+dy)*.65,-40,40)*max(0,1-hypot(dx,dy)/50);
+  b.vy+=clamp(target-b.vy,-600*dt,600*dt)-w.phys.g*dt;
+  b.air=b.y<SURF+8||hypot(b.x-air.x,b.y-6-air.y)<15||b.inv>1?AIR:(b.air??AIR)-dt;
+  if(down)b.drop=.16
  }
- if(i===8){const k=weight(t).k;if(k<1)b.vy-=w.phys.g*(1-k)*dt}
+ if(i===8){
+  const d=gravity(t);
+  if(d.index){
+   const target=control*110+d.y*d.force*55;
+   b.vy+=clamp(target-b.vy,-700*dt,700*dt)-w.phys.g*dt;
+   if(down)b.drop=.16
+  }else b.vy-=w.phys.g*(1-weight(t).k)*dt;
+  // La atracción vertical se suma al desplazamiento en game.js, igual que el empuje lateral.
+  b.pull=attraction(b,t,hz,1)
+ }
+ if(i===4)b.boost=max(0,(b.boost||0)-dt);
  if(i===9)for(const x of DRAFTS)if(abs(b.x-x)<11&&b.y>24)b.vy=max(b.vy-1500*dt,-170)
 }
-// Empuje horizontal en px/s (la tormenta del desierto).
-function push(w,b,t){if(w.theme!==3)return 0;const s=storm(t);return s.dir*48*s.k}
-function land(i,p,b,down){
- if(p.g)return;
- if(i===4&&TRAMP.includes(p.j)&&!down){b.on=0;b.spring=true;b.vy=-440}
+function attraction(b,t,hz,axis){
+ let v=0;
+ for(const h of hz)if(h.k===53||h.k===55){
+  const s=pos(h,t);if(!s||s.w)continue;
+  const dx=s.x-b.x,dy=s.y-b.y+6,d=max(1,hypot(dx,dy));
+  v+=(axis?dy:dx)/d*max(0,1-d/55)*(h.k===55?62:32)
+ }
+ return clamp(v,-36,36)
+}
+function push(w,b,t,hz=[]){
+ if(w.theme===1){const v=vortex(t),dx=v.x-b.x,dy=v.y-b.y+6;return clamp((dx-dy)*2,-50,50)*max(0,1-hypot(dx,dy)/50)}
+ if(w.theme===3){const s=storm(t);return s.dir*48*s.k}
+ if(w.theme===4&&b.boost>0)return b.vx*.34;
+ if(w.theme===6&&b.on&&w.pl.some(p=>!p.g&&!p.amp&&!JELLY.includes(p.j)&&b.y===p.y&&b.x>=p.x-3&&b.x<=p.x+p.w+3))return -b.vx*.54;
+ if(w.theme===8){const d=gravity(t);return d.x*d.force*62+attraction(b,t,hz,0)}
+ return 0
+}
+function land(i,p,b,down,t=0,clouds=[]){
+ if(p.g||down)return;
+ if(i===9)cloudStep(clouds,p.j,t);
+ if(i===4&&SHIELD.includes(p.j)&&t>=(b.shieldAt??0)){b.inv=max(b.inv,1.4);b.shieldAt=t+6}
+ if(i===4&&BOOST.includes(p.j))b.boost=1.1;
+ if(i===4&&TRAMP.includes(p.j)||i===6&&JELLY.includes(p.j)){b.on=0;b.spring=true;b.vy=i===4?-440:-405}
 }
 function touch(b,h){return h.kind==='lava'?b.y>h.y+1:false}
 function shade(g,x,y,r){
@@ -665,33 +738,55 @@ function banner(g,text,t,still){
  g.font='700 10px Silkscreen, monospace';g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=3;
  g.strokeStyle=ink;g.strokeText(text,160,30);g.fillStyle='#ffd23f';g.fillText(text,160,30);g.textAlign='start';g.textBaseline='alphabetic'
 }
-function paint(g,w,t,events,me,still){
+function paint(g,w,t,events,locals,still,clouds=[]){
  const i=w.theme,[,,,,e]=list[i].palette;
  if(i===9)for(const x of DRAFTS)for(let k=0;k<7;k++){const y=150-((k*21+(still?0:t*70))%128);rect(g,'#ffffff66',x-6+(k*5)%12,y,1,6)}
  if(i===7){const tag=warpTag(t);if(tag==='slow')rect(g,'#6ab7ff22',0,0,320,180);if(tag==='fast')rect(g,'#ff6a5a1c',0,0,320,180)}
  if(i===5){const b=(t%BEAT)/BEAT;if(!still&&b<.25)rect(g,e+'55',AL,GY,AR-AL,2)}
- for(const p of w.pl)if(!p.g)bridge(g,p,i,t);
+ for(const p of w.pl)if(!p.g)bridge(g,p,i,t,clouds,still);
+ if(i===5)for(let k=0;k<8;k++)rect(g,k<=floor(t/BEAT)%8?cyan:'#43245e',116+k*11,160,8,3);
+ if(i===1){
+  const a=airPocket(t),v=vortex(t);
+  dot(g,cyan,a.x,a.y,7);dot(g,'#286690',a.x,a.y,6);star(g,a.x,a.y,white);
+  for(let k=0;k<34;k++){const ang=k*.46+(still?0:t*3);rect(g,'#68eaffaa',v.x+k*cos(ang)*.76,v.y+k*sin(ang)*.52,2,2)}
+ }
  if(i===0){const L=lava(t);
   if(L.y<170){rect(g,red,AL,L.y,AR-AL,180-L.y);for(let x=AL;x<AR;x+=4)rect(g,x%8?orange:yellow,x,L.y-1+round(sin(x*.3+t*4)),4,2)}
   if(L.u>=0&&L.u<4.8){if(!still)for(let k=0;k<6;k++)dot(g,orange,AL+20+k*46,150-((t*20+k*7)%6),1);banner(g,'¡Sube la lava!',t,still)}}
  if(i===1){
   rect(g,'#afffff',AL,SURF,AR-AL,1);for(let x=AL;x<AR;x+=12)rect(g,'#dfffff',x+round(still?0:(t*8)%12),SURF-1,4,1);
-  if(me&&me.mode===0&&me.air!=null&&me.air<AIR-.05){const k=max(0,me.air)/AIR,low=k<.33&&floor(t*6)%2;
+  for(const me of locals)if(me.mode===0&&me.air!=null&&me.air<AIR-.05){const k=max(0,me.air)/AIR,low=k<.33&&(still||floor(t*6)%2);
    rect(g,ink,me.x-9,me.y-20,18,4);rect(g,low?'#ff6a5a':'#73ffff',me.x-8,me.y-19,16*k,2)}
-  if(me&&me.mode===0&&me.air!=null&&me.air<5)banner(g,'¡Sube a respirar!',t,still)
+  if(locals.some(me=>me.mode===0&&me.air!=null&&me.air<5))banner(g,'¡Sube a respirar!',t,still)
  }
  if(i===2){const k=dark(t);
-  if(k<0&&floor(-k*12)%2)rect(g,'#08062099',0,0,320,180);
+  if(!still&&k<0&&floor(-k*12)%2)rect(g,'#08062099',0,0,320,180);
   if(k<0)banner(g,'¡Apagón!',t,still);
-  if(k===1){if(me)shade(g,me.x,me.y-6,64);else rect(g,'#080620cc',0,0,320,180);
-   for(const p of w.pl)if(!p.g)rect(g,'#d2abff40',p.x,p.y,p.w,1)}}
+  if(k===1){
+   for(const p of w.pl)if(!p.g&&active(i,p.j,t))rect(g,'#d2abff40',p.x,p.y,p.w,1)}}
  if(i===3){const s=storm(t);
   if(s.warn){if(!still)for(let k=0;k<8;k++)rect(g,'#ffda92',s.dir>0?AL+((t*60+k*9)%30):AR-((t*60+k*9)%30),20+k*16,6,1);banner(g,s.dir>0?'Tormenta → ':'← Tormenta',t,still)}
   if(s.k>0){g.globalAlpha=s.k;rect(g,'#ffb25140',0,0,320,180);
    for(let k=0;k<50;k++)rect(g,'#ffda92',AL+cyc(k*77+(still?0:s.dir*t*170),AR-AL),k*37%150,9,1);g.globalAlpha=1}}
- if(i===7){const tag=warpTag(t);if(tag==='slow-warn')banner(g,'Cámara lenta',t,still);if(tag==='fast-warn')banner(g,'¡El reloj se acelera!',t,still)}
- if(i===8){const s=weight(t);if(s.warn)banner(g,'Ingravidez',t,still);
+ if(i===7){const tag=warpTag(t);if(tag==='back-warn'||tag==='back')banner(g,tag==='back'?'◀◀ Rebobinando':'¡Marcha atrás!',t,still);if(tag==='slow-warn')banner(g,'Cámara lenta',t,still);if(tag==='fast-warn')banner(g,'¡El reloj se acelera!',t,still)}
+ if(i===8){const s=weight(t),d=gravity(t);
+  const a=d.warn?d.next:d.index;
+  g.save();g.translate(160,14);g.rotate(-a*PI/2);dot(g,ink,0,0,9);
+  rect(g,d.warn?yellow:cyan,-1,-6,3,9);for(let n=0;n<6;n++)rect(g,d.warn?yellow:cyan,n-5,1+n,11-2*n,1);g.restore();
+  if(d.warn)banner(g,'¡Gira la gravedad!',t,still);
   if(s.k<1&&!still)for(let k=0;k<12;k++)rect(g,'#b398ff88',AL+(k*53)%272,150-((t*30+k*29)%140),1,2)}
 }
-return {list,scene,prep,active,drift,push,land,touch,paint,shade,rect,dot,line,star,pos,warnAt,add,valid,isFaller,drawHz,warp}
+// Una sola máscara con un hueco de luz por jugador local.
+let fog;
+function lights(g,lamps){
+ if(!fog)fog=Object.assign(document.createElement('canvas'),{width:320,height:180}).getContext('2d');
+ fog.clearRect(0,0,320,180);rect(fog,'#080620e8',0,0,320,180);
+ fog.globalCompositeOperation='destination-out';
+ for(const [x,y,r] of lamps){
+  const v=fog.createRadialGradient(x,y,16,x,y,r);v.addColorStop(0,'black');v.addColorStop(1,'transparent');
+  rect(fog,v,0,0,320,180)
+ }
+ fog.globalCompositeOperation='source-over';g.drawImage(fog.canvas,0,0)
+}
+return {list,lights,dark,gravity,cloudStep,airPocket,scene,prep,active,drift,push,land,touch,paint,shade,rect,dot,line,star,pos,warnAt,add,valid,isFaller,drawHz,warp}
 })();
