@@ -447,6 +447,23 @@ try {
   assert.deepEqual(await islandView(B), hostIsland);
   step('las islas: el invitado recibe los obstáculos propios del Volcán y los ve en el mismo sitio');
 
+  await bothDie();
+  await A.click('[data-a=change-world]');
+  await A.click('[data-a=shelf-2]');
+  await A.click('[data-a=hworld-cielo]');
+  await B.waitForFunction(() => __PC.G.ph === 'lobby' && __PC.world === 'cielo');
+  await A.click('#go');
+  await B.waitForFunction(() => __PC.G.ph === 'play');
+  await B.evaluate(() => {
+    const p = PCIslands.list[9].pl[8];
+    Object.assign(__PC.B[1], { x: p.x + p.w / 2, y: p.y, vy: 0, inv: 99 });
+  });
+  await A.waitForFunction(() => __PC.B[1].pr?.b?.[10]?.[1] >= 0);
+  const contact = await A.evaluate(() => __PC.B[1].pr.b[10][1]);
+  await B.waitForFunction(t => __PC.B[0].pr?.b?.[10]?.[1] === t, contact);
+  await B.waitForFunction(() => __PC.B[1].y > 56);
+  step('Cielo comparte la pisada del invitado y la nube cede bajo sus pies');
+
   await B.close();
   await A.waitForFunction(() => /se ha ido/.test(document.querySelector('#toast').textContent), null, { timeout: 8000 });
   step('el anfitrión detecta que el invitado se va');

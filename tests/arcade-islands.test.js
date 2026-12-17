@@ -107,3 +107,62 @@ test('las mecánicas de las islas empiezan tranquilas y avisan', () => {
   for (let t = 0; t < 120; t += .1) { const v = PCIslands.warp(t); assert.ok(v >= last); last = v; }
   assert.ok(vacio.phys.g < 1150 && cielo.phys.fall < 420 && tiempo.phys.g === 1150);
 });
+
+test('Volcán y Mansión abren huecos sin eliminar la ruta segura', () => {
+  const { active } = PCIslands;
+  assert.ok(active(0, 0, 10) && !active(0, 0, 27) && active(0, 1, 27));
+  assert.ok(!active(2, 3, 20) && active(2, 4, 20));
+  assert.ok(active(2, 3, 44) && !active(2, 0, 44));
+});
+
+test('en Cielo cada nube responde a la primera pisada y vuelve a admitir saltos', () => {
+  const c = [-10, -10, -10];
+  PCIslands.cloudStep(c, 7, 4);
+  PCIslands.cloudStep(c, 7, 4.9);
+  assert.equal(c[1], 4);
+  assert.ok(PCIslands.active(9, 7, 5, c));
+  assert.ok(!PCIslands.active(9, 7, 5.2, c));
+  assert.ok(PCIslands.active(9, 6, 5.2, c));
+  assert.ok(PCIslands.active(9, 7, 7.2, c));
+  PCIslands.cloudStep(c, 7, 8);
+  assert.equal(c[1], 8);
+});
+
+test('Abismo permite nadar en ambas direcciones y respirar bajo el agua', () => {
+  const w = PCIslands.list[1], a = PCIslands.airPocket(5);
+  const b = { x: 35, y: 120, vy: 0, air: 2, inv: 0 };
+  PCIslands.drift(w, b, 5, .05, false, true);
+  assert.ok(b.vy > 0 && b.air < 2);
+  Object.assign(b, { x: a.x, y: a.y + 6 });
+  PCIslands.drift(w, b, 5, .05, true, false);
+  assert.ok(b.vy < 0 && b.air === 15);
+});
+
+test('Setas distingue escudo, impulso y rebote y Azúcar alterna gelatina y caramelo', () => {
+  const b = { on: 1, inv: 0, vx: 100 };
+  PCIslands.land(4, {j:0}, b, false, 1);
+  assert.ok(b.inv > 0);
+  b.inv = 0;
+  PCIslands.land(4, {j:0}, b, false, 3);
+  assert.equal(b.inv, 0);
+  PCIslands.land(4, {j:2}, b, false);
+  assert.ok(PCIslands.push(PCIslands.list[4], b, 1) > 0);
+  PCIslands.land(4, {j:1}, b, false);
+  assert.ok(!b.on && b.vy < 0);
+  const w = PCIslands.list[6], sticky = w.pl[3];
+  Object.assign(b, {x:sticky.x+6, y:sticky.y, on:1, vy:0});
+  assert.ok(PCIslands.push(w, b, 1) < 0);
+  PCIslands.land(6, w.pl[1], b, false);
+  assert.ok(!b.on && b.vy < 0);
+});
+
+test('Tiempo invierte las manecillas sin resucitar proyectiles y Vacío avisa antes de cada giro', () => {
+  const h = { k:50, a:0, b:0, d:1, t0:0 };
+  assert.ok(PCIslands.pos(h, 32.5).a > PCIslands.pos(h, 33.5).a);
+  assert.ok(PCIslands.warp(33.5) > PCIslands.warp(32.5));
+  assert.deepEqual([2,14,20,26,32].map(t=>PCIslands.gravity(t).index), [0,1,2,3,0]);
+  for (const t of [11,17,23,29]) {
+    const d = PCIslands.gravity(t);
+    assert.ok(d.warn && d.next === PCIslands.gravity(t+2).index);
+  }
+});

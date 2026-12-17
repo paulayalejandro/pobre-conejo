@@ -91,6 +91,17 @@ Elige una categoría, pulsa una tarjeta y lee el objetivo debajo. La ficha muest
 | En equipo | El gusano gigante, Apagón, Conejos orbitales y Cazajefes |
 | Ingenio | El reflejo, Conejos encadenados, La madriguera infinita y El eclipse |
 
+**Pistas para las islas**
+
+- En Volcán busca la roca oscura cuando suba la lava. En Mansión fíjate en los ojos de los cuadros para saber qué suelo va a desaparecer. En Cielo la primera pisada inicia la cuenta atrás de la nube para toda la sala.
+- En Abismo nada con ↑ y ↓ y busca burbujas de aire. En Desierto salta antes de hundirte. En Vacío la flecha amarilla anticipa hacia dónde vas a caer.
+- En Setas, el rosa te lanza, el verde te acelera y el azul te protege. En Azúcar salta desde la gelatina verde y usa el caramelo dorado para frenar.
+- En Neón cuenta ocho pulsos antes de cambiar de puente. En Tiempo las manecillas retroceden durante el rebobinado, pero los engranajes siguen cayendo.
+
+**Retos para probar en compañía**
+
+En El ladrón de zanahorias puedes recuperar el botín que se le cae a un rival. En El reflejo los dos conejos tienen que aterrizar en sus casas a la vez. En El eclipse cada sello crea un puente en la otra dimensión. En Conejos encadenados, mantened la cuerda corta al saltar y llegad juntos a la bandera del peldaño 16.
+
 En **Fiesta Conejil** elige 5, 10 o 15 rondas para 2–4 personas. Las pruebas se sortean sin repetir y duran como máximo 35 segundos. Cazajefes elige un jefe al azar para la fiesta. En una partida independiente se lucha contra los seis. Las pruebas competitivas otorgan 5, 3, 2 y 1 puntos por posición. Si superáis una prueba cooperativa, todos ganáis 5. La última ronda puntúa doble. El podio incluye las victorias y los saltos de cada jugador.
 
 En los minijuegos puedes volver a jugar o cambiar de prueba al terminar. Cada jugador recibe una zanahoria por punto, hasta 50 por partida. En los mundos se mantienen las continuaciones habituales. Para jugar por internet, todos debéis abrir la misma versión en un servidor con el relé de salas.
