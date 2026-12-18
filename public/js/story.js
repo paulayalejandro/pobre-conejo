@@ -263,11 +263,19 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
       start(data.level);
       attempt = data.attempt;
     }
+    const sampleDt = bounded(data.time, 0, 86400) - run.time;
     if (Array.isArray(data.b)) for (const [i, b] of run.players.entries()) {
       const p = data.b[i];
       if (!Array.isArray(p)) continue;
+      const oldX = b.x, oldY = b.y;
       b.x = bounded(p[0], 4, run.width - 4);
       b.y = bounded(p[1], 0, run.height + 24);
+      // Keep host positions authoritative. Use only consecutive samples for drawing.
+      const continuous = !newRun && sampleDt > .005 && sampleDt < .12
+        && Math.abs(b.x - oldX) < 20 && Math.abs(b.y - oldY) < 48;
+      b.drawVx = continuous ? clamp((b.x - oldX) / sampleDt, -180, 180) : 0;
+      b.drawVy = continuous ? clamp((b.y - oldY) / sampleDt, -380, 500) : 0;
+      b.drawAge = 0;
       b.f = p[2] === -1 ? -1 : 1;
       b.st = p[3] === 1 || p[3] === 2 ? p[3] : 0;
       b.an = p[4] === 1 ? .1 : 0;
@@ -613,6 +621,9 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
 
   function step(dt, now) {
     stepEffects(dt);
+    if (guest() && scene === 'play') {
+      for (const b of run.players) b.drawAge = Math.min(1 / 30, (b.drawAge || 0) + dt);
+    }
     if (room) syncRoom(now);
     if (scene !== 'play') {
       if (host()) room.send(now, packWorld);
@@ -897,16 +908,17 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
     return p.aim;
   }
 
+  const inLevel = () => scene === 'play' || scene === 'rescue' || scene === 'results';
   function draw() {
     cx.imageSmoothingEnabled = false;
-    const showRun = scene === 'play' || scene === 'rescue' || scene === 'results';
+    const showRun = inLevel();
     if (showRun) PCForestArt.backdrop(cx, run.level.id, run.x, run.y, run.time, reduced.matches);
     else cx.drawImage(BK, 0, 0);
     if (scene === 'intro') drawIntro();
     if (scene === 'map') drawMap();
     if (!showRun) return;
     cx.save();
-    cx.translate(-Math.round(run.x), -Math.round(run.y));
+    cx.translate(-Math.round(run.x * 2) / 2, -Math.round(run.y * 2) / 2);
     const visible = p => p.x + (p.w ?? 0) >= run.x - 30 && p.x <= run.x + W + 30;
     PCForestArt.drawGround(cx, run);
     for (const p of [...run.ledges, ...run.movers].filter(visible)) {
@@ -970,7 +982,13 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
     }
     if (visible(run.exit)) drawRescuePoint(run.exit);
     if (scene === 'play') drawB(run.bubble);
-    for (const b of run.players) {
+    for (const player of run.players) {
+      // Fill the display frames between packets, for at most one network interval.
+      const ahead = guest() && connected && scene === 'play' && player.drawAge;
+      const b = ahead ? { ...player,
+        x: clamp(player.x + (player.drawVx || 0) * ahead, 4, run.width - 4),
+        y: clamp(player.y + (player.drawVy || 0) * ahead, 0, run.height + 24)
+      } : player;
       if (b.st !== 2) {
         cx.globalAlpha = .35;
         rect('#202831', b.x - 6, b.y, 12, 2);
@@ -1017,6 +1035,7 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
   return {
     action, key, overlay, step, draw, drawHud,
     closeOnline() { if (room || opening) action('modes'); },
+    get inLevel() { return inLevel(); },
     get active() { return scene !== null; },
     get run() { return run; }
   };
