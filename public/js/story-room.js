@@ -27,8 +27,10 @@ const PCStoryRoom = (room, role, code) => {
   }
 
   function send(now, snapshot) {
-    // Don't miss a 30 Hz slot because a display timestamp rounded down.
-    if (now - sent < 1 / 30 - .001 || !room.connected()) return;
+    // Sample guest controls at up to 60 Hz. Unchanged controls still use the
+    // heartbeat below. Keep the much larger host snapshot at 30 Hz.
+    const interval = role === 'g' ? 1 / 60 : 1 / 30;
+    if (now - sent < interval - .001 || !room.connected()) return;
     const data = typeof snapshot === 'function' ? snapshot() : snapshot;
     const payload = JSON.stringify([partner, data]);
     if (payload === lastPayload && now - sent < .5) return;

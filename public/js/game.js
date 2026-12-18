@@ -93,8 +93,8 @@ const ICE_MACE=(()=>{
   return img;
 })();
 const FONT={'0':'111101101101111','1':'010110010010111','2':'111001111100111','3':'111001111001111','4':'101101111001001','5':'111100111001111','6':'111100111101111','7':'111001001001001','8':'111101111101111','9':'111101111001111','P':'111101111100100','+':'000010111010000'};
-function txt(str,x,y,c){x=Math.round(x-str.length*2+.5);y=Math.round(y);for(const pass of[0,1]){cx.fillStyle=pass?c:OUT;let ox=x;
-  for(const ch of str){const g=FONT[ch];if(g)for(let i=0;i<15;i++)if(g[i]==='1'){const px=ox+i%3,py=y+Math.floor(i/3);if(pass)cx.fillRect(px,py,1,1);else cx.fillRect(px-1,py-1,3,3)}ox+=4}}}
+function txt(str,x,y,c,ctx=cx){x=Math.round(x-str.length*2+.5);y=Math.round(y);for(const pass of[0,1]){ctx.fillStyle=pass?c:OUT;let ox=x;
+  for(const ch of str){const g=FONT[ch];if(g)for(let i=0;i<15;i++)if(g[i]==='1'){const px=ox+i%3,py=y+Math.floor(i/3);if(pass)ctx.fillRect(px,py,1,1);else ctx.fillRect(px-1,py-1,3,3)}ox+=4}}}
 
 /* ---------- scenery: back layer (sky, clouds, mountains, trees, bushes) and front layer (canopy, trunks, ground, platforms) ---------- */
 let sd=11;const sr=()=>(sd=(sd*16807)%2147483647)/2147483647;
@@ -208,20 +208,24 @@ const PRED=PCParty.predictor();
 // A guest draws the minigame a little in the past (view), sliding between the two host frames around that moment, so
 // frames that arrive unevenly don't make the world stutter. The delay follows the measured variation of arrival times.
 // Its own bunny is not delayed: it is predicted (PRED) and only moved into the drawn frame's scrolling.
-const TV={q:[],o:[],R:0};let view=null;
+const TV={q:[],o:[],R:0,lo:0,jit:0};let view=null;
 function viewIn(f,now){
   const last=TV.q.at(-1);
   if(!f||f.intro||f.wait||f.done||!last||f.index!==last.index||f.round!==last.round||f.tm<last.tm-.5){
-    TV.q=f?[f]:[];TV.o=f?[now-f.tm]:[];TV.R=f?f.tm:0;return}
+    TV.q=f?[f]:[];TV.o=f?[now-f.tm]:[];TV.lo=TV.o[0]??0;TV.jit=0;TV.R=f?f.tm:0;return}
   if(f.tm<=last.tm){if(f.tm===last.tm)TV.q[TV.q.length-1]=f;return}
   TV.q.push(f);if(TV.q.length>20)TV.q.shift();
-  TV.o.push(now-f.tm);if(TV.o.length>120)TV.o.shift()
+  // Track the quickest recent transit, smoothing jitter so a single late packet
+  // doesn't force two seconds of deep buffering.
+  const offset=now-f.tm;
+  TV.o.push(offset);if(TV.o.length>120)TV.o.shift();
+  TV.lo=Math.min(...TV.o);
+  TV.jit+=(Math.min(.15,offset-TV.lo)-TV.jit)*.12
 }
 function viewStep(dt,now){
   const q=TV.q,last=q.at(-1);if(!last)return board;
   if(q.length<2){TV.R=last.tm;return last}
-  let lo=Infinity,hi=-Infinity;for(const o of TV.o){if(o<lo)lo=o;if(o>hi)hi=o}
-  const target=now-lo-clamp(hi-lo+.01,.02,.12),err=target-TV.R;
+  const target=now-TV.lo-clamp(.022+TV.jit*1.8,.022,.12),err=target-(TV.R+dt);
   if(Math.abs(err)>.25)TV.R=target;else TV.R+=dt*clamp(1+err*5,.8,1.2);
   TV.R=clamp(TV.R,q[0].tm,last.tm);
   let i=0;while(i<q.length-2&&q[i+1].tm<=TV.R)i++;
@@ -247,7 +251,7 @@ function guestInput(b){
   const kj=num(pr.kj)|0,ka=num(pr.ka)|0,press=(b.kj!=null&&kj!==b.kj?4:0)|(b.ka!=null&&ka!==b.ka?8:0);
   b.kj=kj;b.ka=ka;return keys|256|press<<4
 }
-function trialStep(dt,now){
+function trialStep(dt,now,visualDt){
   if(!auth()&&B[NET.me]){
     // Count presses and move my own bunny at once (prediction); the host's snapshots correct it.
     const k=inputBits(B[NET.me]),e=k&~(NET.th|0);NET.th=k;
@@ -259,21 +263,23 @@ function trialStep(dt,now){
     if(!challenge)return;
     const inputs=B.map(b=>!present(b)?0:b.loc?inputBits(b):guestInput(b));
     challenge.step(dt,inputs,B.filter(present).map(b=>b.i));
-    board=challenge.frame();
     if(challenge.state.sound)sfx(challenge.state.sound);
+    // Only the last physics step needs a drawable snapshot, unless the round ends here.
+    if(visualDt===null&&!challenge.state.done)return;
+    board=challenge.frame();
     if(board.done){
       G.sc=B.map(b=>present(b)?Math.min(50,board.totals[b.i]||0):0);
       gameOver()
     }
   }
-  if(!board)return;
-  view=auth()?board:viewStep(dt,now);
+  if(!board||visualDt===null)return;
+  view=auth()?board:viewStep(visualDt,now);
   const own=!auth()&&PRED.pos&&ownInView(PRED.pos);
   for(const [i,x,y,f,st,dead,inv] of view.players){
     const b=B[i];if(!b)continue;
     if(own&&i===NET.me){b.x=own.x;b.y=own.y;b.f=own.face;b.st=own.st}
     else{b.x=x;b.y=y;b.f=f;b.st=st}
-    b.an+=dt;b.mode=dead?1:0;b.inv=inv
+    b.an+=visualDt;b.mode=dead?1:0;b.inv=inv
   }
 }
 function drawTrial(){
@@ -301,7 +307,7 @@ const emptyScores=()=>B.map(()=>0);
 function resetB(b,inv=1.2){
   const group=B.filter(present),n=group.length;
   const x=n===1?160:n===2?(b.i?230:90):58+204*group.indexOf(b)/(n-1);
-  Object.assign(b,{trail:[],x,y:GY,vx:0,vy:0,f:x>160?-1:1,on:1,mode:0,rm:0,dt:0,inv,co:0,jb:0,drop:0,st:0,tx:null,buf:[],saveT:0,air:15,sw:false,pull:0,boost:0,shieldAt:0,sink:0,low:0,spring:false,plat:0});
+  Object.assign(b,{trail:[],x,y:GY,vx:0,vy:0,f:x>160?-1:1,on:1,mode:0,rm:0,dt:0,inv,co:0,jb:0,drop:0,st:0,tx:null,buf:[],playAt:null,lagMin:null,jit:0,saveT:0,air:15,sw:false,pull:0,boost:0,shieldAt:0,sink:0,low:0,spring:false,plat:0});
   if(inv===3&&towerOn())twPlace(b)
 }
 const auth=()=>!G.net||NET.role==='h';
@@ -548,7 +554,7 @@ function loadArcadeSkins(){
   const profiles=PCArcade.read();
   for(const b of B)if(b.act&&b.loc){
     b.skin=profiles[G.net?0:b.i].equipped;
-    if(G.net&&b.skin)warmBunny(arcadeSprite(b.skin))
+    warmBunny(arcadeSprite(b.skin)||BS[b.i])
   }
 }
 // What this computer would pay the next continue with: the richest local wallet that has enough, else the shared bank.
@@ -643,8 +649,14 @@ function stepB(b,dt){if(towerOn()){twStepB(b,dt);return}
     if(guest){NET.cl[1]=G.gd.id;claimScore(3);pops.push({x:G.gd.x,y:G.gd.y-6,s:'+3',t:.9})}else{award(b.i,3,G.gd.x,G.gd.y-6);G.gd=null;G.ng=G.gt+rand(12,20)}}}
 
 function stepEffects(dt){
-  for(const p of parts){p.vy+=400*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.l-=dt}parts=parts.filter(p=>p.l>0);
-  for(const p of pops){p.y-=22*dt;p.t-=dt}pops=pops.filter(p=>p.t>0);for(const p of puffs){p.t-=dt;p.y-=6*dt}puffs=puffs.filter(p=>p.t>0);
+  let n=0;
+  for(const p of parts){p.vy+=400*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.l-=dt;if(p.l>0)parts[n++]=p}
+  parts.length=n;
+  for(const list of [pops,puffs]){
+    const speed=list===pops?22:6;n=0;
+    for(const p of list){p.y-=speed*dt;p.t-=dt;if(p.t>0)list[n++]=p}
+    list.length=n
+  }
   shake=Math.max(0,shake-dt);
 }
 
@@ -771,14 +783,14 @@ function twDecor(id){if(twDecorCache[id])return twDecorCache[id];const c=mk(W,24
     disc(g,240,60,10,'#7f7d9955');disc(g,80,170,6,'#a3a1bd55')}
   return twDecorCache[id]=c}
 function twWalls(id,alpha){const fg=sceneOf(twWorld(id)).fg,e=enlargeSprite(fg),cam=TW.cam,s=renderScale===arcadeScale?2:1,src=s===2?e:fg;
-  cx.globalAlpha=alpha;for(let y=Math.floor(cam/96)*96;y<cam+H;y+=96){const dy=Math.round(y-cam);
+  cx.globalAlpha=alpha;for(let y=Math.floor(cam/96)*96;y<cam+H;y+=96){const dy=snapPixel(y-cam);
     cx.drawImage(src,0,20*s,AL*s,96*s,0,dy,AL,96);cx.drawImage(src,AR*s,20*s,(W-AR)*s,96*s,AR,dy,W-AR,96)}cx.globalAlpha=1}
 function twBack(id,alpha){cx.globalAlpha=alpha;drawSprite(sceneOf(twWorld(id)).bk,0,0);
-  const d=twDecor(id),off=((-TW.cam*.4)%240+240)%240;cx.drawImage(d,0,Math.round(off)-240);cx.drawImage(d,0,Math.round(off));cx.globalAlpha=1}
+  const d=twDecor(id),off=((-TW.cam*.4)%240+240)%240;cx.drawImage(d,0,snapPixel(off)-240);cx.drawImage(d,0,snapPixel(off));cx.globalAlpha=1}
 const TW_STYLE={bosque:['#0f4a24','#38b24c','#9cf07c','#24903c'],fabrica:[OUT,'#8f98ad','#d3d9e6','#5b6377'],nieve:['#2f5f8f','#dfeaf7','#ffffff','#7cc0ec'],luna:[OUT,'#7f7d99','#cfcde2','#5e5c78']};
 function twDrawPlat(p){if(p.broken)return;const sec=twSecOf(p.y).world;let[o,base,hi,dk]=TW_STYLE[sec]||TW_STYLE.bosque;
   if(p.kind==='ice')[o,base,hi,dk]=['#2f5f8f','#a8dcfb','#e6f7ff','#4f8fc4'];if(p.kind==='fragile')[o,base,hi,dk]=['#4a2a14','#c48a52','#e8b77c','#8a5530'];
-  const shake=p.kind==='fragile'&&p.timer>0?(blink(G.gt,20)?1:-1):0,x=Math.round(p.x)+shake,y=Math.round(p.y),w=Math.round(p.w);
+  const shake=p.kind==='fragile'&&p.timer>0?(blink(G.gt,20)?1:-1):0,x=snapPixel(p.x)+shake,y=snapPixel(p.y),w=Math.round(p.w);
   if(twGround(p)){box(o,AL,y-1,AR-AL,H);box(base,AL,y,AR-AL,6);box(hi,AL,y,AR-AL,1);box(dk,AL,y+6,AR-AL,H);return}
   box(o,x-1,y-1,w+2,7);box(base,x,y,w,5);box(hi,x+1,y,w-2,1);box(dk,x,y+4,w,1);
   if(p.kind==='fragile')for(let i=5;i<w-3;i+=9){box('#4a2a14',x+i,y+1,1,3);box('#4a2a14',x+i+1,y+3,2,1)}
@@ -786,7 +798,7 @@ function twDrawPlat(p){if(p.broken)return;const sec=twSecOf(p.y).world;let[o,bas
   if(p.kind==='moving'){box('#ffd23f',x+2,y+2,2,1);box('#ffd23f',x+1,y+2,1,1);box('#ffd23f',x+w-4,y+2,2,1);box('#ffd23f',x+w-2,y+2,1,1)}
   if(p.kind==='spring'){const bg=TW.boing.get(p.id),sq=bg!=null&&G.gt-bg<.2,cxp=x+Math.floor(w/2),h=sq?3:6;
     box(OUT,cxp-6,y-h-2,13,h+2);for(let i=0;i<h;i+=2)box('#c9ced6',cxp-5,y-h+i,11,1);box('#ef3a4a',cxp-5,y-h-1,11,2)}}
-function twDrawHz(h){const x=Math.round(h.x),y=Math.round(h.y);
+function twDrawHz(h){const x=snapPixel(h.x),y=snapPixel(h.y);
   if(h.k==='spikes'){const w=Math.round(twSpikeW(h)),x0=x-(w>>1);if(h.warn>0&&!blink(h.warn,8))return;for(let i=0;i<w;i+=4){box(OUT,x0+i,y-5,4,5);box('#e8eef4',x0+i+1,y-4,2,4);box('#ffffff',x0+i+1,y-4,1,1)}return}
   if(h.k==='rock'){ // shadow on the first platform below while it is warned and falling
     let sy=null;for(const p of TW.s.platforms)if(!p.broken&&p.y>h.y&&h.x>p.x-4&&h.x<p.x+p.w+4&&(sy===null||p.y<sy))sy=p.y;
@@ -810,24 +822,24 @@ function twOverlay(){ // screen space
   const ty=PCTower.threatY(TW.s)-TW.cam;if(ty<H+30){cx.globalAlpha=clamp((H+30-ty)/120,0,.35);box('#ff4d5e',0,H-6,W,6);box('#ff4d5e',0,H-3,W,3);cx.globalAlpha=1}
   if(TW.banner){const k=TW.banner.t,a=clamp(Math.min(k,2.4-k)*3,0,1);cx.globalAlpha=a;cx.font='700 16px Silkscreen, monospace';cx.textAlign='center';cx.textBaseline='middle';
     cx.lineJoin='round';cx.lineWidth=4;cx.strokeStyle=OUT;cx.strokeText(TW.banner.text,W/2,58);cx.fillStyle='#ffd23f';cx.fillText(TW.banner.text,W/2,58);cx.globalAlpha=1;cx.textAlign='start';cx.textBaseline='alphabetic'}}
-function twDraw(){const cam=Math.round(TW.cam);
+function twDraw(){const cam=snapPixel(TW.cam);
   twBack(TW.sec,1);if(TW.fade>0&&TW.prev)twBack(TW.prev,TW.fade);
   cx.save();cx.translate(0,-cam);
   // floor plaques every 5 floors against the right wall (the left side is under the screen HUD)
-  let f=PCTower.floorAt(cam+H+2);for(let y=cam+H;y>cam-4;y--){const g=PCTower.floorAt(y);if(g!==f){f=g;if(g%5===0&&g>0){const w=String(g).length*4+7;box(OUT,AR-2-w,y-5,w,11);box('#4a2c1a',AR-1-w,y-4,w-2,9);txt(String(g),AR-2-w/2,y-2,'#ffd23f')}}}
+  let f=PCTower.floorAt(cam+H+2);for(let y=Math.ceil(cam+H);y>cam-4;y--){const g=PCTower.floorAt(y);if(g!==f){f=g;if(g%5===0&&g>0){const w=String(g).length*4+7;box(OUT,AR-2-w,y-5,w,11);box('#4a2c1a',AR-1-w,y-4,w-2,9);txt(String(g),AR-2-w/2,y-2,'#ffd23f')}}}
   for(const p of TW.s.platforms)if(p.y>cam-10&&p.y<cam+H+10)twDrawPlat(p);
   for(const h of TW.s.hazards)if(h.k==='spikes')twDrawHz(h);
-  const bob=Math.round(Math.sin(G.gt*5));for(const c of TW.s.carrots)if(c.y>cam-10&&c.y<cam+H+10&&!twClaimed(c.id))drawSprite(CAR,Math.round(c.x)-7,Math.round(c.y)-8+bob);
+  const bob=snapPixel(Math.sin(G.gt*5));for(const c of TW.s.carrots)if(c.y>cam-10&&c.y<cam+H+10&&!twClaimed(c.id))drawSprite(CAR,snapPixel(c.x)-7,snapPixel(c.y)-8+bob);
   if(G.net)drawOnlinePlayers();else for(const b of B)drawB(b);
   for(const h of TW.s.hazards)if(h.k!=='spikes')twDrawHz(h);
   twDrawTopo();drawEffects();cx.restore();
   twWalls(TW.sec,1);if(TW.fade>0&&TW.prev)twWalls(TW.prev,TW.fade);
   twOverlay()}
-function tick(dt,now){
+function tick(dt,now,visualDt){
   if(G.ph==='play'){
     const pg=G.gt;if(auth())G.gt+=dt;else stepGuestClock(dt,now);
     for(const h of G.hz)if(h.k!==0&&h.k!==9&&h.k!==WD.faller&&pg<h.t0+1&&G.gt>=h.t0&&Math.floor((G.gt-h.t0)*3)!==Math.floor((pg-h.t0)*3))sfx('warn');
-    if(WD.mini){trialStep(dt,now);return}
+    if(WD.mini){trialStep(dt,now,visualDt);return}
     if(WD.island){
       islandEvents=PCIslands.prep(WD,G.gt);
       if(WD.id==='neon'&&musOn&&Math.floor(pg*2)!==Math.floor(G.gt*2)){
@@ -845,7 +857,7 @@ function tick(dt,now){
       if(!towerOn()){{const SC=WD.sched;while(G.lv<SC.length&&n>=SC[G.lv][0]){addHz(SC[G.lv][1]);G.lv++}
       if(G.lv>=SC.length&&n>=SC[SC.length-1][0]+12*(G.lv-SC.length+1)){addHz(WD.after[G.lv%2]);G.lv++}
       if(G.gt>=G.nt){if(G.hz.filter(h=>h.k===WD.faller).length<(WD.fallCap?WD.fallCap(n):Math.min(4,2+Math.floor(n/30))))addHz(WD.faller);G.nt=G.gt+Math.max(.9,2.2*Math.pow(.98,n))*rand(.85,1.15)*(WD.fallRate||1)}
-      G.hz=G.hz.filter(h=>currentHz(h)!==null)}
+      let count=0;for(const h of G.hz)if(currentHz(h)!==null)G.hz[count++]=h;G.hz.length=count}
       if(G.gd&&G.gt>G.gd.u){G.gd=null;G.ng=G.gt+rand(12,20)}
       if(!G.gd&&G.gt>G.ng){const s=spot(40);G.gd={id:G.id++,x:s.x,y:s.y,u:G.gt+4.5}}}
       if(!B.some(b=>present(b)&&b.mode===0)){if(!G.endAt)G.endAt=G.gt+1.3;else if(G.gt>=G.endAt)gameOver()}else G.endAt=0}}
@@ -902,8 +914,8 @@ function drawSprite(img,x,y){
   else cx.drawImage(img,x,y);
 }
 
-function blit(img,x,y){drawSprite(img,Math.round(x-img.width/2),Math.round(y-img.height/2))}
-function drawSaw(s){cx.save();cx.translate(Math.round(s.x),Math.round(s.y));cx.rotate(Math.round(s.rot*8)/8);drawSprite(SAW,-15,-15);cx.restore()}
+function blit(img,x,y){drawSprite(img,snapPixel(x-img.width/2),snapPixel(y-img.height/2))}
+function drawSaw(s){cx.save();cx.translate(snapPixel(s.x),snapPixel(s.y));cx.rotate(s.rot);drawSprite(SAW,-15,-15);cx.restore()}
 function drawHz(h,layer){const s=currentHz(h);if(!s)return;
   if(h.k>=20){PCIslands.drawHz(cx,h,s,G.gt,layer,warnTri);return}
   if(h.k===9){
@@ -920,7 +932,7 @@ function drawHz(h,layer){const s=currentHz(h);if(!s)return;
   if(h.k===1){if(layer===0)drawSaw(s);return}
   if(layer!==1)return;
   if(h.k===2){blit(MINE[WD.mine]||ballSpr(5,4),s.x,s.y);return}
-  if(h.k===6){cx.save();cx.translate(Math.round(s.x),Math.round(s.y));cx.rotate(Math.round(s.rot*8)/8);drawSprite(GEAR,-11,-11);cx.restore();return}
+  if(h.k===6){cx.save();cx.translate(snapPixel(s.x),snapPixel(s.y));cx.rotate(s.rot);drawSprite(GEAR,-11,-11);cx.restore();return}
   if(h.k===7){blit(orb(Math.round(s.radius),PAL.snow),s.x,s.y);return}
   if(h.k===10){drawLaser(h,s);return}
   if(h.k===11){drawSteamVent(h,s);return}
@@ -1189,23 +1201,28 @@ function drawArcadeTrail(b,design){
 const snapPixel=v=>Math.round(v*renderScale)/renderScale;
 function drawB(b){if(!b.act||b.gone)return;const s=arcadeSprite(b.skin)||BS[b.i],fr=b.st===1?(Math.floor(b.an*12)%2?1:0):b.st,img=(b.f>0?s.r:s.l)[fr];const x=snapPixel(b.x-img.width/2),y=snapPixel(b.y)-img.height+1;
   if(b.mode===1){if(b.y>(towerOn()?TW.cam:0)+200)return;cx.save();cx.translate(x,y+img.height);cx.scale(1,-1);drawSprite(img,0,0);cx.restore();return}
-  if(b.mode===2){const bx=Math.round(b.x),by=Math.round(b.y-6+Math.sin(b.an*3)*1.5);drawSprite(s.r[0],bx-img.width/2,by+8-img.height);
+  if(b.mode===2){const bx=snapPixel(b.x),by=snapPixel(b.y-6+Math.sin(b.an*3)*1.5);drawSprite(s.r[0],bx-img.width/2,by+8-img.height);
     cx.globalAlpha=.28;disc(cx,bx,by,13,'#bff3ff');cx.globalAlpha=1;cx.strokeStyle='#e8fbff';cx.lineWidth=1;cx.beginPath();cx.arc(bx+.5,by+.5,13,0,7);cx.stroke();
-    cx.fillStyle='#fff';cx.fillRect(bx-8,by-8,3,2);cx.fillRect(bx-9,by-6,1,2);cx.fillRect(bx+7,by+6,2,1);if(!G.net&&B[1].act)txt('P'+(b.i+1),bx,by-23-(img.height-17),COL[b.i].c);return}
+    cx.fillStyle='#fff';cx.fillRect(bx-8,by-8,3,2);cx.fillRect(bx-9,by-6,1,2);cx.fillRect(bx+7,by+6,2,1);if(!G.net&&B[1].act)drawPlayerTag(b,bx,by-23-(img.height-17));return}
   const design=PCArcade.skin(b.skin);
   drawArcadeTrail(b,design);
   if(design?.world)PCWorldSkins.aura(cx,design,b.x,b.y-9,G.gt,false,reducedMotion.matches);
-  if(b.inv>0&&blink(G.gt,14)){if(!G.net&&!design?.world)return;cx.globalAlpha=.6}
+  if(b.inv>0)cx.globalAlpha=reducedMotion.matches ? .78 : .8+.18*Math.cos(G.gt*16);
   drawSprite(img,x,y);cx.globalAlpha=1;
   if(design?.world)PCWorldSkins.aura(cx,design,b.x,b.y-9,G.gt,true,reducedMotion.matches);
   if(!G.net&&B[1].act)drawPlayerTag(b,b.x,y-10)
 }
+// The labels never change. Rasterize the outlined glyphs and arrow just once per seat.
+const playerTags=COL.map(({c,a},i)=>{
+  const tag=mk(10,12),g=tag.getContext('2d');
+  txt('P'+(i+1),5,1,c,g);
+  g.fillStyle=OUT;g.fillRect(2,8,7,3);g.fillRect(4,11,3,1);
+  g.fillStyle=a;g.fillRect(3,8,5,1);g.fillRect(4,9,3,1);g.fillRect(5,10,1,1);
+  return tag
+});
 function drawPlayerTag(b,x,y){
-  x=Math.round(x);y=Math.round(y);
-  txt('P'+(b.i+1),x,y,COL[b.i].c);
-  if(b.mode===2)return;
-  cx.fillStyle=OUT;cx.fillRect(x-3,y+7,7,3);cx.fillRect(x-1,y+10,3,1);
-  cx.fillStyle=COL[b.i].a;cx.fillRect(x-2,y+7,5,1);cx.fillRect(x-1,y+8,3,1);cx.fillRect(x,y+9,1,1)
+  const h=b.mode===2?7:12;
+  cx.drawImage(playerTags[b.i],0,0,10,h,snapPixel(x)-5,snapPixel(y)-1,10,h)
 }
 function drawOnlinePlayers(){
   for(const b of B)if(!b.loc)drawB(b);
@@ -1214,10 +1231,10 @@ function drawOnlinePlayers(){
   const tags=[];
   for(const b of B){
     if(!present(b)||b.mode===1)continue;
-    const y=Math.max((towerOn()?Math.round(TW.cam):0)+1,Math.round(b.y)-(b.mode===2?29:26)-(PCArcade.skin(b.skin)?.world?7:0));
-    let x=Math.round(b.x);
+    const y=Math.max((towerOn()?snapPixel(TW.cam):0)+1,snapPixel(b.y)-(b.mode===2?29:26)-(PCArcade.skin(b.skin)?.world?7:0));
+    let x=snapPixel(b.x);
     for(const offset of [0,-11,11,-22,22,-33,33]){
-      const candidate=Math.round(b.x)+offset;
+      const candidate=snapPixel(b.x)+offset;
       if(candidate<6||candidate>W-6||tags.some(t=>Math.abs(t.x-candidate)<10&&Math.abs(t.y-y)<11))continue;
       x=candidate;break
     }
@@ -1226,7 +1243,7 @@ function drawOnlinePlayers(){
 }
 function drawEffects(){
   for(const p of puffs){const k=Math.max(0,p.t/.9),r=Math.round(p.r*(1.4-k*.4));disc(cx,p.x,p.y,r+1,'#c9d6e8');disc(cx,p.x-1,p.y-1,r,'#ffffff')}
-  for(const p of parts){cx.fillStyle=p.c;cx.fillRect(Math.round(p.x),Math.round(p.y),2,2)}
+  for(const p of parts){cx.fillStyle=p.c;cx.fillRect(snapPixel(p.x),snapPixel(p.y),2,2)}
   for(const p of pops)txt(p.s,p.x,p.y,p.s==='+3'?'#ffd23f':'#ffffff');
 }
 let staticWorld=null;
@@ -1245,7 +1262,7 @@ function draw(){
   if(playing)for(const h of G.hz)drawHz(h,0);
   drawSprite(sc.fg,0,0);drawWorldFx();
   if(playing&&WD.island)PCIslands.paint(cx,WD,G.gt,islandEvents,WD.id==='abismo'?B.filter(b=>b.loc&&present(b)):[],reducedMotion.matches,clouds);
-  if(playing){const bob=Math.round(Math.sin(G.gt*5));
+  if(playing){const bob=snapPixel(Math.sin(G.gt*5));
     if(G.car&&!(G.net&&NET.role==='g'&&NET.cl[0]===G.car.id))drawSprite(CAR,Math.round(G.car.x)-7,Math.round(G.car.y)-8+bob);
     if(G.gd&&!(G.net&&NET.role==='g'&&NET.cl[1]===G.gd.id)&&(G.gd.u-G.gt>1.2||blink(G.gt,8))){drawSprite(GOLD,Math.round(G.gd.x)-7,Math.round(G.gd.y)-8+bob);if(blink(G.gt,3)){cx.fillStyle='#fff';cx.fillRect(Math.round(G.gd.x)+5,Math.round(G.gd.y)-8,1,3);cx.fillRect(Math.round(G.gd.x)+4,Math.round(G.gd.y)-7,3,1)}}
     for(const h of G.hz)drawHz(h,1);
@@ -1262,25 +1279,63 @@ function draw(){
   }
   drawEffects();
   cx.restore();drawScr()}
-const scr=$('#scrhud');let scrClock=null,scrScore=null,scrFloor=null,scrTw=false;
-function clearScr(){if(scrClock){scr.replaceChildren();scrClock=scrScore=scrFloor=null}}
-function drawScr(){const on=G.ph==='play'||G.ph==='over',t=Math.max(0,G.gt),m=Math.floor(t/60),ss=Math.floor(t%60),cs=Math.floor(t*100%100);
-  if(!on){clearScr();return}
+// A fixed bitmap clock keeps the hundredths off the DOM layout path. Keep a
+// textual time for screen readers, updating once a second and at game over.
+const scr=$('#scrhud'),digits=mk(44,7);
+{
+  const g=digits.getContext('2d');
+  for(let n=0;n<=10;n++){
+    const bits=n===10?'000010000010000':FONT[n];
+    for(const shadow of [1,0]){
+      g.fillStyle=shadow?OUT:'#fff';
+      for(let i=0;i<15;i++)if(bits[i]==='1')g.fillRect(4*n+i%3+shadow,1+Math.floor(i/3)+shadow,1,1)
+    }
+  }
+}
+let scrClock=null,scrScore=null,scrFloor=null,scrTw=false,clockCtx=null,lastTime='';
+function clearScr(){
+  if(!scrClock)return;
+  scr.replaceChildren();scrClock=scrScore=scrFloor=clockCtx=null;lastTime=''
+}
+function drawScr(){
+  if(G.ph!=='play'&&G.ph!=='over'){clearScr();return}
   const tw=towerOn();if(scrClock&&scrTw!==tw)clearScr();
   if(!scrClock){scrTw=tw;
-    scr.innerHTML=(tw?'<span class="bx fl">Planta <b>0</b></span>':'')+'<span class="bx"><i class="clk"></i>0</span><span class="bx"><i class="crt"></i>0</span>';
-    scrFloor=tw?scr.firstChild.lastChild.firstChild:null;scrClock=scr.children[tw?1:0].lastChild;scrScore=scr.lastChild.lastChild;
+    scr.innerHTML=(tw?'<span class="bx fl">Planta <b>0</b></span>':'')+'<span class="bx"><i class="clk"></i><canvas class="digits" width="28" height="7" aria-hidden="true"></canvas><span class="arcade-sr">0</span></span><span class="bx"><i class="crt"></i>0</span>';
+    const clock=scr.children[tw?1:0];
+    clockCtx=clock.querySelector('canvas').getContext('2d');
+    scrFloor=tw?scr.firstChild.lastChild.firstChild:null;scrClock=clock.lastChild.firstChild;scrScore=scr.lastChild.lastChild;
   }
   if(scrFloor){const f=G.kind==='vs'&&multiplayer()?B.filter(b=>b.act).map(b=>G.fl[b.i]).join(' · '):String(twFloor());if(scrFloor.data!==f)scrFloor.data=f}
-  const time=`${m}:${String(ss).padStart(2,'0')}:${String(cs).padStart(2,'0')}`;
+  const ticks=Math.floor(Math.max(0,G.gt)*100),seconds=fmtT(ticks/100);
+  const time=seconds+':'+String(ticks%100).padStart(2,'0');
+  if(time!==lastTime){
+    const w=4*time.length;
+    if(clockCtx.canvas.width!==w)clockCtx.canvas.width=w;
+    for(let i=0;i<time.length;i++)if(lastTime.length!==time.length||time[i]!==lastTime[i]){
+      clockCtx.clearRect(4*i,0,4,7);
+      clockCtx.drawImage(digits,(time[i]===':'?10:+time[i])*4,0,4,7,4*i,0,4,7)
+    }
+    lastTime=time;
+  }
+  const label=G.ph==='over'?time:seconds;
   const score=G.kind==='vs'?B.filter(b=>b.act).map(b=>G.sc[b.i]).join(' · '):String(total());
-  if(scrClock.data!==time)scrClock.data=time;
+  if(scrClock.data!==label)scrClock.data=label;
   if(scrScore.data!==score)scrScore.data=score;
 }
 
 /* ---------- HUD & overlays ---------- */
-let hudCache='';
-function drawHud(){const two=multiplayer(),pl=i=>`<span class="pl"><span class="chip" style="background:${COL[i].c}"></span>${esc(B[i].nm||'…')} <span class="arcade-score">${carrotIcon}<strong class="n">${G.sc[i]}</strong><span class="arcade-sr"> zanahorias en esta partida</span></span></span>`,tm=fmtT(G.gt);
+let hudCache='',hudState=[];
+function drawHud(){
+  // Avoid formatting and comparing markup (including inline sprite data) on every frame.
+  const two=multiplayer(),state=[WD,G.ph,G.kind,G.net,two,NET?.code,board?.index,board?.round,board?.count];
+  if(!WD.mini){
+    if(!G.net)state.push(Math.floor(G.gt));
+    for(const b of B)state.push(b.act,b.loc,b.gone,b.nm,G.sc[b.i],G.fl[b.i])
+  }
+  if(hudCache&&state.length===hudState.length&&state.every((v,i)=>v===hudState[i]))return;
+  hudState=state;
+  const pl=i=>`<span class="pl"><span class="chip" style="background:${COL[i].c}"></span>${esc(B[i].nm||'…')} <span class="arcade-score">${carrotIcon}<strong class="n">${G.sc[i]}</strong><span class="arcade-sr"> zanahorias en esta partida</span></span></span>`,tm=fmtT(G.gt);
   let h;if(G.ph==='menu'||G.ph==='lobby')h=G.net?`<span class="pl">Sala ${esc(NET.code)}</span>`:'';
   else if(WD.mini&&board){
     h='<span class="mid">'+PCParty.list[board.index].name+(board.count>1?' · '+board.round+'/'+board.count:'')+'</span>'
@@ -1783,32 +1838,37 @@ function applyB(b,a,now,snap=false){if(!Array.isArray(a))return;const tw=towerOn
     else if(b.i===0)clouds[j]=at
   }
   const jump=snap||b.tx===null||m!==b.rm||Math.hypot(x-b.tx,y-b.ty)>60;
-  if(jump){b.x=x;b.y=y;b.buf=[]}
+  if(jump){b.x=x;b.y=y;b.buf=[];b.playAt=null}
   b.tx=x;b.ty=y;b.sampleAt=now;b.netVx=clamp(num(a[7]),-230,230);b.netVy=clamp(num(a[8]),-500,550);
   b.f=a[2]<0?-1:1;b.st=clamp(num(a[3])|0,0,2);b.rm=m;b.inv=a[5]?.5:0;b.skin=PCArcade.skin(a[6])?.id||0;
   const ts=num(a[9]);
   if(ts>0){const lag=now-ts;
-    if(b.lagMin==null||Math.abs(lag-b.lagMin)>5)b.lagMin=lag,b.jit=.03;
+    if(b.lagMin==null||Math.abs(lag-b.lagMin)>5){
+      b.lagMin=lag;b.jit=0;b.buf=[];b.playAt=null
+    }
     else if(lag<b.lagMin)b.lagMin=lag;else b.lagMin+=(lag-b.lagMin)*.002;
     b.jit+=(Math.min(.3,lag-b.lagMin)-b.jit)*.08;
     const t=ts+b.lagMin,buf=b.buf||(b.buf=[]);
     if(!buf.length||t>buf[buf.length-1].t){buf.push({t,x,y,vx:b.netVx,vy:b.netVy,f:b.f,st:b.st});if(buf.length>24)buf.shift()}}
-  else b.buf=null;
+  else{b.buf=null;b.playAt=null;b.lagMin=null}
 }
 function stepRemoteB(b,dt,now){
   if(b.tx===null)return;
   let x=b.tx,y=b.ty;const buf=b.buf;
   if(buf&&buf.length){
-    const rt=now-clamp(.04+b.jit*2.2,.05,.3),last=buf[buf.length-1];
+    // Slew playback toward the new delay instead of jumping backwards when jitter grows.
+    const target=now-clamp(.032+b.jit*1.8,.032,.12),last=buf[buf.length-1];
+    const next=b.playAt==null?target:b.playAt+dt;
+    const rt=b.playAt=Math.abs(target-next)>.2?target:next+clamp(target-next,-.12*dt,.12*dt);
     let shown;
-    if(rt>=last.t){const a=Math.min(rt-last.t,.1);x=last.x+last.vx*a;y=last.y+last.vy*a;shown=last}
+    if(rt>=last.t){const a=Math.min(rt-last.t,.05);x=last.x+last.vx*a;y=last.y+last.vy*a;shown=last}
     else if(rt<=buf[0].t){x=buf[0].x;y=buf[0].y;shown=buf[0]}
     else{let i=buf.length-2;while(i>0&&buf[i].t>rt)i--;const p=buf[i],q=buf[i+1],u=(rt-p.t)/(q.t-p.t||1);x=p.x+(q.x-p.x)*u;y=p.y+(q.y-p.y)*u;shown=u<.5?p:q}
     // facing and animation frame follow the delayed position, not the newest message
     if(b.mode===0){b.f=shown.f;b.st=shown.st}
     x=clamp(x,0,320);if(!towerOn())y=Math.min(y,GY);
   }else if(b.mode===0){const ahead=Math.min(now-b.sampleAt,.065);x=clamp(b.tx+b.netVx*ahead,AL+5,AR-5);y=b.ty+b.netVy*ahead;if(!towerOn())y=clamp(y,14,GY)}
-  const k=1-Math.exp(-dt*(buf&&buf.length?70:28));
+  const k=1-Math.exp(-dt*(buf&&buf.length?110:28));
   b.x+=(x-b.x)*k;b.y+=(y-b.y)*k;b.an+=dt;
 }
 // Guest world clock. The host's clock runs in real time, so the guest follows "now + offset", where the offset comes from the
@@ -1817,7 +1877,7 @@ function stepRemoteB(b,dt,now){
 function stepGuestClock(dt,now){
   const age=now-NET.clockAt,rate=age<.08?1:Math.max(0,1-(age-.08)/.2);
   if(!rate)return;
-  const err=now+NET.clkOff-G.gt;
+  const err=now+NET.clkOff-(G.gt+dt*rate);
   if(Math.abs(err)>.5&&age<.08){G.gt=now+NET.clkOff;return}
   G.gt+=dt*rate*clamp(1+err*2,.9,1.1);
 }
@@ -2004,16 +2064,17 @@ function netIn(now){
   }
 }
 function netOut(now){
-  const me=B[NET.me],playing=G.ph==='play',trial=playing&&WD.mini&&!!me,fast=trial&&PCNet.kind()!=='claude';
-  // A guest's new key state or press goes out at once (not on the next tick of the 30 Hz clock).
-  const sig=trial&&NET.role==='g'?inputBits(me)+'.'+(NET.kj|0)+'.'+(NET.ka|0):'';
-  const urgent=!!sig&&sig!==NET.inSig&&now-(NET.sent||0)>=(fast?1/70:1/30);
-  // In minigames, 4 ms of slack so a 60 Hz display doesn't miss a 60 Hz send by a hair.
-  if(now+(trial?.004:0)<(NET.nextSend||0)&&!urgent)return;
-  // Minigames are simulated only by the host, so it publishes them at 60 Hz (the relay allows 80 messages/s).
-  const iv=fast&&NET.role==='h'?1/60:1/30;
-  // Carry at most half an interval so rounding to a display frame doesn't drop a send every other frame.
-  NET.nextSend=Math.max(now-iv/2,NET.nextSend||now)+iv;NET.outAt=now;
+  const me=B[NET.me],playing=G.ph==='play',trial=playing&&WD.mini&&!!me,fast=PCNet.kind()!=='claude';
+  // Publish direction, jump, drop and rescue changes on the first eligible frame.
+  // The host of a trial already sends at display rate, with no input bits.
+  const sig=!playing||!me?'':!trial?inputBits(me)+'.'+me.mode:
+    NET.role==='g'?inputBits(me)+'.'+(NET.kj|0)+'.'+(NET.ka|0):'';
+  const urgent=fast&&!!sig&&sig!==NET.inSig&&now-(NET.sent??-1)>=1/70;
+  const iv=fast&&trial&&NET.role==='h'?1/60:1/30;
+  const early=now+(trial ? .004 : .001)<(NET.nextSend||0);
+  if(early&&!urgent)return;
+  // An early send starts a fresh interval. Never add its unused time to the next tick.
+  NET.nextSend=(early?now:Math.max(now-iv/2,NET.nextSend||now))+iv;NET.outAt=now;
   const p={r:NET.role,nm:myName(),b:me?packB(me,playing?now:0):null,sv:NET.sv.slice()};
   if(NET.role==='h')p.w=packW();
   else Object.assign(p,{...(trial?{keys:inputBits(me),kj:NET.kj|0,ka:NET.ka|0,ts:r3(now)}:{}),cl:NET.cl.slice(),...(towerOn()?{tc:NET.tc||[],tp:NET.tp||[]}:{}),rq:NET.rq,mr:NET.mr||0,q:G.q,ct:NET.ct||0,cw:NET.cw||0,cn:G.cn,
@@ -2050,13 +2111,13 @@ let last=performance.now();
 function runFrame(t,paint=true){const raw=Math.max(0,(t-last)/1000);last=t;try{
   if(story.active){
     const dt=Math.min(.15,raw);
-    staticWorld=null;setRenderScale(1);
+    staticWorld=null;setRenderScale(story.inLevel?arcadeScale:1);
     story.step(dt,t/1000);music();story.draw();story.drawHud(BANK);
     clearScr();
   }else{const span=Math.min(raw,.25),n=Math.max(1,Math.ceil(span*60-.01)),h=span/n,now=t/1000;
     // Process each presence once per frame, even when physics needs multiple steps.
     if(G.net)netIn(now);
-    for(let i=1;i<=n;i++)tick(h,now-span+h*i);
+    for(let i=1;i<=n;i++)tick(h,now-span+h*i,i===n?span:null);
     if(G.net)netOut(now);
     music();if(paint){
       draw();drawHud();
@@ -2084,6 +2145,6 @@ function frame(t){runFrame(t);requestAnimationFrame(frame)}
   }
   document.addEventListener('visibilitychange',visibility)
 })();
-if(PCNet.debug)window.__PC={get board(){return board},get challenge(){return challenge},get world(){return WD.id},setWorld:id=>setWorld(worldOf(id)),G,get story(){return story.run},get B(){return B},die,addHz,hzPos,hits,restart,get TW(){return TW},get NET(){return NET},get BANK(){return BANK}};
+if(PCNet.debug)window.__PC={mkB,applyB,stepRemoteB,get board(){return board},get challenge(){return challenge},get world(){return WD.id},setWorld:id=>setWorld(worldOf(id)),G,get story(){return story.run},get B(){return B},die,addHz,hzPos,hits,restart,get TW(){return TW},get NET(){return NET},get BANK(){return BANK}};
 setWorld(pickedWorld());prewarm(WD);PCNet.getRoom();show('menu');requestAnimationFrame(frame);
 }

@@ -186,9 +186,9 @@ const PCForestArt = (() => {
     }
     const depths = [.08, .19, .32, .51];
     for (const [i, layer] of cache.get(palette).entries()) {
-      const offset = Math.round(cameraX * depths[i]);
+      const offset = Math.round(cameraX * depths[i] * 2) / 2;
       const first = Math.floor(offset / sceneWidth);
-      const y = i === 0 ? 0 : Math.round((72 - cameraY) * depths[i] * .38);
+      const y = i === 0 ? 0 : Math.round((72 - cameraY) * depths[i] * .38 * 2) / 2;
       for (let n = first; n <= first + 1; n++) {
         const flip = n % 2 !== 0;
         g.save();
@@ -268,8 +268,9 @@ const PCForestArt = (() => {
       groundImage = canvas(run.width, run.height, layer => terrain(layer, run.level.id, run.ground));
       groundTiles = run.ground;
     }
-    const x = Math.round(run.x), y = Math.round(run.y);
-    g.drawImage(groundImage, x, y, width, height, x, y, width, height);
+    // Include the far edge while the camera is between logical pixels.
+    const x = Math.floor(run.x), y = Math.floor(run.y);
+    g.drawImage(groundImage, x, y, width + 1, height + 1, x, y, width + 1, height + 1);
   }
   return { backdrop, terrain, drawGround, platform };
 })();

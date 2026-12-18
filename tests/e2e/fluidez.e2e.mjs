@@ -47,6 +47,44 @@ try {
   assert.ok(arcade.hazards > 0);
   assert.equal(arcade.calls,arcade.hazards);
   console.log('✓ Arcade conserva un toque entre fotogramas y calcula cada obstáculo una vez por paso');
+  const clock = await page.evaluate(() => {
+    const digits = document.querySelector('#scrhud .digits');
+    const observer = new MutationObserver(() => {});
+    observer.observe(document.querySelector('#scrhud'), {subtree:true, characterData:true,childList:true});
+    const before = digits.toDataURL(), t = performance.now();
+    for(let i=1;i<=30;i++) nextFrame(t+i*1000/120);
+    const changed = digits.toDataURL() !== before;
+    const mutations = observer.takeRecords().length;
+    observer.disconnect();
+    return {changed,mutations};
+  });
+  assert.equal(clock.changed,true);
+  assert.ok(clock.mutations<=1);
+  console.log('✓ Las centésimas avanzan a 120 Hz sin cambiar el DOM por fotograma');
+
+  const remote = await page.evaluate(() => {
+    const {mkB,applyB,stepRemoteB} = __PC, b = mkB(1);
+    let backwards = false, stableLag = 0, prev = 0;
+    for(let i=0;i<180;i++){
+      const now = 10+i/120;
+      // 30 Hz movement, 120 Hz display. Introduce jitter and a missing update.
+      if(i%4===0 && i!==100){
+        const sent = now-(i>=96 && i%8===0 ? .016 : 0);
+        applyB(b,[50+(sent-10)*100,140,1,1,0,0,0,100,0,sent],now);
+      }
+      stepRemoteB(b,1/120,now);
+      if(b.x < prev)backwards = true;
+      if(i===90)stableLag = (50+i/120*100-b.x)/100;
+      prev = b.x;
+    }
+    applyB(b,[30,100,1,0,2,0,0,0,0,11.5],11.5);
+    return {stableLag,backwards,reset:b.buf.length===1 && b.x===30 && b.y===100};
+  });
+  assert.ok(remote.stableLag>=0 && remote.stableLag<.045,JSON.stringify(remote));
+  assert.equal(remote.backwards,false);
+  assert.equal(remote.reset,true);
+  console.log('✓ El compañero avanza sin retrocesos con mensajes irregulares y se recoloca al cambiar de estado');
+
   await page.reload();
   const elapsed = await page.evaluate(() => {
     act('story-open'); act('story-solo'); act('story-1-1');
@@ -57,6 +95,7 @@ try {
     return __PC.story.time-start;
   });
   assert.ok(Math.abs(elapsed-1)<.001, String(elapsed));
+  assert.deepEqual(await page.locator('#cv').evaluate(c=>[c.width,c.height]),[640,360]);
   assert.deepEqual(errors,[]);
   console.log('✓ Historia avanza un segundo completo con 20 fotogramas');
 } finally {

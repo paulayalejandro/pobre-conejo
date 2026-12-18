@@ -229,7 +229,12 @@ function create(w,ids,count=5,seed=1,teams=false){
   s.summary=team?(success?'¡Prueba superada!':'Reto pendiente'):s.game.name;
   if(n===deck.length-1)s.done=true;else s.wait=4
  }
- const emit=(k,x,y,a=0,b=0,c=5,o=0)=>s.objects.push(o?[k,round(x),round(y),round(a),round(b),c,o]:[k,round(x),round(y),round(a),round(b),c]);
+ const emit=(k,x,y,a=0,b=0,c=5,o=0)=>{
+  // Mine rows scroll slowly. Keep the extra half pixel in the shared frame.
+  const row=[k,round(x),k==='block'?round(y*2)/2:round(y),round(a),round(b),c];
+  if(o)row.push(o);
+  s.objects.push(row)
+ };
  const label=(x,y,str,c=5,o=0)=>s.objects.push(o?['txt',round(x),round(y),String(str),0,c,o]:['txt',round(x),round(y),String(str),0,c]);
  function gain(p,v=1){p.score+=v;s.sound='car'}
  function hurt(p){
@@ -786,15 +791,17 @@ function predictor(){
 // Between two received frames (a from 0 to 1): what moved a little slides, the rest switches halfway.
 function blend(f0,f1,a){
  if(!f0||f0===f1||a>=1)return f1;
+ if(a<=0)return f0;
  const mix=(u,v,lim)=>abs(v-u)<lim?u+(v-u)*a:a<.5?u:v;
  let objects=a<.5?f0.objects:f1.objects;
  if(f0.objects.length===f1.objects.length)objects=f1.objects.map((o,i)=>{
   const q=f0.objects[i];if(q[0]!==o[0]||q[6]!==o[6])return a<.5?q:o;
+  if(q[1]===o[1]&&q[2]===o[2]&&o[0]!=='line')return o;
   const r=o.slice();r[1]=mix(q[1],o[1],24);r[2]=mix(q[2],o[2],24);
   if(o[0]==='line'){r[3]=mix(q[3],o[3],24);r[4]=mix(q[4],o[4],24)}
   return r});
  const players=f1.players.map(o=>{
-  const q=f0.players.find(r=>r[0]===o[0]);if(!q)return o;
+  const q=f0.players.find(r=>r[0]===o[0]);if(!q||q[1]===o[1]&&q[2]===o[2])return o;
   const r=o.slice();r[1]=mix(q[1],o[1],40);r[2]=mix(q[2],o[2],40);return r});
  return {...f1,objects,players}
 }
@@ -926,7 +933,7 @@ function cachedTile(g,obj,t){
   if(!wave&&i!==0)detail(ctx,local,'mina',0,0);
   tiles.set(key,tile)
  }
- g.drawImage(tile,round(x)-left,round(y)-top);
+ g.drawImage(tile,round(x)-left,round(y*2)/2-top);
  if(!wave&&i===0)detail(g,obj,'mina',t,0);
  return true
 }
