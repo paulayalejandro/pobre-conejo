@@ -349,9 +349,7 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
         }
       }
     }
-    if (host()) {
-      room.send(now, packWorld());
-    } else {
+    if (guest()) {
       const input = scene === 'play' ? readInput() : idle;
       if (input.j && !online.jumpHeld) online.jump++;
       online.jumpHeld = input.j;
@@ -616,8 +614,18 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
   function step(dt, now) {
     stepEffects(dt);
     if (room) syncRoom(now);
-    if (scene !== 'play') return;
-    if (!room || host() && connected) simulate(dt);
+    if (scene !== 'play') {
+      if (host()) room.send(now, packWorld);
+      return;
+    }
+    // Read inputs and send the network snapshot once. Subdivide only the physics.
+    if (!room || host() && connected) {
+      const steps = Math.max(1, Math.ceil(dt * 60 - .01));
+      const levelRun = run;
+      for (let i = 0; i < steps && scene === 'play' && run === levelRun; i++) simulate(dt / steps);
+    }
+    // Publish the just-simulated positions, without waiting another frame.
+    if (host()) room.send(now, packWorld);
     followPlayers(dt);
     setScene(scene, run.carrots, mode === 'local');
   }
@@ -900,7 +908,7 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
     cx.save();
     cx.translate(-Math.round(run.x), -Math.round(run.y));
     const visible = p => p.x + (p.w ?? 0) >= run.x - 30 && p.x <= run.x + W + 30;
-    PCForestArt.terrain(cx, run.level.id, run.ground.filter(visible));
+    PCForestArt.drawGround(cx, run);
     for (const p of [...run.ledges, ...run.movers].filter(visible)) {
       PCForestArt.platform(cx, run.level.id, p, reduced.matches ? 0 : run.time);
     }

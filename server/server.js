@@ -18,7 +18,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const crypto = require('node:crypto');
-const { upgrade } = require('./ws');
+const { upgrade, WSConn } = require('./ws');
 
 const PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
 const ROOM_RE = /^[a-z0-9][a-z0-9_.-]{0,47}$/;
@@ -41,10 +41,13 @@ function serveStatic(req, res) {
   if (file !== PUBLIC_DIR && !file.startsWith(PUBLIC_DIR + path.sep)) { res.writeHead(403).end('Forbidden'); return; }
   fs.stat(file, (e, st) => {
     if (e || !st.isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Not found'); return; }
+    const etag = 'W/"' + st.size + '-' + st.mtimeMs + '"';
+    res.setHeader('ETag', etag);
+    res.setHeader('Cache-Control', 'no-cache');
+    if (req.headers['if-none-match'] === etag) { res.writeHead(304).end(); return; }
     res.writeHead(200, {
       'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream',
       'Content-Length': st.size,
-      'Cache-Control': 'no-cache',
       'X-Content-Type-Options': 'nosniff',
     });
     if (req.method === 'HEAD') { res.end(); return; }
@@ -62,9 +65,10 @@ function createServer({ log = () => {} } = {}) {
 
   const broadcast = (room, from, msg) => {
     const peers = rooms.get(room);
-    if (!peers) return;
+    if (!peers || !peers.size) return;
     const text = typeof msg === 'string' ? msg : JSON.stringify(msg);
-    for (const [peer, c] of peers) if (peer !== from) c.send(text);
+    const frame = WSConn.frame(1, text);
+    for (const [peer, c] of peers) if (peer !== from) c.relay(from, frame, msg.t === 'left');
   };
   const leaveRoom = conn => {
     if (!conn.room) return;
@@ -75,6 +79,7 @@ function createServer({ log = () => {} } = {}) {
       broadcast(conn.room, conn.peer, { t: 'left', peer: conn.peer });
     }
     log(`- ${conn.peer} left ${conn.room}`);
+    conn.pending.clear();
     conn.room = null;
   };
 

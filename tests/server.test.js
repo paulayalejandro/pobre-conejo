@@ -120,3 +120,32 @@ wsTest('limits Arcade rooms to four players and reuses a vacated place', async (
     for (const c of clients) c.ws.close();
   }
 });
+
+test('revalida archivos sin volver a transferirlos si no han cambiado', async () => {
+  const url = base + '/js/game.js';
+  const tag = (await fetch(url, {method:'HEAD'})).headers.get('etag');
+  assert.ok(tag);
+  const cached = await fetch(url, { headers:{'If-None-Match':tag} });
+  assert.equal(cached.status,304);
+  assert.equal(await cached.text(),'');
+  assert.equal((await fetch(url, { headers:{'If-None-Match':'"old"'} })).status,200);
+});
+
+test('una conexión lenta recibe el estado más reciente por jugador y respeta las salidas', () => {
+  const { WSConn } = require('../server/ws');
+  const socket = new (require('node:events').EventEmitter)();
+  const sent = [];
+  socket.setNoDelay = () => {};
+  socket.write = frame => { sent.push(frame); return sent.length > 1; };
+  const conn = new WSConn(socket);
+  const send = (peer, text, leaving=false) => conn.relay(peer,WSConn.frame(1,text),leaving);
+  send('a','primero');
+  for(let i=0;i<100;i++)send('a','avance '+i);
+  send('b','pendiente');
+  send('c','último');
+  send('b','salida',true);
+  assert.equal(conn.pending.size,2);
+  socket.emit('drain');
+  assert.deepEqual(sent.map(f=>f.subarray(2).toString()),['primero','salida','avance 99','último']);
+  assert.equal(conn.pending.size,0);
+});

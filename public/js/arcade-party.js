@@ -908,6 +908,28 @@ function detail(g,obj,game,t,stage){
  }
  if(game==='cadena'&&y<152)for(let n=0;n<w-5;n+=8)rect(g,'#839c75',x+n,y+4,6,4+(n%5))
 }
+// Cache only known tile colours and animation frames, even on received boards.
+const tiles=new Map();
+function cachedTile(g,obj,t){
+ const [k,x,y,a,,i]=obj;
+ const wave=k==='wave';
+ if(wave?(!Number.isInteger(a)||a<0||a>=38):
+    (k!=='block'||a!==26||!Number.isInteger(i)||i<0||i>=colors.length))return false;
+ const key=wave?'wave'+a:'rock'+i;
+ const left=wave?54:0,top=wave?26:0;
+ let tile=tiles.get(key);
+ if(!tile){
+  tile=document.createElement('canvas');
+  tile.width=wave?60:26;tile.height=wave?225:22;
+  const ctx=tile.getContext('2d'),local=[k,left,top,a,0,i];
+  sprite(ctx,local);
+  if(!wave&&i!==0)detail(ctx,local,'mina',0,0);
+  tiles.set(key,tile)
+ }
+ g.drawImage(tile,round(x)-left,round(y)-top);
+ if(!wave&&i===0)detail(g,obj,'mina',t,0);
+ return true
+}
 function draw(g,f,me,bunny,own,localPair=false,still=false){
  const game=list[f.index];
  g.save();
@@ -919,6 +941,7 @@ function draw(g,f,me,bunny,own,localPair=false,still=false){
  const dim=mine?.[13]&2?2:1;
  if(game.id==='eclipse'&&!localPair)rect(g,dim===1?'#ffcd6233':'#33105070',0,15,320,149);
  for(const obj of f.objects){
+  if((obj[0]==='block'||obj[0]==='wave')&&cachedTile(g,obj,still?0:f.tm))continue;
   if(game.id==='eclipse'&&!localPair&&(obj[0]==='floor'&&obj[4]&&obj[4]!==dim||obj[0]==='monster'&&obj[5]!== (dim===1?4:3)))g.globalAlpha=.25;
   const o=obj[6];
   if((dx||dy)&&(o===tag||o===-tag)){const moved=obj.slice(0,6);moved[1]+=o>0?dx:-dx;moved[2]+=dy;sprite(g,moved)}

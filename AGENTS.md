@@ -49,9 +49,11 @@ Sin paso de compilación y sin dependencias. El navegador carga scripts clásico
 9. **Dibujo**: `draw()` y ayudantes; `drawScr()` actualiza el reloj/contador HTML sobre la pantalla.
 10. **HUD y menús**: `drawHud()` (barra superior), `screens` (HTML de cada pantalla superpuesta), `act()` (acciones de botones). Las pantallas de Arcade (dos jugadores, online, sala, espera y resultados) usan botones grandes con dibujo (`tile()`, iconos en pixel art en `ICON`/`ico()`) y llevan el panel de ajustes de sonido `settingsBar()` (acciones `set-mus`/`set-sfx`, sincronizado con los botones de la barra por `setBtns()`).
 11. **Online**: `netCreate`, `netJoin`, `netIn` (leer a los demás), `netOut` (publicar lo mío), `packB/applyB`, `packW/applyW`.
-12. **Bucle**: `requestAnimationFrame` → `runFrame()`. El Arcade va en tiempo real: si un fotograma tarda, se divide en pasos de como mucho 1/60 s (hasta 0,25 s por fotograma) en vez de ir a cámara lenta. En una partida online con la pestaña oculta, un temporizador en un *worker* sigue llamando a `runFrame` 30 veces por segundo sin dibujar, para que los demás no vean congelarse la partida. La historia sigue con `dt` limitado a 33 ms.
+12. **Bucle**: `requestAnimationFrame` → `runFrame()`. El Arcade va en tiempo real: si un fotograma tarda, se divide en pasos de como mucho 1/60 s (hasta 0,25 s por fotograma) en vez de ir a cámara lenta. En una partida online con la pestaña oculta, un temporizador en un *worker* sigue llamando a `runFrame` 30 veces por segundo sin dibujar, para que los demás no vean congelarse la partida. Historia divide hasta 150 ms en pasos de física de 1/60 s como máximo. Solo se dibuja una vez por fotograma. La geometría de cada obstáculo de Arcade se reutiliza mientras no avance el reloj.
 
 ### 3.2 Modelo de red
+
+El relé codifica una vez cada actualización para toda la sala. Si se llena el búfer de un destinatario, conserva únicamente el último estado por emisor hasta que el socket vuelva a admitir datos. Una salida descarta el estado pendiente del jugador que se va.
 
 - **Todo viaja como "presencia"**: cada pestaña publica un objeto con su estado completo (~30 veces/s, solo si cambió o cada segundo). No hay eventos sueltos; así una pérdida de mensajes o una reconexión no rompe nada.
 - **Anfitrión autoritativo del mundo** (obstáculos, zanahorias, puntuación, fases, fin de partida). **Cada cliente es autoritativo de su propio conejo** (física, colisiones, muerte, burbuja). El invitado reclama zanahorias y el anfitrión las concede.

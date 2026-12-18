@@ -55,11 +55,14 @@ const platX=(p,t)=>p.amp?p.bx+p.amp*sin(.8*t+p.ph):p.x;
 const ink='#17132e';
 function rect(g,c,x,y,w,h){g.fillStyle=c;g.fillRect(round(x),round(y),round(w),round(h))}
 function dot(g,c,x,y,r){
- for(let a=-r;a<=r;a++){let n=floor(Math.sqrt(r*r-a*a));rect(g,c,x-n,y+a,n*2+1,1)}
+ g.fillStyle=c;
+ for(let a=-r;a<=r;a++){const n=floor(Math.sqrt(r*r-a*a));g.fillRect(round(x-n),round(y+a),n*2+1,1)}
 }
 function line(g,c,x,y,u,v,size=1){
  const n=Math.max(1,Math.ceil(hypot(u-x,v-y)));
- for(let i=0;i<=n;i++)rect(g,c,x+(u-x)*i/n,y+(v-y)*i/n,size,size)
+ g.fillStyle=c;
+ const w=round(size);
+ for(let i=0;i<=n;i++)g.fillRect(round(x+(u-x)*i/n),round(y+(v-y)*i/n),w,w)
 }
 function star(g,x,y,c){rect(g,c,x-2,y,5,1);rect(g,c,x,y-2,1,5)}
 const cache=[];

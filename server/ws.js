@@ -16,6 +16,16 @@ class WSConn extends EventEmitter {
     this.frag = null;
     this.open = true;
     this.alive = true;
+    this.pending = new Map();
+    this.blocked = false;
+    socket.on('drain', () => {
+      this.blocked = false;
+      for (const [peer, frame] of this.pending) {
+        this.pending.delete(peer);
+        this.writeFrame(frame);
+        if (this.blocked) break;
+      }
+    });
     socket.setNoDelay(true);
     socket.on('data', d => this._data(d));
     socket.on('close', () => this._closed());
@@ -72,16 +82,33 @@ class WSConn extends EventEmitter {
     this.emit('message', payload.toString('utf8'));
   }
 
-  _send(op, payload) {
-    if (!this.open) return;
-    const len = payload.length;
-    let head;
-    if (len < 126) { head = Buffer.alloc(2); head[1] = len; }
-    else if (len < 65536) { head = Buffer.alloc(4); head[1] = 126; head.writeUInt16BE(len, 2); }
-    else { head = Buffer.alloc(10); head[1] = 127; head.writeBigUInt64BE(BigInt(len), 2); }
-    head[0] = 0x80 | op;
-    try { this.socket.write(Buffer.concat([head, payload])); } catch { this._closed(); }
+  static frame(op, payload) {
+    const len = Buffer.byteLength(payload);
+    const offset = len < 126 ? 2 : len < 65536 ? 4 : 10;
+    const frame = Buffer.allocUnsafe(offset + len);
+    frame[0] = 0x80 | op;
+    frame[1] = offset === 2 ? len : offset === 4 ? 126 : 127;
+    if (offset === 4) frame.writeUInt16BE(len, 2);
+    if (offset === 10) frame.writeBigUInt64BE(BigInt(len), 2);
+    if (typeof payload === 'string') frame.write(payload, offset);
+    else payload.copy(frame, offset);
+    return frame;
   }
+
+  writeFrame(frame) {
+    if (!this.open) return;
+    try { if (!this.socket.write(frame)) this.blocked = true; }
+    catch { this._closed(); }
+  }
+
+  // A slow recipient only needs each peer's newest complete snapshot.
+  relay(peer, frame, leaving) {
+    if (leaving) this.pending.delete(peer);
+    else if (this.blocked) { this.pending.set(peer, frame); return; }
+    this.writeFrame(frame);
+  }
+
+  _send(op, payload) { this.writeFrame(WSConn.frame(op, payload)); }
 
   send(text) { this._send(0x1, Buffer.from(String(text), 'utf8')); }
   ping() { this.alive = false; this._send(0x9, Buffer.alloc(0)); }
