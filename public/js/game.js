@@ -3,7 +3,7 @@
    See AGENTS.md for the architecture and the rules for changing this file. */
 {
 const $=s=>document.querySelector(s);
-const cv=$('#cv'),cx=cv.getContext('2d'),ov=$('#ov'),hud=$('#hud');
+const cv=$('#cv'),cx=cv.getContext('2d',{alpha:false}),ov=$('#ov'),hud=$('#hud');
 const W=320,H=180,AL=24,AR=296,GY=152,GR=1150,JV=-345,RUN=118,MX=160,MY=64,MR=50;
 const PL=[{x:AL,y:GY,w:AR-AL,g:1},{x:70,y:118,w:20},{x:142,y:118,w:36},{x:230,y:118,w:20},{x:88,y:83,w:36},{x:196,y:83,w:36},{x:70,y:48,w:20},{x:142,y:48,w:36},{x:230,y:48,w:20}];
 const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -180,19 +180,24 @@ function music(){const tw=towerOn()&&G.ph!=='menu'&&G.ph!=='lobby';PCMusic.updat
 function sting(rec){PCMusic.end(ac(),musOn,rec)}
 
 /* ---------- input ---------- */
-const keys={};
+// Preserve taps that begin and end between two animation frames.
+const keys={},taps=new Set();
+function pressKey(code){
+  if(!keys[code]&&G.ph==='play')taps.add(code);
+  keys[code]=1
+}
 const KS={wasd:{l:['KeyA'],r:['KeyD'],j:['KeyW'],d:['KeyS']},arr:{l:['ArrowLeft'],r:['ArrowRight'],j:['ArrowUp'],d:['ArrowDown']},
   all:{l:['KeyA','ArrowLeft','TL'],r:['KeyD','ArrowRight','TR'],j:['KeyW','ArrowUp','Space','TJ'],d:['KeyS','ArrowDown','TD']}};
 KS.story1={l:['KeyA','TL'],r:['KeyD','TR'],j:['KeyW','TJ'],d:['KeyS','TD']};
 KS.story2={l:['ArrowLeft','T2L'],r:['ArrowRight','T2R'],j:['ArrowUp','T2J'],d:['ArrowDown','T2D']};
-const down=(set,k)=>KS[set][k].some(c=>keys[c]);
-addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(G.ph==='play'&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code))e.preventDefault();keys[e.code]=1});
+const down=(set,k)=>KS[set][k].some(c=>keys[c]||taps.has(c));
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(G.ph==='play'&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code))e.preventDefault();if(!e.repeat)pressKey(e.code)});
 addEventListener('keyup',e=>{keys[e.code]=0});
-addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
+addEventListener('blur',()=>{taps.clear();for(const k in keys)keys[k]=0});
 const pad=$('#pad'),storyPad=$('#story-pad');
 const touchPad=matchMedia('(pointer:coarse)');
 if(touchPad.matches)pad.classList.add('show');
-for(const b of document.querySelectorAll('.pad button')){const k=b.dataset.k,on=v=>e=>{e.preventDefault();keys[k]=v;b.classList.toggle('down',!!v)};
+for(const b of document.querySelectorAll('.pad button')){const k=b.dataset.k,on=v=>e=>{e.preventDefault();if(v)pressKey(k);else keys[k]=0;b.classList.toggle('down',!!v)};
   b.addEventListener('pointerdown',e=>{try{b.setPointerCapture(e.pointerId)}catch{}on(1)(e)});for(const ev of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,on(0))}
 
 /* ---------- state ---------- */
@@ -396,11 +401,20 @@ const hzWarnAt=h=>h.k>=20?PCIslands.warnAt(h):h.k===0?[h.a,4]:h.k===1?perim(h.a)
   h.k===10?(h.b===1?[h.a,16]:[AL+12,h.a]):h.k===11?[h.a,GY-8]:h.k===12?[h.a,h.b-7]:h.k===13?[h.a-h.d*24,h.b-28]:
   h.k===14?[h.a-h.d*18,GY-8]:h.k===15||h.k===17?[h.a,h.b]:h.k===16?[160-h.d*118,36]:
   h.k===18?[h.d>0?AL+12:AR-12,h.b]:h.k===19?[160+(PHASE_STOPS[h.c][0]-160)*h.d,PHASE_STOPS[h.c][1]]:[AL+12,h.a];
+// A hazard is immutable once published. Share the geometry for one simulation instant
+// across both players, spawn checks and the three paint layers. Keep it off the wire.
+const geometry=new WeakMap();
+function currentHz(h){
+  let entry=geometry.get(h);
+  if(!entry){entry={};geometry.set(h,entry)}
+  if(entry.t!==G.gt){entry.t=G.gt;entry.shape=hzPos(h,G.gt)}
+  return entry.shape
+}
 function horizontalPush(b){
   let push=WD.island?PCIslands.push(WD,b,G.gt,G.hz):0;
   for(const h of G.hz){
     if(h.k!==8&&h.k!==17)continue;
-    const s=hzPos(h,G.gt);
+    const s=currentHz(h);
     if(s.w)continue;
     if(h.k===8){push+=s.wind;continue}
     const dx=s.x-b.x, distance=Math.hypot(dx,s.y-(b.y-6));
@@ -486,9 +500,16 @@ function addHz(k){const n=level(),h={id:G.id++,k,t0:G.gt,a:0,b:0,c:0,d:0};
   }
   else{const al=B.filter(b=>b.act&&b.mode===0),tg=al[Math.floor(Math.random()*al.length)];h.a=Math.round(tg&&Math.random()<.55?clamp(tg.x+rand(-12,12),AL+6,AR-6):rand(AL+6,AR-6));h.b=Math.min(36,18+n*.12)}
   G.hz.push(h)}
-function spot(minB){let best=null,bs=-1;for(let i=0;i<40;i++){const x=rand(36,284),y=rand(22,140);
+function spot(minB){
+  const danger=[];
+  for(const h of G.hz){
+    const s=currentHz(h);if(!s)continue;
+    const [px,py]=s.w?hzWarnAt(h):[s.x,s.y];
+    danger.push({h,px,py})
+  }
+  let best=null,bs=-1;for(let i=0;i<40;i++){const x=rand(36,284),y=rand(22,140);
   if(PL.some(p=>x>p.x-6&&x<p.x+p.w+6&&y>p.y-8&&y<p.y+10))continue;
-  let dh=1e9;for(const h of G.hz){const s=hzPos(h,G.gt);if(!s)continue;const[px,py]=s.w?hzWarnAt(h):[s.x,s.y];dh=Math.min(dh,Math.hypot(px-x,py-y));if(h.k===10)dh=Math.min(dh,Math.abs((h.b===1?x:y)-h.a)+4);if(h.k===5&&y<h.b)dh=Math.min(dh,Math.abs(x-h.a));if(h.k===3)dh=Math.min(dh,Math.abs(Math.hypot(x-(h.c||MX),y-(h.d||MY))-MR)+4)}
+  let dh=1e9;for(const {h,px,py} of danger){dh=Math.min(dh,Math.hypot(px-x,py-y));if(h.k===10)dh=Math.min(dh,Math.abs((h.b===1?x:y)-h.a)+4);if(h.k===5&&y<h.b)dh=Math.min(dh,Math.abs(x-h.a));if(h.k===3)dh=Math.min(dh,Math.abs(Math.hypot(x-(h.c||MX),y-(h.d||MY))-MR)+4)}
   const sc=Math.min(dh,40)+Math.min(far(x,y),minB);if(sc>bs){bs=sc;best={x:Math.round(x),y:Math.round(y)}}}return best||{x:160,y:100}}
 function spawnCarrot(){G.car={id:G.id++,...spot(70)}}
 
@@ -609,7 +630,7 @@ function stepB(b,dt){if(towerOn()){twStepB(b,dt);return}
   animateB(b,dt);
   if(WD.island&&b.inv<=0&&(b.air<=0||islandEvents.some(h=>PCIslands.touch(b,h)))){b.air=12;die(b);return}
   let sinking=false;
-  if(b.inv<=0)for(const h of G.hz)if(hits(b,h,hzPos(h,G.gt))){
+  if(b.inv<=0)for(const h of G.hz)if(hits(b,h,currentHz(h))){
     if(h.k===34){sinking=true;continue}
     die(b);return
   }
@@ -824,7 +845,7 @@ function tick(dt,now){
       if(!towerOn()){{const SC=WD.sched;while(G.lv<SC.length&&n>=SC[G.lv][0]){addHz(SC[G.lv][1]);G.lv++}
       if(G.lv>=SC.length&&n>=SC[SC.length-1][0]+12*(G.lv-SC.length+1)){addHz(WD.after[G.lv%2]);G.lv++}
       if(G.gt>=G.nt){if(G.hz.filter(h=>h.k===WD.faller).length<(WD.fallCap?WD.fallCap(n):Math.min(4,2+Math.floor(n/30))))addHz(WD.faller);G.nt=G.gt+Math.max(.9,2.2*Math.pow(.98,n))*rand(.85,1.15)*(WD.fallRate||1)}
-      G.hz=G.hz.filter(h=>hzPos(h,G.gt)!==null)}
+      G.hz=G.hz.filter(h=>currentHz(h)!==null)}
       if(G.gd&&G.gt>G.gd.u){G.gd=null;G.ng=G.gt+rand(12,20)}
       if(!G.gd&&G.gt>G.ng){const s=spot(40);G.gd={id:G.id++,x:s.x,y:s.y,u:G.gt+4.5}}}
       if(!B.some(b=>present(b)&&b.mode===0)){if(!G.endAt)G.endAt=G.gt+1.3;else if(G.gt>=G.endAt)gameOver()}else G.endAt=0}}
@@ -883,7 +904,7 @@ function drawSprite(img,x,y){
 
 function blit(img,x,y){drawSprite(img,Math.round(x-img.width/2),Math.round(y-img.height/2))}
 function drawSaw(s){cx.save();cx.translate(Math.round(s.x),Math.round(s.y));cx.rotate(Math.round(s.rot*8)/8);drawSprite(SAW,-15,-15);cx.restore()}
-function drawHz(h,layer){const s=hzPos(h,G.gt);if(!s)return;
+function drawHz(h,layer){const s=currentHz(h);if(!s)return;
   if(h.k>=20){PCIslands.drawHz(cx,h,s,G.gt,layer,warnTri);return}
   if(h.k===9){
     if(layer!==1)return;
@@ -1104,7 +1125,11 @@ function drawPhaseProbe(s){
 const sceneOf=w=>w.island||w.mini?PCIslands.scene(w):w.id==='bosque'?{bk:BK,fg:FG}:PCWorlds.paint(w);
 // Prepare the world's scenery and every hazard sprite at high resolution when the world is chosen,
 // so nothing is generated (canvas readback + Scale2x) in the middle of a game when a hazard first appears.
-function prewarm(w){const sc=sceneOf(w),imgs=[sc.bk,sc.fg,...(w.vertical?WORLDS.filter(o=>!o.vertical&&!o.island&&!o.mini).flatMap(o=>[sceneOf(o).bk,sceneOf(o).fg]):[]),CAR,GOLD,ARROW,BOLT,ICICLE,GEAR,METEOR,MINE.ice,MINE.rock,SAW,ANCH,LINK,CANNON,CANNON_L,CANNON_F,CANNON_FL,ballSpr(5,4),ballSpr(12,0),ballSpr(4,0)];
+const warmed=new WeakSet();
+function prewarm(w){
+  if(warmed.has(w))return;
+  warmed.add(w);
+  const sc=sceneOf(w),imgs=[sc.bk,sc.fg,...(w.vertical?WORLDS.filter(o=>!o.vertical&&!o.island&&!o.mini).flatMap(o=>[sceneOf(o).bk,sceneOf(o).fg]):[]),CAR,GOLD,ARROW,BOLT,ICICLE,GEAR,METEOR,MINE.ice,MINE.rock,SAW,ANCH,LINK,CANNON,CANNON_L,CANNON_F,CANNON_FL,ballSpr(5,4),ballSpr(12,0),ballSpr(4,0)];
   if(w.id==='nieve')imgs.push(ICE_MACE);
   for(let r=6;r<=10;r++)imgs.push(orb(r,PAL.snow));
   // Draw each sprite once (almost invisible, the next frame repaints everything) so the browser uploads it to the
@@ -1161,7 +1186,8 @@ function drawArcadeTrail(b,design){
   }
   cx.globalAlpha=1;
 }
-function drawB(b){if(!b.act||b.gone)return;const s=arcadeSprite(b.skin)||BS[b.i],fr=b.st===1?(Math.floor(b.an*12)%2?1:0):b.st,img=(b.f>0?s.r:s.l)[fr];const x=Math.round(b.x)-img.width/2,y=Math.round(b.y)-img.height+1;
+const snapPixel=v=>Math.round(v*renderScale)/renderScale;
+function drawB(b){if(!b.act||b.gone)return;const s=arcadeSprite(b.skin)||BS[b.i],fr=b.st===1?(Math.floor(b.an*12)%2?1:0):b.st,img=(b.f>0?s.r:s.l)[fr];const x=snapPixel(b.x-img.width/2),y=snapPixel(b.y)-img.height+1;
   if(b.mode===1){if(b.y>(towerOn()?TW.cam:0)+200)return;cx.save();cx.translate(x,y+img.height);cx.scale(1,-1);drawSprite(img,0,0);cx.restore();return}
   if(b.mode===2){const bx=Math.round(b.x),by=Math.round(b.y-6+Math.sin(b.an*3)*1.5);drawSprite(s.r[0],bx-img.width/2,by+8-img.height);
     cx.globalAlpha=.28;disc(cx,bx,by,13,'#bff3ff');cx.globalAlpha=1;cx.strokeStyle='#e8fbff';cx.lineWidth=1;cx.beginPath();cx.arc(bx+.5,by+.5,13,0,7);cx.stroke();
@@ -1203,8 +1229,13 @@ function drawEffects(){
   for(const p of parts){cx.fillStyle=p.c;cx.fillRect(Math.round(p.x),Math.round(p.y),2,2)}
   for(const p of pops)txt(p.s,p.x,p.y,p.s==='+3'?'#ffd23f':'#ffffff');
 }
+let staticWorld=null;
 function draw(){
   const playing=G.ph==='play'||G.ph==='over';
+  // The menu overlay is HTML. Leave a stationary background on the canvas.
+  const stationary=!playing&&WD.id!=='nieve'&&WD.id!=='fabrica'&&!parts.length&&!pops.length&&!puffs.length&&!shake;
+  if(stationary&&staticWorld===WD)return;
+  staticWorld=stationary?WD:null;
   setRenderScale(playing?arcadeScale:1);
   cx.imageSmoothingEnabled=false;cx.save();
   if(shake>0)cx.translate(Math.round(rand(-2,2)),Math.round(rand(-2,2)));
@@ -1777,7 +1808,7 @@ function stepRemoteB(b,dt,now){
     if(b.mode===0){b.f=shown.f;b.st=shown.st}
     x=clamp(x,0,320);if(!towerOn())y=Math.min(y,GY);
   }else if(b.mode===0){const ahead=Math.min(now-b.sampleAt,.065);x=clamp(b.tx+b.netVx*ahead,AL+5,AR-5);y=b.ty+b.netVy*ahead;if(!towerOn())y=clamp(y,14,GY)}
-  const k=1-Math.exp(-dt*(buf&&buf.length?45:28));
+  const k=1-Math.exp(-dt*(buf&&buf.length?70:28));
   b.x+=(x-b.x)*k;b.y+=(y-b.y)*k;b.an+=dt;
 }
 // Guest world clock. The host's clock runs in real time, so the guest follows "now + offset", where the offset comes from the
@@ -2018,8 +2049,8 @@ let last=performance.now();
 // so the host's clock (and with it every obstacle on the guest's screen) never drifts from real time.
 function runFrame(t,paint=true){const raw=Math.max(0,(t-last)/1000);last=t;try{
   if(story.active){
-    const dt=Math.min(.033,raw);
-    setRenderScale(1);
+    const dt=Math.min(.15,raw);
+    staticWorld=null;setRenderScale(1);
     story.step(dt,t/1000);music();story.draw();story.drawHud(BANK);
     clearScr();
   }else{const span=Math.min(raw,.25),n=Math.max(1,Math.ceil(span*60-.01)),h=span/n,now=t/1000;
@@ -2031,13 +2062,28 @@ function runFrame(t,paint=true){const raw=Math.max(0,(t-last)/1000);last=t;try{
       draw();drawHud();
       if(ovState==='shop'&&!reducedMotion.matches&&ov.querySelector('.lookbook[open]'))paintPreview(now)
     }}
-}catch(e){console.error(e)}}
+}catch(e){console.error(e)}finally{taps.clear()}}
 function frame(t){runFrame(t);requestAnimationFrame(frame)}
 // Browsers stop requestAnimationFrame in a hidden tab. In an online game the other player still needs this tab to move
 // (the host runs the world), so a worker timer keeps the game ticking 30 times a second without painting.
-(function(){let w=null;const onTick=()=>{if(document.hidden&&G.net&&!story.active)runFrame(performance.now(),false)};
-  try{w=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'],{type:'text/javascript'})));w.onmessage=onTick}
-  catch{setInterval(onTick,33)}})();
+// Keep the timer asleep while the display supplies frames.
+(function(){
+  let worker=null,timer=null;
+  function onTick(){if(document.hidden&&G.net&&!story.active)runFrame(performance.now(),false)}
+  function visibility(){
+    if(!document.hidden){
+      worker?.terminate();worker=null;clearInterval(timer);timer=null;
+      if(!G.net&&!story.active)last=performance.now();
+      return
+    }
+    if(!G.net||story.active||worker||timer)return;
+    const url=URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'],{type:'text/javascript'}));
+    try{worker=new Worker(url);worker.onmessage=onTick}
+    catch{timer=setInterval(onTick,33)}
+    finally{URL.revokeObjectURL(url)}
+  }
+  document.addEventListener('visibilitychange',visibility)
+})();
 if(PCNet.debug)window.__PC={get board(){return board},get challenge(){return challenge},get world(){return WD.id},setWorld:id=>setWorld(worldOf(id)),G,get story(){return story.run},get B(){return B},die,addHz,hzPos,hits,restart,get TW(){return TW},get NET(){return NET},get BANK(){return BANK}};
 setWorld(pickedWorld());prewarm(WD);PCNet.getRoom();show('menu');requestAnimationFrame(frame);
 }

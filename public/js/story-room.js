@@ -26,8 +26,10 @@ const PCStoryRoom = (room, role, code) => {
     return null;
   }
 
-  function send(now, data) {
-    if (now - sent < 1 / 30 || !room.connected()) return;
+  function send(now, snapshot) {
+    // Don't miss a 30 Hz slot because a display timestamp rounded down.
+    if (now - sent < 1 / 30 - .001 || !room.connected()) return;
+    const data = typeof snapshot === 'function' ? snapshot() : snapshot;
     const payload = JSON.stringify([partner, data]);
     if (payload === lastPayload && now - sent < .5) return;
     lastPayload = payload;

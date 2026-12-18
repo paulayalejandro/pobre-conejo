@@ -261,5 +261,15 @@ const PCForestArt = (() => {
     }
   }
 
-  return { backdrop, terrain, platform };
+  // The ground never moves. Retain only the current level's pixels, including flowers.
+  let groundTiles, groundImage;
+  function drawGround(g, run) {
+    if (groundTiles !== run.ground) {
+      groundImage = canvas(run.width, run.height, layer => terrain(layer, run.level.id, run.ground));
+      groundTiles = run.ground;
+    }
+    const x = Math.round(run.x), y = Math.round(run.y);
+    g.drawImage(groundImage, x, y, width, height, x, y, width, height);
+  }
+  return { backdrop, terrain, drawGround, platform };
 })();

@@ -86,9 +86,17 @@
         if (!NAME_RE.test(name)) return Promise.reject(err('invalid_argument', 'bad room name'));
         return new Promise((resolve, reject) => {
           let ws = null, left = false, ready = false, retries = 0;
-          const named = makeNamed(name,
-            p => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'presence', p })); },
-            () => { left = true; try { ws && ws.readyState === 1 && ws.send(JSON.stringify({ t: 'leave' })); ws && ws.close(1000); } catch {} },
+          let pending = null;
+          function publish() {
+            if (left || !ws || ws.readyState !== 1 || pending !== null) return;
+            if (ws.bufferedAmount > 8192) {
+              pending = setTimeout(() => { pending = null; publish(); }, 16);
+              return;
+            }
+            ws.send(JSON.stringify({ t: 'presence', p: named.mine() }));
+          }
+          const named = makeNamed(name, publish,
+            () => { left = true; clearTimeout(pending); try { ws && ws.readyState === 1 && ws.send(JSON.stringify({ t: 'leave' })); ws && ws.close(1000); } catch {} },
             () => !!ws && ws.readyState === 1);
           const timer = setTimeout(() => { if (!ready) { left = true; try { ws && ws.close(); } catch {} reject(err('upstream_error', 'no answer from ' + wsUrl())); } }, 6000);
           const open = () => {
@@ -106,6 +114,7 @@
               else if (m.t === 'error' && !ready) { clearTimeout(timer); left = true; ws.close(); reject(err(m.code || 'upstream_error', m.message || 'server error')); }
             };
             ws.onclose = () => {
+              clearTimeout(pending); pending = null;
               named.clearOthers();
               if (left || !ready) return;
               if (retries++ < 20) setTimeout(open, Math.min(4000, 500 * retries)); // reconnect and re-join
