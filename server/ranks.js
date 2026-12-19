@@ -1,6 +1,7 @@
 'use strict';
 const crypto = require('node:crypto');
 const scrypt = require('node:util').promisify(crypto.scrypt);
+const aliases = require('../public/js/aliases');
 const {rankStore} = require('./rank-store');
 
 // Same indices as PCWorlds + PCIslands. Never accept Party or Story data.
@@ -10,6 +11,11 @@ const modes = ['solo','duo','squad','duo-vs','squad-vs'];
 const category = (size,vs) => size===1?'solo':(size===2?'duo':'squad')+(vs?'-vs':'');
 const random = () => crypto.randomBytes(24).toString('hex');
 const digest = value => crypto.createHash('sha256').update(value).digest('hex');
+// Account IDs are immutable and case-insensitive. Only authenticated sessions
+// and records persisted by this server can supply a creator badge.
+const userKey = name => 'user-'+digest(aliases.key(name));
+const creator = name => !!name && aliases.key(name)==='alejoo';
+const identify = row => ({...row,creator:row.names.findIndex(creator)});
 const compare = (a,b) => b.score-a.score || b.ms-a.ms || a.at-b.at;
 const valid = (value,max) => Number.isSafeInteger(value) && value>=0 && value<=max;
 const MAX_MS = 4*60*60*1000;
@@ -67,7 +73,7 @@ function rankings(options={}) {
     return digest((req.headers.cookie||'').match(new RegExp('(?:^|; *)'+name+'=([a-f0-9]{48})(?:;|$)'))?.[1]||'');
   }
   const user = (req,slot=0) => active(sessions,sessionKey(req,slot))?.name;
-  const info = req => ({names:[user(req),user(req,1)],temporary});
+  const info = req => identify({names:[user(req),user(req,1)],temporary});
   function cookie(req,res,slot,name) {
     const value=name?random():'',ttl=slot?8*3600:30*86400;
     sessions.delete(sessionKey(req,slot));
@@ -82,16 +88,22 @@ function rankings(options={}) {
     if(action==='logout') {
       cookie(req,res,slot,null);
       if(!slot) cookie(req,res,1,null);
-      return {names:slot?[user(req),null]:[null,null],temporary};
+      return identify({names:slot?[user(req),null]:[null,null],temporary});
     }
     limit('auth:'+ip,18);
-    const name=typeof data.name==='string'?data.name.trim().normalize('NFC'):'';
-    if(!/^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑüÜ_]{3,12}$/.test(name)) fail(400,'Usa entre 3 y 12 letras, números o guiones bajos.');
+    const name=aliases.normalize(data.name);
+    if(action==='register'){
+      if(!aliases.valid(name))fail(400,aliases.rule);
+      if(aliases.reserved(name))fail(409,'Ese alias está reservado.');
+    } else if(!/^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑüÜ_]{3,12}$/.test(name)){
+      // Preserve access for accounts created before the letters-only rule.
+      fail(400,'Comprueba el alias de tu cuenta.');
+    }
     if(typeof data.password!=='string'||data.password.length<8||data.password.length>128)
       fail(400,'Usa una contraseña de 8 a 128 caracteres.');
     if(slot&&!user(req)) fail(401,'Primero inicia sesión como jugador 1.');
     if(user(req,1-slot)?.toLowerCase()===name.toLowerCase()) fail(409,'Cada jugador necesita su propia cuenta.');
-    const key='user-'+digest(name.toLowerCase());
+    const key=userKey(name);
     const old=await db.get(key);
     if(action==='register'&&old) fail(409,'Ese alias ya está ocupado.');
     if(hashing>=3) fail(503,'Hay muchas conexiones. Prueba en unos segundos.');
@@ -106,7 +118,7 @@ function rankings(options={}) {
     const result=info(req);
     result.names[slot]=old?.name||name;
     cookie(req,res,slot,result.names[slot]);
-    return result;
+    return identify(result);
   }
 
   // Serialize read/compare/write on this relay, never on the game loop.
@@ -149,14 +161,14 @@ function rankings(options={}) {
       if(action==='me') return info(req);
       if(action==='history') {
         if(!name) fail(401,'Inicia sesión para ver tus partidas.');
-        return {rows:await db.get('history-'+digest(name))||[]};
+        return {rows:(await db.get('history-'+digest(name))||[]).map(identify)};
       }
       if(action==='board'){
         const world=searchParams.get('world'),mode=searchParams.get('mode');
         if(!worlds.includes(world)||!modes.includes(mode)) fail(400,'Tabla desconocida.');
         const rows=await db.get('board-'+world+'-'+mode)||[];
         const rank=rows.findIndex(r=>r.names.includes(name))+1;
-        return {rows:rows.slice(0,50),rank,mine:rank?rows[rank-1]:null,total:rows.length,temporary};
+        return {rows:rows.slice(0,50).map(identify),rank,mine:rank?identify(rows[rank-1]):null,total:rows.length,temporary};
       }
     }
     if(req.method!=='POST') fail(405,'Método no permitido.');
@@ -194,6 +206,16 @@ function rankings(options={}) {
   // seats from the connections themselves, not the names supplied by the host.
   function attach(conn,req) {
     if(sameOrigin(req)) conn.account=sessionKey(req,0);
+  }
+  async function identity(conn,requested) {
+    const name=active(sessions,conn.account)?.name;
+    if(name)return {name,creator:creator(name)};
+    if(requested!==undefined&&typeof requested!=='string')fail(400,aliases.rule);
+    const guest=aliases.normalize(requested)||'Conejo'+Array.from(crypto.randomBytes(4),v=>String.fromCharCode(97+v%26)).join('');
+    if(!aliases.valid(guest))fail(400,aliases.rule);
+    if(aliases.reserved(guest)||await db.has(userKey(guest)))
+      fail(409,'Ese alias pertenece a una cuenta. Inicia sesión o elige otro.');
+    return {name:guest,creator:false};
   }
   function roster(room,peers) {
     if(!/^pobre-[a-z]{4}$/.test(room)||!peers.size)return;
@@ -246,6 +268,6 @@ function rankings(options={}) {
       result.then(notify).catch(()=>notify({error:'No se pudo guardar la partida.'}));
     } catch { notify({error:'No se pudo validar la partida.'}); }
   }
-  return {http,attach,roster,observe,close:()=>clearInterval(expiry)};
+  return {http,attach,identity,roster,observe,close:()=>clearInterval(expiry)};
 }
 module.exports={rankings,worlds};

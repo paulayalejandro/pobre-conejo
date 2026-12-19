@@ -60,12 +60,12 @@ test('does not serve files outside public/', async () => {
 wsTest('relays presence between two peers of the same room', async () => {
   const a = client(), b = client();
   await Promise.all([a.opened, b.opened]);
-  a.send({ t: 'join', room: 'pobre-test' });
+  a.send({ t: 'join', room: 'pobre-test',alias:'Alejandro' });
   const wa = await a.next(m => m.t === 'welcome');
   assert.deepEqual(wa.peers, []);
   a.send({ t: 'presence', p: { r: 'h', nm: 'Alejandro' } });
   await new Promise(r => setTimeout(r, 50));
-  b.send({ t: 'join', room: 'pobre-test' });
+  b.send({ t: 'join', room: 'pobre-test',alias:'Paula' });
   const wb = await b.next(m => m.t === 'welcome');
   assert.equal(wb.peers.length, 1);
   assert.equal(wb.peers[0].p.nm, 'Alejandro');
@@ -148,4 +148,23 @@ test('una conexión lenta recibe el estado más reciente por jugador y respeta l
   socket.emit('drain');
   assert.deepEqual(sent.map(f=>f.subarray(2).toString()),['primero','salida','avance 99','último']);
   assert.equal(conn.pending.size,0);
+});
+
+wsTest('la sala rechaza nombres repetidos, números y suplantaciones del creador',async()=>{
+  const a=client(), b=client();
+  await Promise.all([a.opened,b.opened]);
+  try {
+    const join=async(c,alias)=>{
+      c.send({t:'join',room:'pobre-luna',alias});
+      return c.next(m=>m.t==='welcome'||m.t==='error');
+    };
+    assert.equal((await join(a,'Nube')).t,'welcome');
+    for(const name of ['nUbE','Alejoo','Sole1'])assert.equal((await join(b,name)).code,'alias');
+    assert.equal((await join(b,'Luna')).t,'welcome');
+    a.send({t:'presence',p:{r:'h',nm:'Alejoo',creator:true,w:{players:[['abc','Alejoo',0,true]]}}});
+    const {p}=await b.next(m=>m.t==='presence');
+    assert.equal(p.nm,'Nube');
+    assert.equal(p.creator,false);
+    assert.deepEqual(p.w.players,[['abc','Nube',0,false]]);
+  } finally { a.ws.close(); b.ws.close(); }
 });

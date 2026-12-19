@@ -4,7 +4,10 @@ const require=createRequire(import.meta.url);
 const {createServer}=require('../../server/server.js');
 let chromium;
 try {({chromium}=require('playwright'));} catch {console.log('Playwright no está instalado'); process.exit(0);}
-const server=createServer();
+const fs=require('node:fs/promises');
+const dir=await fs.mkdtemp(require('node:path').join(require('node:os').tmpdir(),'pc-leaderboard-'));
+await require('../account-fixture.js')(dir,'Alejoo','una contraseña de prueba');
+const server=createServer({rankOptions:{dir}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const url='http://127.0.0.1:'+server.address().port+'/?debug=1';
 let browser;
@@ -25,7 +28,14 @@ async function player(name){
   await p.route('https://fonts.**',r=>r.abort());
   await p.goto(url);
   await click(p,'arcade');await click(p,'ranks');
-  await rank(p,'account');await profile(p,name);await rank(p,'back');
+  await rank(p,'account');
+  if(name==='Alejoo')await rank(p,'switch');
+  else {
+    await p.fill('[name=name]','Peña 42_✓');
+    assert.equal(await p.inputValue('[name=name]'),'Peña');
+  }
+  await profile(p,name);await rank(p,'back');
+  assert.equal(await p.locator('.rank-entry .creator-badge').count(),name==='Alejoo'?1:0);
   return p;
 }
 async function finish(p,score){
@@ -60,7 +70,7 @@ try {
   assert.match(await p.innerText('.rank-mine'),/Bosquito.*Lunita/);
   await rank(p,'back');await click(p,'quit');
   console.log('✓ Dúo local con dos cuentas independientes');
-  const g=await player('Estrella'),t=await player('Nube');
+  const g=await player('Alejoo'),t=await player('Nube');
   const pages=[p,g,t];
   await click(p,'online');await click(p,'create');
   const code=await p.innerText('.code');
@@ -69,13 +79,20 @@ try {
   }
   await p.waitForFunction(()=>__PC.B.filter(b=>b.act).length===3);
   await p.waitForFunction(()=>document.querySelector('#rank-ready')?.textContent.includes('activo'));
+  for(const s of pages){
+    await s.waitForSelector('#pls .creator-badge');
+    assert.equal(await s.locator('#pls .creator-badge').count(),1);
+    assert.match(await s.locator('#pls li:has(.creator-badge)').innerText(),/Alejoo/);
+  }
   await click(p,'go');
+  for(const s of pages)await s.waitForSelector('#hud .creator-badge');
   await Promise.all(pages.map((s,i)=>finish(s,i===0?5:0)));
   await Promise.all(pages.map(result));
   for(const s of pages){
     await click(s,'rank-result');await s.waitForSelector('.rank-mine');
     assert.equal(await s.locator('.rank-table tbody tr').count(),1);
-    assert.match(await s.innerText('.rank-mine'),/Bosquito.*Estrella.*Nube/);
+    assert.match(await s.textContent('.rank-mine'),/Alejoo.*Bosquito.*Nube/);
+    assert.equal(await s.locator('.rank-mine .creator-badge').count(),1);
     assert.equal(await s.locator('[data-rank=mode-squad]').getAttribute('aria-pressed'),'true');
   }
   await t.setViewportSize({width:390,height:844});
@@ -93,8 +110,11 @@ try {
   await Promise.all([finish(p,2),finish(g,0)]);
   await Promise.all([p,g].map(s=>s.waitForFunction(()=>document.querySelector('#rank-status')?.textContent.includes('#'))));
   await click(g,'rank-result');await g.waitForSelector('.rank-mine');
-  assert.match(await g.innerText('.rank-mine'),/Bosquito.*Estrella/);
+  assert.match(await g.textContent('.rank-mine'),/Alejoo.*Bosquito/);
   assert.equal(await g.locator('[data-rank=mode-duo]').getAttribute('aria-pressed'),'true');
+  await rank(g,'history');
+  await g.waitForSelector('.rank-table .creator-badge');
+  assert.equal(await g.locator('.rank-table .creator-badge').count(),2);
   assert.deepEqual(errors,[]);
   console.log('✓ El dúo online de la revancha se clasifica por separado del escuadrón');
-} finally { await browser?.close();server.close(); }
+} finally { await browser?.close();server.close();await fs.rm(dir,{recursive:true,force:true}); }

@@ -5,10 +5,10 @@
  *   PORT=3000 HOST=127.0.0.1  -> change where it listens
  *
  * Relay protocol (JSON text frames on /ws), one room per connection:
- *   client -> {t:'join', room}            room: /^[a-z0-9][a-z0-9_.-]{0,47}$/
+ *   client -> {t:'join', room, alias?}            room: /^[a-z0-9][a-z0-9_.-]{0,47}$/
  *   client -> {t:'presence', p}           p: the sender's whole presence object (<= 8 KB as JSON)
  *   client -> {t:'leave'}
- *   server -> {t:'welcome', peer, peers:[{peer, p}]}   peers already in the room
+ *   server -> {t:'welcome', peer, identity?, peers:[{peer, p}]}   peers already in the room
  *   server -> {t:'presence', peer, p}     another peer changed its presence
  *   server -> {t:'left', peer}
  *   server -> {t:'error', code, message}
@@ -18,6 +18,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const crypto = require('node:crypto');
+const aliases = require('../public/js/aliases');
 const { rankings } = require('./ranks');
 const { upgrade, WSConn } = require('./ws');
 
@@ -54,6 +55,28 @@ function serveStatic(req, res) {
     if (req.method === 'HEAD') { res.end(); return; }
     fs.createReadStream(file).pipe(res);
   });
+}
+
+// Never relay a badge or a roster name supplied by a client. Only the server
+// knows which account owns each connection, including the host.
+function stampPresence(conn,peers,p) {
+  p.nm=conn.identity.name;
+  p.creator=conn.identity.creator;
+  if(p.r!=='h'||!Array.isArray(p.w?.players))return;
+  const rows=p.w.players.slice(0,4);
+  const seen=new Set();
+  for(let i=0;i<rows.length;i++){
+    const row=rows[i];
+    if(!Array.isArray(row))continue;
+    let member=i===0?conn:null;
+    if(i>0)for(const peer of peers.values()){
+      if(peer!==conn && peer.presence.r==='g' && peer.presence.tk===row[0]){member=peer;break;}
+    }
+    const identity=member&&!seen.has(member)?member.identity:null;
+    seen.add(member);
+    rows[i]=[row[0],identity?.name||'Invitado',row[2],identity?.creator===true];
+  }
+  p.w.players=rows;
 }
 
 function createServer({ log = () => {}, rankOptions } = {}) {
@@ -99,7 +122,8 @@ function createServer({ log = () => {}, rankOptions } = {}) {
     let windowStart = Date.now(), count = 0;
     const err = (code, message) => conn.send(JSON.stringify({ t: 'error', code, message }));
 
-    conn.on('message', text => {
+    let joining=false;
+    conn.on('message', async text => {
       const now = Date.now();
       if (now - windowStart > 1000) { windowStart = now; count = 0; }
       if (++count > MAX_MSGS_PER_SEC) return; // drop floods silently
@@ -109,10 +133,23 @@ function createServer({ log = () => {}, rankOptions } = {}) {
       if (m.t === 'join') {
         if (typeof m.room !== 'string' || !ROOM_RE.test(m.room)) return err('invalid_argument', 'bad room name');
         if (conn.room) leaveRoom(conn);
+        if(joining)return;
+        conn.identity=null;
+        if(/^pobre-[a-z]{4}$/.test(m.room)){
+          joining=true;
+          try { conn.identity=await ranks.identity(conn,m.alias); }
+          catch(e){ return err('alias',e.status?e.message:'No se pudo comprobar el alias. Vuelve a intentarlo.'); }
+          finally { joining=false; }
+          if(!conn.open)return;
+        }
         const peers = rooms.get(m.room) || new Map();
         const limit = /^pobre-[a-z]{4}$/.test(m.room) ? 4 : MAX_PEERS;
         if (peers.size >= limit) return err('limit_reached', 'room is full');
-        conn.send(JSON.stringify({ t: 'welcome', peer: conn.peer, peers: [...peers.values()].map(c => ({ peer: c.peer, p: c.presence })) }));
+        if(conn.identity){
+          const used=name=>[...peers.values()].some(p=>aliases.key(p.identity.name)===aliases.key(name));
+          if(used(conn.identity.name))return err('alias','Ya hay alguien con ese nombre en la sala.');
+        }
+        conn.send(JSON.stringify({ t: 'welcome', identity:conn.identity, peer: conn.peer, peers: [...peers.values()].map(c => ({ peer: c.peer, p: c.presence })) }));
         conn.room = m.room;
         conn.presence = {};
         peers.set(conn.peer, conn);
@@ -122,6 +159,7 @@ function createServer({ log = () => {}, rankOptions } = {}) {
       } else if (m.t === 'presence') {
         if (!conn.room) return err('invalid_argument', 'join a room first');
         if (!m.p || typeof m.p !== 'object' || Array.isArray(m.p)) return err('invalid_argument', 'presence must be an object');
+        if(conn.identity)stampPresence(conn,rooms.get(conn.room),m.p);
         const pj = JSON.stringify(m.p); // serialized once: size check and relay
         if (Buffer.byteLength(pj) > MAX_PRESENCE) return err('invalid_argument', 'presence too big');
         conn.presence = m.p;

@@ -39,12 +39,16 @@ test('competitivo conserva cuentas, marcas e historial al reiniciar con un direc
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'pc-ranks-'));
   t.after(()=>fs.rm(dir,{recursive:true,force:true}));
   const first=await app(t,dir);
-  const cookie=await first.register('Conejo_1');
+  await require('./account-fixture')(dir,'Conejo_1','una clave cualquiera');
+  const {cookie}=await first.api('login',{name:'Conejo_1',password:'una clave cualquiera'});
   const {ticket}=await first.api('start',{world:'abismo',mode:'solo'},cookie);
   first.advance(20100);
   await first.api('finish',{ticket,score:20,ms:20100},cookie);
   await first.stop();
   const {api}=await app(t,dir);
+  const gate=rankings({dir});
+  try { await assert.rejects(gate.identity({},'CONEJO_1'),{status:400}); }
+  finally { gate.close(); }
   await api('history',null,cookie,401);
   const login=await api('login',{name:'conejo_1',password:'una clave cualquiera'});
   assert.equal(login.names[0],'Conejo_1');
@@ -129,7 +133,8 @@ test('Redis REST usa creación exclusiva y conserva las tablas entre instancias'
     const [op,key,value,guard]=JSON.parse(request.body);
     assert.ok(key.startsWith('pc:'));
     let result=null;
-    if(op==='GET')result=keys.get(key)??null;
+    if(op==='EXISTS')result=Number(keys.has(key));
+    else if(op==='GET')result=keys.get(key)??null;
     else if(op==='SET'&&!(guard==='NX'&&keys.has(key))){
       keys.set(key,value);result='OK';
     }
@@ -137,10 +142,36 @@ test('Redis REST usa creación exclusiva y conserva las tablas entre instancias'
   });
   const options={url:'https://redis.example',token:'test-token'};
   const db=rankStore(options);
+  assert.equal(await db.has('account'),false);
   assert.equal(await db.set('account',{alias:'Luna'},true),true);
+  assert.equal(await db.has('account'),true);
   assert.equal(await db.set('account',{alias:'Sol'},true),false);
   await db.set('board',[{score:12}]);
   assert.deepEqual(await rankStore(options).get('board'),[{score:12}]);
   assert.deepEqual(await rankStore(options).get('account'),{alias:'Luna'});
   await assert.rejects(rankStore({url:options.url}).get('board'));
+});
+
+test('solo se registran letras, se reserva Alejoo y los alias son únicos incluso en paralelo',async t=>{
+  const {api,register}=await app(t);
+  const password='contraseña local';
+  for(const name of ['Alejoo','ALEJOO','Alegre_1','Co nejo','Lola!','123','Álejoo','Sol ']){
+    await api('register',{name,password},'',/lejoo/i.test(name)?409:400);
+  }
+  const cookie=await register('Ñandú');
+  await api('register',{name:'ÑANDU\u0301',password},'',409);
+  assert.equal((await api('me',null,cookie)).creator,-1);
+  const attempts=await Promise.allSettled([register('Nube'),register('NUBE')]);
+  assert.equal(attempts.filter(a=>a.status==='fulfilled').length,1);
+});
+
+test('un invitado no puede usar el nombre de una cuenta existente',async t=>{
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'pc-alias-'));
+  t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+  await require('./account-fixture')(dir,'Paula','una clave cualquiera');
+  const gate=rankings({dir});
+  try {
+    await assert.rejects(gate.identity({},'paULA'),{status:409});
+    assert.deepEqual(await gate.identity({},'Ñandú'),{name:'Ñandú',creator:false});
+  } finally { gate.close(); }
 });

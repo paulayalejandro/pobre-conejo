@@ -20,6 +20,7 @@ function rankStore({dir, url, token} = {}) {
       return data.result;
     };
     return {
+      async has(k) { return await command('EXISTS','pc:'+k)===1; },
       async get(k) { return JSON.parse(await command('GET','pc:'+k)); },
       async set(k,v,create=false) {
         return await command('SET','pc:'+k,JSON.stringify(v),...(create?['NX']:[]))==='OK';
@@ -29,6 +30,7 @@ function rankStore({dir, url, token} = {}) {
   if (!dir) {
     const memory = new Map();
     return {
+      async has(k) { return memory.has(k); },
       async get(k) { return structuredClone(memory.get(k)); },
       async set(k,v,create=false) {
         if (create && memory.has(k)) return false;
@@ -38,6 +40,10 @@ function rankStore({dir, url, token} = {}) {
   }
   const file = k => path.join(dir,k+'.json');
   return {
+    async has(k) {
+      try { await fs.access(file(k)); return true; }
+      catch (e) { if(e.code==='ENOENT') return false; throw e; }
+    },
     async get(k) {
       try { return JSON.parse(await fs.readFile(file(k),'utf8')); }
       catch (e) { if(e.code==='ENOENT') return null; throw e; }
