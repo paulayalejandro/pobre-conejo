@@ -160,6 +160,8 @@ function createServer({ log = () => {}, rankOptions } = {}) {
         if (!conn.room) return err('invalid_argument', 'join a room first');
         if (!m.p || typeof m.p !== 'object' || Array.isArray(m.p)) return err('invalid_argument', 'presence must be an object');
         if(conn.identity)stampPresence(conn,rooms.get(conn.room),m.p);
+        if(ranks.wearsEclipse(conn)) m.p.eclipse=true;
+        else delete m.p.eclipse;
         const pj = JSON.stringify(m.p); // serialized once: size check and relay
         if (Buffer.byteLength(pj) > MAX_PRESENCE) return err('invalid_argument', 'presence too big');
         conn.presence = m.p;

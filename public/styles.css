@@ -219,6 +219,20 @@ button,input{font:inherit}
 .ov .shop-profiles button[aria-pressed=true],.ov .skin-grid button[aria-pressed=true]{
   background:#ffe0a2;color:#36230f;box-shadow:0 3px #8f5a2c;
 }
+.arcade-shop>.eclipse-card{
+  grid-column:1/-1;display:grid;grid-template-columns:48% 1fr;gap:12px;align-items:center;
+  border:1px solid #ffc95e;border-radius:12px;overflow:hidden;padding:10px;
+  background:linear-gradient(112deg,#090d2b 40%,#321f5a);
+}
+.eclipse-card canvas{width:100%;image-rendering:pixelated;border-radius:7px}
+.eclipse-card small{display:block;color:#ffdc88;font-size:clamp(10px,1.7cqw,13px);letter-spacing:.08em;font-weight:800}
+.eclipse-card strong{display:block;color:#fff4cf;font-size:clamp(21px,4cqw,32px);line-height:1.15;margin-top:5px}
+.eclipse-card span{display:block;color:#a6faff;font-weight:600;margin-bottom:8px}
+.ov .eclipse-card button{background:#ffdf8a;box-shadow:0 3px #a36131;color:#281741;font-size:clamp(12px,2.1cqw,16px)}
+@media(max-width:480px){
+  .arcade-shop>.eclipse-card{grid-template-columns:1fr;text-align:center;gap:4px}
+  .eclipse-card canvas{max-width:220px;justify-self:center}
+}
 .shop-offer{
   display:grid;grid-template-columns:clamp(44px,14cqw,138px) minmax(0,1fr);
   align-items:center;gap:clamp(8px,2.5cqw,24px);padding:clamp(8px,2cqw,20px);

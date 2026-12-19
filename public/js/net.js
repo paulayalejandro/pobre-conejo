@@ -107,7 +107,8 @@
               if (m.t === 'welcome') {
                 retries = 0; named.clearOthers();
                 // Custom relays cannot certify accounts for the official game.
-                named.api.certified = !serverParam && !!m.identity;
+                named.api.official = !serverParam;
+                named.api.certified = named.api.official && !!m.identity;
                 if(named.api.certified)named.api.identity=m.identity;
                 for (const o of Array.isArray(m.peers) ? m.peers : []) named.setOther(String(o.peer), o.p);
                 if (Object.keys(named.mine()).length) ws.send(JSON.stringify({ t: 'presence', p: named.mine() }));

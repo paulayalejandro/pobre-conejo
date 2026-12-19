@@ -161,10 +161,11 @@ wsTest('la sala rechaza nombres repetidos, números y suplantaciones del creador
     assert.equal((await join(a,'Nube')).t,'welcome');
     for(const name of ['nUbE','Alejoo','Sole1'])assert.equal((await join(b,name)).code,'alias');
     assert.equal((await join(b,'Luna')).t,'welcome');
-    a.send({t:'presence',p:{r:'h',nm:'Alejoo',creator:true,w:{players:[['abc','Alejoo',0,true]]}}});
+    a.send({t:'presence',p:{r:'h',nm:'Alejoo',creator:true,eclipse:true,w:{players:[['abc','Alejoo',0,true]]}}});
     const {p}=await b.next(m=>m.t==='presence');
     assert.equal(p.nm,'Nube');
     assert.equal(p.creator,false);
+    assert.equal(p.eclipse,undefined);
     assert.deepEqual(p.w.players,[['abc','Nube',0,false]]);
   } finally { a.ws.close(); b.ws.close(); }
 });

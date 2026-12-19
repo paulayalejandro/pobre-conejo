@@ -73,7 +73,13 @@ function rankings(options={}) {
     return digest((req.headers.cookie||'').match(new RegExp('(?:^|; *)'+name+'=([a-f0-9]{48})(?:;|$)'))?.[1]||'');
   }
   const user = (req,slot=0) => active(sessions,sessionKey(req,slot))?.name;
-  const info = req => identify({names:[user(req),user(req,1)],temporary});
+  // One creator account. Load its preference on first login, never from a game packet.
+  let eclipse;
+  function profile(names) {
+    const data=identify({names,temporary});
+    return {...data,eclipse:data.creator>=0 && eclipse===true};
+  }
+  const info = req => profile([user(req),user(req,1)]);
   function cookie(req,res,slot,name) {
     const value=name?random():'',ttl=slot?8*3600:30*86400;
     sessions.delete(sessionKey(req,slot));
@@ -88,7 +94,7 @@ function rankings(options={}) {
     if(action==='logout') {
       cookie(req,res,slot,null);
       if(!slot) cookie(req,res,1,null);
-      return identify({names:slot?[user(req),null]:[null,null],temporary});
+      return profile(slot?[user(req),null]:[null,null]);
     }
     limit('auth:'+ip,18);
     const name=aliases.normalize(data.name);
@@ -117,8 +123,10 @@ function rankings(options={}) {
     } else if(!old||!crypto.timingSafeEqual(hash,Buffer.from(old.hash,'hex'))) fail(401,'Alias o contraseña incorrectos.');
     const result=info(req);
     result.names[slot]=old?.name||name;
+    if(creator(result.names[slot]) && eclipse===undefined)
+      eclipse=(await db.get('creator-eclipse'))!==false;
     cookie(req,res,slot,result.names[slot]);
-    return identify(result);
+    return profile(result.names);
   }
 
   // Serialize read/compare/write on this relay, never on the game loop.
@@ -175,6 +183,14 @@ function rankings(options={}) {
     const data=await body(req);
     if(['register','login','logout'].includes(action)) return account(req,res,data,action,ip);
     if(!name) fail(401,'Inicia sesión para competir.');
+    if(action==='eclipse'){
+      if(!creator(user(req,data.slot===1?1:0))) fail(403,'Skin exclusiva del creador.');
+      if(typeof data.enabled!=='boolean') fail(400,'Selección no válida.');
+      limit('eclipse',30);
+      await db.set('creator-eclipse',data.enabled);
+      eclipse=data.enabled;
+      return info(req);
+    }
     if(action==='start'){
       if(!worlds.includes(data.world)||!['solo','duo','duo-vs'].includes(data.mode)) fail(400,'Partida no válida.');
       const names=data.mode==='solo'?[name]:[name,user(req,1)];
@@ -205,7 +221,10 @@ function rankings(options={}) {
   // Attach identity at upgrade, never to the public presence. Resolve guest
   // seats from the connections themselves, not the names supplied by the host.
   function attach(conn,req) {
-    if(sameOrigin(req)) conn.account=sessionKey(req,0);
+    if(sameOrigin(req)) {
+      conn.account=sessionKey(req,0);
+      conn.creatorSession=creator(active(sessions,conn.account)?.name);
+    }
   }
   async function identity(conn,requested) {
     const name=active(sessions,conn.account)?.name;
@@ -268,6 +287,9 @@ function rankings(options={}) {
       result.then(notify).catch(()=>notify({error:'No se pudo guardar la partida.'}));
     } catch { notify({error:'No se pudo validar la partida.'}); }
   }
-  return {http,attach,identity,roster,observe,close:()=>clearInterval(expiry)};
+  function wearsEclipse(conn) {
+    return conn.creatorSession && eclipse===true && !!active(sessions,conn.account);
+  }
+  return {http,attach,identity,roster,observe,wearsEclipse,close:()=>clearInterval(expiry)};
 }
 module.exports={rankings,worlds};

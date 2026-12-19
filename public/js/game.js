@@ -292,7 +292,7 @@ function drawTrial(){
     const scale=clamp(row[9],.6,1.6);
     if(scale!==1){cx.translate(b.x,b.y);cx.scale(scale,scale);cx.translate(-b.x,-b.y)}
     drawB(b);cx.restore();
-    if(G.net)drawPlayerTag(b,b.x,Math.max(16,b.y-28))
+    if(G.net)drawPlayerTag(b,b.x,Math.max(16,b.y-(wearsEclipse(b)?38:28)*scale))
   },own?{x:own.x,y:own.y}:null,!G.net&&multiplayer(),reducedMotion.matches)
 }
 let NET=null,shake=0,parts=[],pops=[];
@@ -1208,9 +1208,21 @@ function drawArcadeTrail(b,design){
   cx.globalAlpha=1;
 }
 const snapPixel=v=>Math.round(v*renderScale)/renderScale;
-function drawB(b){if(!b.act||b.gone)return;const s=arcadeSprite(b.skin)||BS[b.i],fr=b.st===1?(Math.floor(b.an*12)%2?1:0):b.st,img=(b.f>0?s.r:s.l)[fr];const x=snapPixel(b.x-img.width/2),y=snapPixel(b.y)-img.height+1;
+function wearsEclipse(b){return b.loc?ranks.wearing(G.net?0:b.i):b.eclipse===true}
+function drawB(b,divine=wearsEclipse(b),time=G.gt,players=B){
+  if(!b.act||b.gone)return;
+  if(divine&&b.mode!==2){
+    if(b.inv>0)cx.globalAlpha=reducedMotion.matches ? .78 : .8+.18*Math.cos(time*16);
+    PCEclipse.draw(cx,b,time,reducedMotion.matches,players);
+    cx.globalAlpha=1;
+    if(!b.mode&&players===B&&!G.net&&B[1].act)drawPlayerTag(b,b.x,b.y-39);
+    return
+  }
+  const s=arcadeSprite(b.skin)||BS[b.i],fr=b.st===1?(Math.floor(b.an*12)%2?1:0):b.st,img=(b.f>0?s.r:s.l)[fr];const x=snapPixel(b.x-img.width/2),y=snapPixel(b.y)-img.height+1;
   if(b.mode===1){if(b.y>(towerOn()?TW.cam:0)+200)return;cx.save();cx.translate(x,y+img.height);cx.scale(1,-1);drawSprite(img,0,0);cx.restore();return}
-  if(b.mode===2){const bx=snapPixel(b.x),by=snapPixel(b.y-6+Math.sin(b.an*3)*1.5);drawSprite(s.r[0],bx-img.width/2,by+8-img.height);
+  if(b.mode===2){const bx=snapPixel(b.x),by=snapPixel(b.y-6+Math.sin(b.an*3)*1.5);
+    if(divine)PCEclipse.draw(cx,{...b,y:by+8},time,true);
+    else drawSprite(s.r[0],bx-img.width/2,by+8-img.height);
     cx.globalAlpha=.28;disc(cx,bx,by,13,'#bff3ff');cx.globalAlpha=1;cx.strokeStyle='#e8fbff';cx.lineWidth=1;cx.beginPath();cx.arc(bx+.5,by+.5,13,0,7);cx.stroke();
     cx.fillStyle='#fff';cx.fillRect(bx-8,by-8,3,2);cx.fillRect(bx-9,by-6,1,2);cx.fillRect(bx+7,by+6,2,1);if(!G.net&&B[1].act)drawPlayerTag(b,bx,by-23-(img.height-17));return}
   const design=PCArcade.skin(b.skin);
@@ -1240,7 +1252,7 @@ function drawOnlinePlayers(){
   const tags=[];
   for(const b of B){
     if(!present(b)||b.mode===1)continue;
-    const y=Math.max((towerOn()?snapPixel(TW.cam):0)+1,snapPixel(b.y)-(b.mode===2?29:26)-(PCArcade.skin(b.skin)?.world?7:0));
+    const y=Math.max((towerOn()?snapPixel(TW.cam):0)+1,snapPixel(b.y)-(b.mode===2?29:26)-(wearsEclipse(b)?13:PCArcade.skin(b.skin)?.world?7:0));
     let x=snapPixel(b.x);
     for(const offset of [0,-11,11,-22,22,-33,33]){
       const candidate=snapPixel(b.x)+offset;
@@ -1363,6 +1375,7 @@ function show(st,extra){
   $('#exit-trial').hidden=!!st||!WD.mini;
   ovState=st;if(!st){ov.hidden=true;ov.innerHTML='';return}ov.hidden=false;ov.innerHTML=`<div class="card">${screens[st](extra)}</div>`;
   if(st==='shop'||st==='over')refreshRoundOptions();
+  if(st==='shop')paintEclipse(performance.now()/1000,true);
   if(st==='ranks')void ranks.refresh();
   if(['arcade','host','over','ranks'].includes(st))ov.scrollTop=0;
   const f=ov.querySelector('input,button.hot,button');if(f&&st!=='over'&&!matchMedia('(pointer:coarse)').matches)f.focus({preventScroll:true})}
@@ -1419,13 +1432,21 @@ const tile=(action,title,sub,icon,{hot=false,id='',on=null,cls=''}={})=>`<button
 const keycaps=ks=>`<span class="keys" aria-hidden="true">${ks.map(k=>`<kbd>${k}</kbd>`).join('')}</span>`;
 let shopSlot=0,collectionOpen=false,shopBusy=false;
 const worldSkins=PCWorldSkins.list;
-let previewIndex=0;
+let previewIndex=0,lastEclipseFrame=-1;
+function paintEclipse(time,force=false){
+  if(!ranks.isCreator(shopSlot)||(!force&&time-lastEclipseFrame<1/30))return;
+  const scene=$('#eclipse-view');
+  if(scene){
+    PCEclipse.preview(scene,time,reducedMotion.matches);
+    lastEclipseFrame=time;
+  }
+}
 function selectPreview(index){
   previewIndex=(index+worldSkins.length)%worldSkins.length;
   const design=worldSkins[previewIndex],profile=PCArcade.read()[shopSlot];
   $('#look-name').textContent=design.name;
   $('#look-position').textContent=(previewIndex+1)+' / '+worldSkins.length;
-  $('#look-status').textContent=profile.equipped===design.id?'En uso':profile.owned.includes(design.id)?'En tu colección':'Por desbloquear';
+  $('#look-status').textContent=profile.equipped===design.id&&!ranks.wearing(shopSlot)?'En uso':profile.owned.includes(design.id)?'En tu colección':'Por desbloquear';
   for(const button of ov.querySelectorAll('[data-look]'))button.setAttribute('aria-pressed',String(button.dataset.look===design.world));
   paintPreview(performance.now()/1000)
 }
@@ -1535,7 +1556,7 @@ async function openSkinShop(){
   const room=NET,q=G.q,cn=G.cn;
   shopOpening=true;
   refreshRoundOptions();
-  try{await arcadeCredit}finally{shopOpening=false}
+  try{await Promise.all([arcadeCredit,ranks.ready])}finally{shopOpening=false}
   if(ovState!==from||NET!==room||G.q!==q||G.cn!==cn){refreshRoundOptions();return}
   shopSlot=0;collectionOpen=false;show('shop');
 }
@@ -1590,7 +1611,7 @@ const screens={
   shop:result=>{
     const profiles=PCArcade.read();
     const {balance,owned,equipped}=profiles[shopSlot];
-    const current=PCArcade.skin(equipped);
+    const current=PCArcade.skin(equipped),divine=ranks.wearing(shopSlot);
     const complete=owned.length===PCArcade.catalogue.length;
     const fromRound=G.ph==='over';
     const slots=fromRound&&(G.net||!B[1].act)?[0]:[0,1];
@@ -1606,12 +1627,19 @@ const screens={
           ${carrotCount(profiles[slot].balance)}
         </button>`).join('')}
       </div>
+      ${ranks.isCreator(shopSlot)?`<section class="eclipse-card">
+        <canvas id="eclipse-view" width="208" height="128" aria-label="Aureón con cuatro alas y corona solar"></canvas>
+        <div><small>✦ DIVINA · SOLO PARA ALEJOO</small>
+          <strong>Aureón</strong><span>Dios del Eclipse</span>
+          <button data-a="divine" aria-pressed="${divine}">${divine?'Equipada · Quitar':'Equipar'}</button>
+        </div>
+      </section>`:''}
       <div class="shop-offer">
         <img class="shop-preview" src="${arcadePreview(equipped,G.net?NET.me:shopSlot)}" alt="">
         <div>
-          <strong>${current?.name||'Conejo clásico'}</strong>${current?.world?` <span class="look-family">${current.family}</span>`:''}
+          <strong>${divine?'Reserva · ':''}${current?.name||'Conejo clásico'}</strong>${current?.world?` <span class="look-family">${current.family}</span>`:''}
           <p class="shop-balance">${owned.length} de ${PCArcade.catalogue.length} skins</p>
-          <p class="small" role="status">${result?`Has desbloqueado ${result.name} y ya la llevas puesta.`:complete?'¡Colección completa!':'Recibe una skin al azar de las que te faltan.'}</p>
+          <p class="small" role="status">${result?`Has desbloqueado ${result.name}${divine?'. Aureón sigue equipada.':' y ya la llevas puesta.'}`:complete?'¡Colección completa!':'Recibe una skin al azar de las que te faltan.'}</p>
           <button class="hot" data-a="buy-skin" ${complete||balance<PCArcade.COST?'disabled':''}>Desbloquear · ${PCArcade.COST} zanahorias</button>
         </div>
       </div>
@@ -1620,9 +1648,9 @@ const screens={
         <summary>Mi colección</summary>
         <div class="skin-grid">${[0,...owned].map(id=>{
           const item=PCArcade.skin(id);
-          return `<button data-a="equip-${id}" aria-pressed="${id===equipped}">
+          return `<button data-a="equip-${id}" aria-pressed="${!divine&&id===equipped}">
             <img src="${arcadePreview(id,G.net?NET.me:shopSlot)}" alt=""><span>${item?.name||'Conejo clásico'}</span>
-            <small>${id===equipped?'En uso':item?.world?item.family:item?.trail?'Con estela':'Equipar'}</small>
+            <small>${!divine&&id===equipped?'En uso':item?.world?item.family:item?.trail?'Con estela':'Equipar'}</small>
           </button>`;
         }).join('')}</div>
       </details>
@@ -1783,7 +1811,7 @@ function act(a){
     shopSlot=Number(a.slice(-1));collectionOpen=false;show('shop');
     ov.querySelector(`[data-a="${a}"]`).focus({preventScroll:true});return
   }
-  if(a==='buy-skin'||a.startsWith('equip-')){void changeSkin(a);return}
+  if(a==='divine'||a==='buy-skin'||a.startsWith('equip-')){void changeSkin(a);return}
   if(a==='local'&&pickedWorld().mini){start(['team','pair'].includes(pickedWorld().mode)?'coop':'vs',1);return}
   if(a==='solo')start('solo',0);else if(a==='local')show('local');else if(a==='lcoop')start('coop',1);else if(a==='lvs')start('vs',1);
   else if(a==='online')show('online');else if(a==='arcade')show('arcade');else if(a==='back')show('menu');
@@ -1811,7 +1839,14 @@ async function changeSkin(action){
   let result;
   try{
     if(action==='buy-skin')result=await PCArcade.buy(slot);
-    else await PCArcade.equip(slot,Number(action.slice(6)));
+    else if(action==='divine'){
+      if(ranks.isCreator(slot))await ranks.setEclipse(slot,!ranks.wearing(slot));
+    }else{
+      if(ranks.wearing(slot))await ranks.setEclipse(slot,false);
+      await PCArcade.equip(slot,Number(action.slice(6)));
+    }
+  }catch{
+    toast('No se pudo cambiar la skin. Comprueba tu sesión y vuelve a intentarlo.');
   }finally{
     shopBusy=false;
     if(back)back.disabled=false;
@@ -1989,6 +2024,7 @@ function readBunny(b,pr,now){
   if(b.pr===pr)return;
   const previous=b.pr;
   b.pr=pr;
+  b.eclipse=NET.nr.certified&&pr.eclipse===true;
   const oldSkin=b.skin;
   if(WD.mini&&G.ph!=='lobby'){b.skin=PCArcade.skin(pr.b?.[6])?.id||0;return}
   applyB(b,pr.b,now);b.mode=b.rm;
@@ -2124,7 +2160,7 @@ function netOut(now){
 }
 addEventListener('pagehide',leaveNet);
 
-const story=PCStory({cx,W,H,BK,heroArt:BS[0].r[0],CAR,ARROW,ANCH,LINK,mkB,drawB,drawSaw,blit,ballSpr,
+const story=PCStory({cx,W,H,BK,wearing:ranks.wearing,heroArt:BS[0].r[0],CAR,ARROW,ANCH,LINK,mkB,drawB,drawSaw,blit,ballSpr,
   pixmap,down,moveB,animateB,hits,clamp,fmtT,esc,store,show,hud,bankAdd,gravity:GR,burst,
   bankRead:()=>[BANK,PEND],bankMerge,
   bankCredit:()=>bankSet(BANK+1),
@@ -2157,7 +2193,10 @@ function runFrame(t,paint=true){const raw=Math.max(0,(t-last)/1000);last=t;try{
     if(G.net)netOut(now);
     music();if(paint){
       draw();drawHud();
-      if(ovState==='shop'&&!reducedMotion.matches&&ov.querySelector('.lookbook[open]'))paintPreview(now)
+      if(ovState==='shop'&&!reducedMotion.matches){
+        paintEclipse(now);
+        if(ov.querySelector('.lookbook[open]'))paintPreview(now)
+      }
     }}
 }catch(e){console.error(e)}finally{taps.clear()}}
 function frame(t){runFrame(t);requestAnimationFrame(frame)}
