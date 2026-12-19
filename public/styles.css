@@ -628,3 +628,83 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
 .creator-badge{display:inline-block;width:1.15em;height:1.15em;margin-left:.24em;vertical-align:-.2em;line-height:1;flex:none}
 .creator-badge svg{display:block;width:100%;height:100%;filter:drop-shadow(0 1px #07335c)}
 .rank-user .creator-badge,.name-row .creator-badge{font-size:19px}
+
+/* Tienda de Arcade */
+.arcade-shop>.pc-tabs,.arcade-shop>.pc-market{grid-column:1/-1}
+.pc-tabs,.pc-goods{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:7px}
+.ov .pc-tabs button,.ov .pc-market button,.pc-market select,.pc-rule select,.pc-visit button{
+  font:600 14px Rubik,sans-serif;line-height:1.15;min-height:44px;padding:6px;border-radius:8px;
+  background:#224b3b;color:#f6fff5;border:1px solid #47755c;box-shadow:none;max-width:100%;cursor:pointer
+}
+.ov .pc-tabs button:hover,.ov .pc-market button:hover{border-color:#ffe29e}
+.ov .pc-tabs button[aria-pressed=true],.ov .pc-market button[data-op]{color:#362415;background:#ffdd91;border-color:#ffe69d}
+.ov .pc-market button[aria-pressed=true]{color:#fff3be;border-color:#ffdc83;background:#27573f}
+.pc-tabs button:last-child{grid-column:1/-1}
+.pc-name{display:inline-block;vertical-align:middle}
+.pc-name .pc-title{display:block;color:#a6e3d5}
+.pc-tabs button{line-height:1.05}
+@media(min-width:581px){.pc-tabs{grid-template-columns:repeat(4,1fr)}.pc-tabs button:last-child{grid-column:span 2}}
+.pc-market{display:grid;gap:8px;min-width:0}
+.pc-display,.pc-goods article{background:#102039;border:1px solid #476478;border-radius:12px;padding:10px;display:grid;gap:8px;align-items:center}
+.pc-display{grid-template-columns:55% minmax(0,1fr);color:#eafcf4}
+.pc-display>div{display:grid;gap:6px;font-size:14px;min-width:0}
+.pc-display canvas,.pc-visit canvas{display:block;width:100%;border-radius:8px;image-rendering:pixelated}
+.pc-goods{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+.pc-goods article{align-content:start}
+.ov .pc-market .pc-pick{background:#142c42;border:1px solid transparent;min-height:66px}
+.pc-pick small,.pc-title{display:block;color:#a6e3d5;margin-top:3px;font-size:12px}
+.pc-market progress{accent-color:#70e786;width:100%}
+.pc-market .grown{color:#7bffa4}
+.grown:before{content:'✓ '}
+.pc-visit{background:#153928;color:#ffe4a9;border:2px solid #ffd78b;border-radius:16px;text-align:center;width:min(560px,90vw)}
+.pc-visit::backdrop{background:#090c1dc9}
+.pc-visit canvas{margin:12px auto}
+.pc-visit button{margin:5px 0}
+.ov button.pc-link{background:none;border:0;box-shadow:none;font:inherit;color:inherit;padding:0;min-height:44px;text-decoration:underline dotted;text-underline-offset:3px}
+.pc-name.mint{color:#6bffe2}.pc-name.tint{color:#ff997c}
+.pc-name.frame{outline:1px solid #94ffe2;border-radius:5px;padding:1px 3px}
+.pc-name.astral{background:linear-gradient(110deg,#35244f,#46549e);border-radius:6px;padding:2px}
+.pc-name.dawn{background:linear-gradient(120deg,#ad4c4a,#813369)}
+.pc-name.ocean{background:linear-gradient(120deg,#106578,#182857)}
+.pc-award{color:#ffdf75;font-weight:bold}
+@media(prefers-reduced-motion:no-preference){
+ .pc-shine,.pc-name.frame,.pc-award.confetti,.pc-fireworks{animation:pcGlow 1.8s ease-in-out infinite alternate}
+ .pc-name.entry{animation:pcEntry .8s ease-out}
+}
+@keyframes pcEntry{from{opacity:0;filter:brightness(4)}}
+@keyframes pcGlow{to{color:#ffe87b;text-shadow:0 0 7px #ffaa38;box-shadow:0 0 6px #7fcbff}}
+@media(max-width:580px){
+ .pc-display{grid-template-columns:1fr}
+ .pc-tabs{display:flex;overflow:auto;gap:6px;scrollbar-width:thin}
+ .pc-tabs button{flex:none}
+ .pc-tabs button[aria-pressed=true]{order:-1}
+ .pc-market select{width:100%}
+ .ov .pc-tabs button{font-size:12px;overflow-wrap:anywhere}
+ .pc-goods{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pc-goods article{padding:5px}
+}
+.pc-emotes{position:absolute;top:3%;right:3%;text-align:right;background:#152034e8;border-radius:12px;max-height:92%;overflow:auto}
+.pc-emotes summary,.pc-emotes button{display:block;color:white;min-width:44px;min-height:44px;cursor:pointer}
+.pc-emotes button{font:600 14px Rubik,sans-serif;background:#254739;border:1px solid #63917a;width:100%}
+.pc-emotes summary{text-align:center;line-height:44px;font-size:26px;list-style:none}
+.pc-emotes[hidden]{display:none}
+.pc-garden .menu-title:before,.pc-garden .menu-title:after{content:'🌸🍃';font-size:20px}
+.pc-award{display:flex;justify-content:center;align-items:center;gap:12px}
+.pc-award.confetti:before,.pc-award.confetti:after,.pc-fireworks:before,.pc-fireworks:after{
+  display:inline-block;content:'✦';color:#ffdc68;text-shadow:9px 4px #fc797e,-9px -4px #6ddfff,4px -8px #95ff97
+}
+@media(prefers-reduced-motion:no-preference){
+ .pc-award.confetti:before,.pc-award.confetti:after{animation:pcFall 1.5s ease-in-out infinite}
+ .pc-award.confetti:after{animation-delay:-.65s}
+ .pc-fireworks:before,.pc-fireworks:after{animation:pcBurst 1.4s ease-out 4}
+}
+@keyframes pcFall{0%{opacity:0;transform:translateY(-13px)}30%,70%{opacity:1}100%{opacity:0;transform:translateY(12px) rotate(90deg)}}
+@keyframes pcBurst{0%{opacity:1;transform:scale(.3)}100%{opacity:0;transform:scale(1.7) rotate(60deg)}}
+.pc-visit canvas{background:#261d33}
+.pls .pc-link{overflow:hidden;text-overflow:ellipsis}
+.pc-rule{display:block;color:#ffdd91}
+@media(orientation:landscape) and (max-height:490px){
+ .pc-tabs{display:flex;overflow:auto;scrollbar-width:thin}
+ .pc-tabs button{flex:none}
+ .pc-tabs button[aria-pressed=true]{order:-1}
+}

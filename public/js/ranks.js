@@ -85,7 +85,7 @@ const PCRanks = (() => {
         ${names[i]?`<strong>${accountLabel(i)}</strong><button data-rank="logout-${i}">Cerrar sesión</button>`:
         `<button data-rank="slot-${i}">Añadir cuenta</button>`}</div>`;
       return `<div class="rank-accounts">${names[0]?row(0)+row(1):''}
-        ${creator>=0?`<p>✦ Aureón, Dios del Eclipse · ${eclipse?'Equipada':'Disponible'} en Tienda de skins → Jugador ${creator+1}</p>`:''}
+        ${creator>=0?`<p>✦ Aureón, Dios del Eclipse · ${eclipse?'Equipada':'Disponible'} en Tienda de Arcade → Skins → Jugador ${creator+1}</p>`:''}
         ${!names[slot]?`<form id="rank-form">
           <h3>${join?'Crear cuenta':'Iniciar sesión'} · Jugador ${slot+1}</h3>
           <label>Alias público<input name="name" autocomplete="username" minlength="3" maxlength="12" required ${join?'data-letters placeholder="3 a 12 letras"':'placeholder="Tu alias"'}></label>
@@ -103,7 +103,7 @@ const PCRanks = (() => {
           const place=offset+i+1;
           const mine=r.names.includes(names[0]);
           return `<tr class="${mine?'rank-mine':''}"><td>${history?`${esc(find(r.world)?.name||'')}<small>${esc(modeName(r.mode))}</small>`:`<strong class="place place-${place}">${place}</strong>`}</td>
-            <td>${r.names.map((n,j)=>`<span>${labelName(n,r.creator===j)}</span>`).join(' + ')}<small>${new Date(r.at).toLocaleDateString('es-ES')}</small></td>
+            <td>${r.names.map((n,j)=>`<button class="pc-link" data-visit="${esc(n)}">${PCProfile.name(labelName(n,r.creator===j),PCShop.unpack(r.looks?.[j]),true)}</button>`).join(' + ')}<small>${new Date(r.at).toLocaleDateString('es-ES')}</small></td>
             <td>${esc(r.score)}</td><td>${clock(r.ms)}</td></tr>`;
         }).join('')}</tbody></table>`;
     }
@@ -199,7 +199,12 @@ const PCRanks = (() => {
       if(state!==run)return;
       run.result=result;
       const label=ov.querySelector('#rank-status');
-      if(label)label.textContent=status();
+      if(label){
+        label.textContent=status();
+        if(result.rank===1&&result.improved&&PCArcade.read()[0].extras?.on.record){
+          label.classList.add('pc-fireworks');label.textContent='🎆 '+label.textContent+' 🎆';
+        }
+      }
       if(fromRound&&page!=='account'&&ov.querySelector('#rank-body'))void refresh();
     }
     function status() {

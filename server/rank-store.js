@@ -20,6 +20,10 @@ function rankStore({dir, url, token} = {}) {
       return data.result;
     };
     return {
+      async getMany(keys) {
+        const rows=await command('MGET',...keys.map(k=>'pc:'+k));
+        return rows.map(raw=>JSON.parse(raw));
+      },
       async has(k) { return await command('EXISTS','pc:'+k)===1; },
       async get(k) { return JSON.parse(await command('GET','pc:'+k)); },
       async set(k,v,create=false) {
