@@ -159,24 +159,40 @@ function rankings(options={}) {
     return job;
   }
 
+  const community=require('./community')({db,user,limit,fail,now,userKey});
+  // Read only published cosmetics for the visible names, in one Redis request.
+  async function decorate(rows){
+    const names=[...new Set(rows.flatMap(r=>r.names))];
+    if(!names.length)return;
+    const keys=names.map(n=>'home-'+userKey(n));
+    const homes=await (db.getMany?db.getMany(keys):Promise.all(keys.map(k=>db.get(k)))).catch(()=>[]);
+    const looks=new Map(names.map((name,i)=>[name,homes[i]?.look]));
+    for(const row of rows)row.looks=row.names.map(n=>looks.get(n)||'');
+  }
   async function route(req,res) {
     const {pathname,searchParams}=new URL(req.url,'http://x');
     const action=pathname.slice('/api/ranks/'.length);
     const ip=(process.env.RENDER && req.headers['x-forwarded-for']?.split(',').at(-1).trim())||req.socket.remoteAddress;
     limit('api:'+ip,240);
     const name=user(req);
+    if(['tree','home'].includes(action)&&['GET','POST'].includes(req.method))
+      return community(action,req,req.method==='POST'?await body(req):null,searchParams,ip);
     if(req.method==='GET'){
       if(action==='me') return info(req);
       if(action==='history') {
         if(!name) fail(401,'Inicia sesión para ver tus partidas.');
-        return {rows:(await db.get('history-'+digest(name))||[]).map(identify)};
+        const rows=(await db.get('history-'+digest(name))||[]).map(identify);
+        await decorate(rows);
+        return {rows};
       }
       if(action==='board'){
         const world=searchParams.get('world'),mode=searchParams.get('mode');
         if(!worlds.includes(world)||!modes.includes(mode)) fail(400,'Tabla desconocida.');
         const rows=await db.get('board-'+world+'-'+mode)||[];
         const rank=rows.findIndex(r=>r.names.includes(name))+1;
-        return {rows:rows.slice(0,50).map(identify),rank,mine:rank?identify(rows[rank-1]):null,total:rows.length,temporary};
+        const top=rows.slice(0,50).map(identify),mine=rank?identify(rows[rank-1]):null;
+        await decorate(mine?[...top,mine]:top);
+        return {rows:top,rank,mine,total:rows.length,temporary};
       }
     }
     if(req.method!=='POST') fail(405,'Método no permitido.');
@@ -251,6 +267,7 @@ function rankings(options={}) {
     if(w.ph==='play' && q>(conn.lastRankedRound||0)) {
       conn.lastRankedRound=q;
       conn.race=null;
+      if(w.mod)return;
       if(!['coop','vs'].includes(w.k)||!Array.isArray(w.players)||w.players.length>4||
           !Array.isArray(w.players[0])||!Number.isFinite(w.gt)||w.gt<0||w.gt>2) return;
       const seats=[];
@@ -272,7 +289,7 @@ function rankings(options={}) {
       const text=JSON.stringify({t:'rank',q,...result});
       for(const {client} of race.seats) if(peers.get(client.peer)===client) client.send(text);
     };
-    if(world!==race.world||race.kind!==w.k||!Array.isArray(w.players)||w.players.length>4||
+    if(w.mod||world!==race.world||race.kind!==w.k||!Array.isArray(w.players)||w.players.length>4||
        w.players.filter(Boolean).length!==race.names.length||!Array.isArray(w.s)||!Number.isFinite(w.gt)) return;
     let score=0;
     for(const {client,i,tk,name} of race.seats) {

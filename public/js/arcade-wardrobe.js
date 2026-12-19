@@ -146,7 +146,7 @@ window.PCArcade = (() => {
       const previous = Number.isSafeInteger(current?.balance) ? Math.max(0,current.balance) : 0;
       const balance = Math.min(Number.MAX_SAFE_INTEGER, previous + refund);
       const equipped = skin(current?.equipped)?.id;
-      return { balance, owned, equipped: owned.includes(equipped) ? equipped : 0 };
+      return { ...(current?.extras?{extras:PCShop.clean(current.extras)}:{}), balance, owned, equipped: owned.includes(equipped) ? equipped : 0 };
     });
   }
   function update(change) {
@@ -197,5 +197,5 @@ window.PCArcade = (() => {
     const profile = profiles[slot];
     if (id === 0 || profile.owned.includes(id)) profile.equipped = id;
   });
-  return { COST, catalogue, skin, dress, read, credit, buy, spend, equip };
+  return { COST, catalogue, skin, dress, read, update, credit, buy, spend, equip };
 })();

@@ -200,3 +200,32 @@ test('Aureón solo se equipa con la sesión del creador y recuerda su elección'
   assert.equal((await b.api('logout',{},owner.cookie)).eclipse,false);
   await b.api('eclipse',{enabled:true},owner.cookie,401);
 });
+
+test('árbol y tarjetas públicas requieren la cuenta correcta y deduplican reintentos',async t=>{
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'pc-tree-'));
+  t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+  const a=await app(t,dir);
+  const c=await a.register('Almendra'),d=await a.register('Nogal');
+  const req={name:'Almendra',id:'1'.repeat(32),amount:500};
+  await a.api('tree',req,'',403);
+  await a.api('tree',req,d,403);
+  await a.api('tree',{...req,amount:-100},c,400);
+  const other={name:'Nogal',amount:250,id:'2'.repeat(32)};
+  await Promise.all([a.api('tree',req,c),a.api('tree',req,c),a.api('tree',other,d)]);
+  assert.equal((await a.api('tree')).total,750);
+  const home={name:'Almendra',skin:1,look:'3.2.chick.legend.tank'};
+  await a.api('home',home,d,403);
+  await a.api('home',{...home,look:'<img>'},c,400);
+  await a.api('home',home,c);
+  assert.deepEqual(await a.api('home?name=Almendra'),home);
+  const {ticket}=await a.api('start',{mode:'solo',world:'bosque'},c);
+  a.advance(1100);
+  await a.api('finish',{score:1,ms:1000,ticket},c);
+  const board=await a.api('board?world=bosque&mode=solo');
+  assert.equal(board.rows[0].looks[0],home.look);
+  await a.api('home',{name:'Almendra',hide:true},c);
+  await a.api('home?name=Almendra',null,'',404);
+  await a.stop();
+  const b=await app(t,dir);
+  assert.equal((await b.api('tree')).total,750);
+});

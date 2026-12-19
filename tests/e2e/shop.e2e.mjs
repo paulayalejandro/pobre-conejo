@@ -1,0 +1,84 @@
+import {createRequire} from 'node:module';
+import assert from 'node:assert/strict';
+const require=createRequire(import.meta.url);
+const {createServer}=require('../../server/server.js');
+let chromium;
+try {({chromium}=require('playwright'))} catch {console.log('Playwright no está instalado');process.exit(0)}
+const server=createServer();
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const url='http://127.0.0.1:'+server.address().port;
+const browser=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+const errors=[];
+async function player(name){
+  const p=await browser.newPage({viewport:{width:1140,height:740}});
+  p.on('pageerror',e=>{errors.push(e.message);console.error(e)});
+  p.on('console',m=>{if(m.type()==='error'&&!m.text().includes('ERR_'))errors.push(m.text())});
+  p.setDefaultTimeout(7500);
+  await p.route('https://**',r=>r.abort());
+  await p.request.post(url+'/api/ranks/register',{data:{name,password:'clave de prueba'}});
+  await p.goto(url+'/?debug=1');
+  await p.evaluate(()=>localStorage.setItem('pc-arcade-profiles',JSON.stringify([{balance:200000,owned:[1],equipped:1}])));
+  await p.click('[data-a=arcade]');
+  return p;
+}
+try{
+  const a=await player('Bosquito');
+  const section=id=>a.click('[data-section='+id+']');
+  const click=id=>a.click('[data-a='+id+']');
+  const buy=id=>a.click('[data-op=buy][data-item='+id+']');
+  await click('shop');
+  await section('pets');await buy('cosmos');
+  for(let i=0;i<3;i++)await a.click('[data-op=grow]');
+  await section('levels');
+  for(let i=0;i<4;i++)await a.click('[data-op=level]');
+  await a.waitForFunction(()=>PCArcade.read()[0].extras.levels[1]===5);
+  assert.equal(await a.evaluate(()=>PCArcade.read()[0].balance),180300);
+  for(const [dept,key] of [['fx','trail'],['titles','legend'],['home','tank'],['profile','frame'],['relics','universe'],['mods','speed'],['emotes','love']]){
+    await section(dept);await buy(key);
+  }
+  await section('home');
+  await a.click('[data-publish]');
+  await a.waitForFunction(()=>document.querySelector('#toast').textContent.includes('publicadas'));
+  if(process.env.SHOP_SHOT)await a.screenshot({path:'/tmp/shop.png'});
+  await section('tree');
+  a.once('dialog',d=>d.accept());
+  await a.click('[data-give="250"]');
+  await a.waitForFunction(()=>document.querySelector('progress').value===250);
+  await a.reload();await click('arcade');await click('shop');await section('pets');
+  if(process.env.SHOP_SHOT)await a.screenshot({path:'/tmp/pets.png'});
+  await a.setViewportSize({width:390,height:844});
+  assert.ok(await a.evaluate(()=>document.querySelector('#ov').scrollWidth<=document.querySelector('#ov').clientWidth+1));
+  if(process.env.SHOP_SHOT)await a.screenshot({path:'/tmp/petsphone.png'});
+  await a.setViewportSize({width:1140,height:740});
+  assert.equal(await a.evaluate(()=>PCArcade.read()[0].extras.owned.cosmos),4);
+  console.log('✓ Las diez secciones, evolución independiente, casa publicada, donación y persistencia');
+  await click('arcade');await click('online');await click('create');
+  const b=await player('Luneta');
+  await b.click('[data-a=online]');await b.fill('#code',await a.innerText('.code'));await b.click('[data-a=join]');
+  await b.waitForSelector('#pls .pc-title');
+  await b.click('[data-visit=Bosquito]');
+  await b.waitForSelector('dialog canvas');
+  await b.click('dialog form button');
+  await a.selectOption('#pc-rule','speed');await click('go');
+  await b.waitForFunction(()=>__PC.G.mod==='speed'&&__PC.B[0].look?.level===5);
+  await a.keyboard.press('4');
+  await b.waitForFunction(()=>__PC.B[0].emote==='love');
+  assert.equal(await b.evaluate(()=>__PC.B[0].look.pet),'cosmos');
+  assert.equal(await a.evaluate(()=>!!PCArcade.read()[0].extras.owned.speed),false);
+  for(const p of [a,b])await p.evaluate(()=>{const b=__PC.B.find(b=>b.loc);b.inv=0;__PC.die(b)});
+  await a.waitForSelector('.results');
+  assert.equal(await a.locator('#rank-status').count(),0);
+  assert.equal((await (await a.request.get(url+'/api/ranks/board?world=bosque&mode=duo')).json()).total,0);
+  await click('quit');
+  await a.route('**/api/ranks/tree',r=>r.fulfill({json:{total:500000}}));
+  await a.reload();
+  await a.waitForFunction(()=>PCTree.total===500000);
+  await click('arcade');await click('shelf-4');await click('world-estelar');await click('solo');
+  await a.waitForFunction(()=>__PC.world==='estelar'&&__PC.G.car.y>11);
+  await a.evaluate(()=>__PC.G.gt=29.99);await a.waitForSelector('.results');
+  await click('quit');await click('shelf-0');await click('world-copa');await click('solo');
+  await a.waitForFunction(()=>__PC.world==='copa'&&__PC.G.hz.length);
+  console.log('✓ Al completar el árbol se abren Cosecha de estrellas y Copa del árbol');
+  assert.deepEqual(errors,[]);
+  console.log('✓ La sala comparte la mascota, el gesto y la regla sin gastar otro uso ni guardar un récord');
+}finally{await browser.close();server.close()}

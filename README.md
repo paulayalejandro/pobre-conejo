@@ -23,7 +23,7 @@ Los alias de cuenta son únicos aunque cambies las mayúsculas. Se admiten la ñ
 
 En una sala online cada nombre debe ser distinto. Si juegas como invitado, elige un nombre libre o deja el campo vacío para recibir uno automático. Para usar el nombre de una cuenta hay que iniciar sesión. La insignia azul de creador pertenece exclusivamente a la cuenta **Alejoo**.
 
-**Aureón, Dios del Eclipse** es la skin de esa cuenta. Se equipa al iniciar sesión por primera vez y se puede quitar o volver a equipar en **Arcade → Tienda de skins**. El servidor recuerda la elección y la muestra en Arcade e Historia. Es un efecto visual, sin cambios de física ni de puntuación. Queda fuera de los sorteos y de la copia sin conexión.
+**Aureón, Dios del Eclipse** es la skin de esa cuenta. Se equipa al iniciar sesión por primera vez y se puede quitar o volver a equipar en **Arcade → Tienda de Arcade → Skins**. El servidor recuerda la elección y la muestra en Arcade e Historia. Es un efecto visual, sin cambios de física ni de puntuación. Queda fuera de los sorteos y de la copia sin conexión.
 
 - **Individual** guarda la partida si has iniciado sesión antes de empezar.
 - **Dúos** admite dos cuentas en el mismo teclado. Añade al jugador 2 desde Mi cuenta y cierra su sesión al terminar. En una sala online, cada persona debe entrar con su propia cuenta antes de unirse.
@@ -135,9 +135,21 @@ En los minijuegos puedes volver a jugar o cambiar de prueba al terminar. Cada ju
 
 Las partidas fuera de Historia están en **Arcade**. Al terminar una partida, cada jugador guarda en su perfil las zanahorias que ha recogido. Si jugáis dos en el mismo ordenador, cada puesto tiene su propio perfil. En solitario y online se usa el perfil Jugador 1 de este navegador.
 
+### Tienda de Arcade
+
+Elige el jugador y la sección. En móvil puedes deslizar la fila de categorías. Pulsa el nombre de un artículo para probarlo y el botón de precio para comprarlo. La colección, las evoluciones, los consumibles y los saldos son locales a cada perfil del navegador. La compra equipa el artículo y conserva los anteriores.
+
+- **Efectos y reliquias** incluyen alas, auras, estelas, sonidos y adornos. Puedes combinar artículos de distintos tipos.
+- **Mascotas** ofrece siete compañeros con tres mejoras por mascota. En **Evoluciones** cada skin pasa por cinco niveles. Los cuatro pasos cuestan 300, 700, 1.500 y 3.000 zanahorias.
+- **Emotes** se activa con la carita en pantalla o con los números del 1 al 9 en Arcade.
+- **Perfil, títulos y madriguera** permiten decorar tu tarjeta y tu casa. Desde Madriguera, inicia sesión y pulsa **Publicar tarjeta y casa** para compartir una instantánea. Vuelve a publicarla después de cambiarla o retírala cuando quieras. Se visita pulsando el alias en una sala o en la clasificación.
+- **Modificadores** se compran con Jugador 1. El anfitrión elige uno por partida de mundo antes de empezar, salvo en El Ascensor. La revancha vuelve al modo normal. Las reglas especiales excluyen récords y clasificación.
+- **Gran árbol** acepta aportaciones de 250, 500 o 1.000 zanahorias con sesión iniciada, hasta 5.000 por cuenta al día UTC. El total se actualiza cada 12 segundos en esa sección. Si se corta la conexión, confirma la aportación pendiente en el mismo perfil. El servidor comprueba cuenta, cantidades y reintentos, aunque no puede verificar el origen del saldo local.
+- Con 10.000 brota el árbol, con 50.000 florece y con 100.000 decora el menú. A las 250.000 se abre **Cosecha de estrellas** en Desafíos. A las 500.000 llega **Copa del árbol** en Clásicos. Ambos admiten partidas de uno a cuatro jugadores y guardan récords locales.
+
 En la **Tienda de Arcade**, 100 zanahorias personales desbloquean una de las 122 skins al azar entre las que aún te faltan. La nueva skin se equipa en el momento y puedes cambiarla desde Mi colección. El saldo, las skins y la elección se guardan en el navegador. Algunas skins llevan estelas al moverse. Si abres la tienda desde los resultados, puedes volver a ellos o jugar otra vez desde la tienda. En online cada jugador puede visitar su tienda y la partida se reanuda en la misma sala cuando todos salen de ella.
 
-En **Arcade → Tienda de skins → Ver las 50 nuevas skins** puedes recorrer los diseños de Bosque, Fábrica, Nieve y Luna sin gastar zanahorias. Las flechas muestran la siguiente skin o la anterior. Puedes llevar cualquier skin desbloqueada en todos los mundos. Si tienes activado el movimiento reducido en tu dispositivo, los adornos se quedan quietos y se desactivan las estelas.
+En **Arcade → Tienda de Arcade → Skins → Ver las 50 nuevas skins** puedes recorrer los diseños de Bosque, Fábrica, Nieve y Luna sin gastar zanahorias. Las flechas muestran la siguiente skin o la anterior. Puedes llevar cualquier skin desbloqueada en todos los mundos. Si tienes activado el movimiento reducido en tu dispositivo, los adornos se quedan quietos y se desactivan las estelas.
 
 Hemos retirado 28 variantes muy parecidas. Si tenías una, conservas la equivalente de su familia. Por cada compra que se convierta en un duplicado recibes 100 zanahorias en el perfil correspondiente.
 
