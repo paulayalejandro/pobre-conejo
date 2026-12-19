@@ -109,6 +109,14 @@
                 for (const o of Array.isArray(m.peers) ? m.peers : []) named.setOther(String(o.peer), o.p);
                 if (Object.keys(named.mine()).length) ws.send(JSON.stringify({ t: 'presence', p: named.mine() }));
                 if (!ready) { ready = true; clearTimeout(timer); resolve(named.api); }
+              } else if (m.t === 'rank-ready') {
+                named.api.rankReady = m.ready===true;
+                named.api.onRankReady?.();
+              } else if (m.t === 'rank' && Number.isSafeInteger(m.q)
+                && (typeof m.error==='string' || (Number.isSafeInteger(m.rank) && Number.isFinite(m.ms)
+                && ['duo','duo-vs','squad','squad-vs'].includes(m.mode)))) {
+                named.api.ranking = m;
+                named.api.onRank?.(m);
               } else if (m.t === 'presence') named.setOther(String(m.peer), m.p);
               else if (m.t === 'left') named.removeOther(String(m.peer));
               else if (m.t === 'error' && !ready) { clearTimeout(timer); left = true; ws.close(); reject(err(m.code || 'upstream_error', m.message || 'server error')); }

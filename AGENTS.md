@@ -79,6 +79,10 @@ En minijuegos, el invitado envía `keys` (teclas mantenidas: bits 1 izquierda, 2
 
 En los resultados, `shop` indica si ese invitado está en la tienda. El anfitrión publica en `w.shop` si hay alguien en la tienda. El anfitrión publica la acción pendiente en `next` y espera a que todos los invitados la confirmen en `ready` para la misma ronda y continuación. Así todos pueden cerrar sus tiendas antes de volver a jugar o regresar al selector de mapas. `mr` sube cuando el invitado pide cambiar de mapa y `mapChange` anuncia que el anfitrión admite la petición.
 
+**Competitivo**. La presencia de juego sigue igual. En las salas de Arcade el servidor envía `rank-ready` con un booleano al entrar o salir alguien y `rank` con el puesto y el número de ronda al concluir una marca válida. Los nombres de la tabla proceden de cuentas autenticadas por cookie. El servidor vincula las plazas a sus conexiones mediante `tk` y comprueba que el mismo equipo termine la partida. No incluir cookies, contraseñas ni identificadores de sesión en las presencias.
+
+El cliente `public/js/ranks.js` usa `/api/ranks/` para las cuentas, consultas e inicio y fin de partidas locales. El servidor `server/ranks.js` mantiene la lista de mundos en el mismo orden que `PCWorlds` y `PCIslands`. Excluye minijuegos, Historia y continuaciones. Hay una marca por equipo y tabla y un historial de 20 partidas por cuenta. Las tablas de equipos se separan por cooperativo y versus. La persistencia se configura en `server/rank-store.js` y se explica en README. Al añadir scripts actualiza también `tools/build-single.mjs`.
+
 ### 3.3 Transportes (`net.js`)
 
 Todos ofrecen la misma API que la capacidad `room` de los artefactos de Claude: `getRoom() → join(name) → {presence(obj), peers(), connected(), leave()}`. `peers()` incluye a uno mismo con `sameTab:true` y **sustituye** (no muta) el objeto de presencia de un par cuando cambia, porque `game.js` detecta cambios con `===`.
@@ -229,7 +233,7 @@ Mundo vertical (`vertical:true` en `PCWorlds.list`; se oculta si falta `window.P
 8. Las etiquetas de jugador pueden coincidir con el reloj al saltar cerca del borde superior izquierdo.
 9. No hay pausa; en solitario el juego sigue si cambias de ventana (aunque las teclas se sueltan).
 10. Móvil: falta probar en dispositivos reales. En horizontal todo cabe a partir de unos 340 px de alto; en móviles más bajos (iPhone SE) algunos menús necesitan desplazarse un poco. El botón **Pantalla completa** (`#bfull`) solo aparece en pantallas táctiles que admiten la API e intenta fijar la orientación horizontal (Android). En iPhone no existe esa API: al empezar una partida en vertical se sugiere girar el móvil. En vertical los menús siguen necesitando desplazamiento.
-11. El servidor no tiene TLS propio (ponerlo detrás de un proxy o servicio con HTTPS), ni autenticación, ni límite de salas; las conexiones que nunca entran en una sala no reciben ping.
+11. El servidor no tiene TLS propio (ponerlo detrás de un proxy o servicio con HTTPS), ni límite de salas. La autenticación es opcional y solo para Competitivo. Las conexiones que nunca entran en una sala no reciben ping.
 12. `game.js` es un archivo grande y denso; no hay tests unitarios del motor (solo del servidor y de extremo a extremo).
 13. Minijuegos online: lo que solo decide el anfitrión sobre el conejo del invitado (pisotones, golpes, reapariciones, la cuerda moviendo al compañero, las baldosas verdes que regeneran a sus vecinas) le llega con un viaje de ida y vuelta de retraso y se corrige suavemente. Los efectos de sonido de los minijuegos solo suenan en el ordenador del anfitrión.
 
@@ -244,7 +248,7 @@ Propuestas surgidas del desarrollo y del juego original. **Confirmar prioridades
 - [ ] **Enlace de invitación** (`?sala=ABCD`) que entre directamente en la sala.
 - [ ] **Reconexión a mitad de partida** y aviso claro cuando el anfitrión se congela.
 - [ ] **Pausa y ajustes**: volumen de música y efectos por separado, reasignar teclas, mando (Gamepad API).
-- [ ] **Clasificación online** (requiere guardar datos en el servidor).
+- [x] **Clasificación online** de mundos de Arcade (§3.2).
 - [ ] **Despliegue fácil**: `Dockerfile` y guía para un servicio concreto.
 - [ ] **Refactor** de `game.js` en módulos ES (`physics`, `hazards`, `render`, `net-sync`, `ui`) con tests unitarios de `hzPos`, `hits` y `stepB`, sin cambiar el comportamiento.
 

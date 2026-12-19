@@ -1,0 +1,100 @@
+import {createRequire} from 'node:module';
+import assert from 'node:assert/strict';
+const require=createRequire(import.meta.url);
+const {createServer}=require('../../server/server.js');
+let chromium;
+try {({chromium}=require('playwright'));} catch {console.log('Playwright no está instalado'); process.exit(0);}
+const server=createServer();
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const url='http://127.0.0.1:'+server.address().port+'/?debug=1';
+let browser;
+const errors=[];
+const click=(p,id)=>p.click('[data-a="'+id+'"]');
+const rank=(p,id)=>p.click('[data-rank="'+id+'"]');
+async function profile(p,name){
+  await p.fill('[name=name]',name);
+  await p.fill('[name=password]','una contraseña de prueba');
+  await p.click('#rank-form button[type=submit]');
+  await p.waitForFunction(n=>[...document.querySelectorAll('.rank-user strong')].some(s=>s.textContent===n),name);
+}
+async function player(name){
+  const p=await browser.newPage({viewport:{width:1280,height:800}});
+  p.setDefaultTimeout(9000);
+  p.on('pageerror',e=>errors.push(e.message));
+  p.on('console',m=>{if(m.type()==='error'&&!m.text().includes('ERR_'))errors.push(m.text());});
+  await p.route('https://fonts.**',r=>r.abort());
+  await p.goto(url);
+  await click(p,'arcade');await click(p,'ranks');
+  await rank(p,'account');await profile(p,name);await rank(p,'back');
+  return p;
+}
+async function finish(p,score){
+  await p.waitForFunction(()=>__PC.G.ph==='play'&&__PC.G.gt>.45);
+  await p.evaluate(n=>{
+    const {G,B,die}=__PC;
+    if(n)G.sc[0]=n;
+    for(const b of B)if(b.loc){b.inv=0;die(b);}
+  },score);
+}
+async function result(p) {
+  await p.waitForFunction(()=>document.querySelector('#rank-status')?.textContent.includes('#1'));
+}
+try {
+  browser=await chromium.launch(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{});
+  const p=await player('Bosquito');
+  await click(p,'solo'); await finish(p,3); await result(p);
+  await click(p,'rank-result');await p.waitForSelector('.rank-mine');
+  assert.match(await p.innerText('.rank-mine'),/Bosquito/);
+  assert.equal(await p.locator('#rank-world option').count(),15);
+  assert.equal(await p.locator('.rank-mine td:nth-child(3)').textContent(),'3');
+  if(process.env.RANK_SHOT)await p.screenshot({path:'/tmp/rank-board.png'});
+  await p.selectOption('#rank-world','abismo');await p.waitForSelector('.rank-empty');
+  await rank(p,'history');await p.waitForSelector('.rank-table');
+  assert.match(await p.innerText('.rank-table'),/Bosque/);
+  await rank(p,'back');await click(p,'quit');
+  console.log('✓ Individual guarda una marca por mundo, muestra el primer puesto y conserva el historial');
+  await click(p,'ranks');await rank(p,'account');await rank(p,'slot-1');await rank(p,'switch');
+  await profile(p,'Lunita');await rank(p,'back');
+  await click(p,'local');await click(p,'lcoop');await finish(p,4);await result(p);
+  await click(p,'rank-result');await p.waitForSelector('.rank-mine');
+  assert.match(await p.innerText('.rank-mine'),/Bosquito.*Lunita/);
+  await rank(p,'back');await click(p,'quit');
+  console.log('✓ Dúo local con dos cuentas independientes');
+  const g=await player('Estrella'),t=await player('Nube');
+  const pages=[p,g,t];
+  await click(p,'online');await click(p,'create');
+  const code=await p.innerText('.code');
+  for(const other of [g,t]){
+    await click(other,'online');await other.fill('#code',code);await click(other,'join');
+  }
+  await p.waitForFunction(()=>__PC.B.filter(b=>b.act).length===3);
+  await p.waitForFunction(()=>document.querySelector('#rank-ready')?.textContent.includes('activo'));
+  await click(p,'go');
+  await Promise.all(pages.map((s,i)=>finish(s,i===0?5:0)));
+  await Promise.all(pages.map(result));
+  for(const s of pages){
+    await click(s,'rank-result');await s.waitForSelector('.rank-mine');
+    assert.equal(await s.locator('.rank-table tbody tr').count(),1);
+    assert.match(await s.innerText('.rank-mine'),/Bosquito.*Estrella.*Nube/);
+    assert.equal(await s.locator('[data-rank=mode-squad]').getAttribute('aria-pressed'),'true');
+  }
+  await t.setViewportSize({width:390,height:844});
+  if(process.env.RANK_SHOT)await t.screenshot({path:'/tmp/rank-mobile.png'});
+  assert.ok(await t.evaluate(()=>document.querySelector('#ov').scrollWidth<=document.querySelector('#ov').clientWidth+1));
+  assert.ok(await t.evaluate(()=>{
+    const box=document.querySelector('.rank-table').getBoundingClientRect();
+    return box.left>=0 && box.right<=innerWidth;
+  }));
+  console.log('✓ Escuadrón online registra una sola partida y los tres jugadores ven su puesto');
+  await t.close();
+  for(const s of [p,g])await rank(s,'back');
+  await p.waitForFunction(()=>__PC.B[2].gone);
+  await click(p,'again');
+  await Promise.all([finish(p,2),finish(g,0)]);
+  await Promise.all([p,g].map(s=>s.waitForFunction(()=>document.querySelector('#rank-status')?.textContent.includes('#'))));
+  await click(g,'rank-result');await g.waitForSelector('.rank-mine');
+  assert.match(await g.innerText('.rank-mine'),/Bosquito.*Estrella/);
+  assert.equal(await g.locator('[data-rank=mode-duo]').getAttribute('aria-pressed'),'true');
+  assert.deepEqual(errors,[]);
+  console.log('✓ El dúo online de la revancha se clasifica por separado del escuadrón');
+} finally { await browser?.close();server.close(); }
