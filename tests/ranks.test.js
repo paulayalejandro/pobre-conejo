@@ -1,0 +1,146 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');
+const path=require('node:path');
+const os=require('node:os');
+const {createServer}=require('../server/server');
+const {rankings,worlds}=require('../server/ranks');
+
+async function app(t,dir) {
+  let now=1_000_000;
+  const server=createServer({rankOptions:{dir,now:()=>now}});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const stop=async()=>{
+    if(!server.listening)return;
+    const closed=new Promise(resolve=>server.close(resolve));
+    server.closeIdleConnections();
+    await closed;
+  };
+  t.after(stop);
+  const base='http://127.0.0.1:'+server.address().port+'/api/ranks/';
+  async function api(endpoint,data,cookie='',status=200,extra={}) {
+    const res=await fetch(base+endpoint,{method:data?'POST':'GET',headers:{'content-type':'application/json',cookie,...extra},
+      body:data?JSON.stringify(data):undefined});
+    const result=await res.json();
+    assert.equal(res.status,status,JSON.stringify(result));
+    if(res.headers.has('set-cookie')) {
+      const header=res.headers.get('set-cookie');
+      assert.match(header,/HttpOnly; SameSite=Strict/);
+      result.cookie=header.split(';')[0];
+    }
+    return result;
+  }
+  const register=async(name,slot=0,cookie='')=>(await api('register',{name,password:'una clave cualquiera',slot},cookie)).cookie;
+  return {api,register,stop,advance:ms=>{now+=ms;}};
+}
+
+test('competitivo conserva cuentas, marcas e historial al reiniciar con un directorio persistente',async t=>{
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'pc-ranks-'));
+  t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+  const first=await app(t,dir);
+  const cookie=await first.register('Conejo_1');
+  const {ticket}=await first.api('start',{world:'abismo',mode:'solo'},cookie);
+  first.advance(20100);
+  await first.api('finish',{ticket,score:20,ms:20100},cookie);
+  await first.stop();
+  const {api}=await app(t,dir);
+  await api('history',null,cookie,401);
+  const login=await api('login',{name:'conejo_1',password:'una clave cualquiera'});
+  assert.equal(login.names[0],'Conejo_1');
+  assert.equal((await api('history',null,login.cookie)).rows[0].score,20);
+  assert.equal((await api('board?world=abismo&mode=solo',null,login.cookie)).rank,1);
+  assert.ok(!(await fs.readFile(path.join(dir,(await fs.readdir(dir)).find(k=>k.startsWith('user-'))),'utf8')).includes('una clave cualquiera'));
+  await api('logout',{},login.cookie);
+  await api('history',null,login.cookie,401);
+});
+
+test('solo acepta sesiones, mundos y marcas plausibles con identificadores de partida de un solo uso',async t=>{
+  const {api,register}=await app(t);
+  const start={world:'bosque',mode:'solo'};
+  await api('start',start,'',401);
+  const cookie=await register('Ardilla');
+  await api('register',{name:'ardilla',password:'clave larga'},'',409);
+  await api('register',{name:'<x>',password:'clave larga'},'',400);
+  await api('login',{name:'Ardilla',password:'incorrecta'},'',401);
+  await api('start',start,cookie,403,{origin:'https://otro.example'});
+  for(const world of ['mina','historia','fiesta','../bosque'])await api('start',{...start,world},cookie,400);
+  await api('start',{...start,mode:'squad'},cookie,400);
+  await api('start',{...start,mode:'duo'},cookie,401);
+  const {ticket}=await api('start',start,cookie);
+  await api('finish',{ticket,score:300,ms:60000},cookie,400);
+  await api('finish',{ticket,score:1,ms:1000},cookie,409);
+  const run=await api('start',start,cookie);
+  await api('finish',{ticket:run.ticket,score:400,ms:1000},cookie,400);
+  assert.equal((await api('board?world=bosque&mode=solo')).total,0);
+});
+
+test('ordena por zanahorias y supervivencia, limita el historial y separa equipos, mundos y modos',async t=>{
+  const {api,register,advance}=await app(t);
+  const a=await register('Luna'),b=await register('Sol');
+  const play=async(cookie,score,ms,mode='solo')=>{
+    const {ticket}=await api('start',{world:'luna',mode},cookie);
+    advance(ms);
+    return api('finish',{ticket,score,ms},cookie);
+  };
+  await play(a,5,12000);
+  await play(b,5,13000);
+  const board=()=>api('board?world=luna&mode=solo',null,a);
+  assert.equal((await board()).rank,2);
+  assert.equal((await play(a,4,15000)).improved,false);
+  assert.equal((await play(a,6,8000)).rank,1);
+  for(let i=0;i<18;i++)await play(b,1,1000);
+  assert.deepEqual((await board()).rows.map(r=>r.score),[6,5]);
+  assert.equal((await board()).total,2);
+  const duo=a+'; '+await register('Estrella',1,a);
+  await play(duo,12,8000,'duo');
+  await play(duo,15,7000,'duo-vs');
+  assert.equal((await api('board?world=luna&mode=duo')).rows[0].score,12);
+  assert.equal((await api('board?world=luna&mode=duo-vs')).rows[0].score,15);
+  assert.equal((await api('board?world=bosque&mode=duo')).total,0);
+  await play(b,3,2000);await play(b,2,2000);
+  const history=await api('history',null,b);
+  assert.equal(history.rows.length,20);
+  assert.equal(history.rows[0].score,2);
+});
+
+test('el servidor conserva el orden de mundos del navegador y rechaza presencias sin cuentas',()=>{
+  const window={};
+  for(const file of ['worlds','arcade-islands']){
+    const source=require('node:fs').readFileSync(path.join(__dirname,'../public/js/'+file+'.js'),'utf8');
+    require('node:vm').runInNewContext(source,{window});
+  }
+  assert.deepEqual(worlds,[...window.PCWorlds.list,...window.PCIslands.list].map(w=>w.id));
+  const server=rankings();
+  try{
+    const host={room:'pobre-abcd',presence:{}},g={presence:{tk:'abc',r:'g'}};
+    const peers=new Map([[1,host],[2,g]]);
+    server.observe(host,peers,{r:'h',w:{ph:'play',k:'coop',wd:0,gt:0,q:1,cn:0,players:[['host','Luna'],['abc','Sol']]}});
+    assert.equal(host.race,null);
+  }finally{server.close();}
+});
+
+test('Redis REST usa creación exclusiva y conserva las tablas entre instancias',async t=>{
+  const {rankStore}=require('../server/rank-store');
+  const keys=new Map();
+  t.mock.method(global,'fetch',async(url,request)=>{
+    assert.equal(url,'https://redis.example');
+    assert.equal(request.headers.Authorization,'Bearer test-token');
+    const [op,key,value,guard]=JSON.parse(request.body);
+    assert.ok(key.startsWith('pc:'));
+    let result=null;
+    if(op==='GET')result=keys.get(key)??null;
+    else if(op==='SET'&&!(guard==='NX'&&keys.has(key))){
+      keys.set(key,value);result='OK';
+    }
+    return {ok:true,json:async()=>({result})};
+  });
+  const options={url:'https://redis.example',token:'test-token'};
+  const db=rankStore(options);
+  assert.equal(await db.set('account',{alias:'Luna'},true),true);
+  assert.equal(await db.set('account',{alias:'Sol'},true),false);
+  await db.set('board',[{score:12}]);
+  assert.deepEqual(await rankStore(options).get('board'),[{score:12}]);
+  assert.deepEqual(await rankStore(options).get('account'),{alias:'Luna'});
+  await assert.rejects(rankStore({url:options.url}).get('board'));
+});

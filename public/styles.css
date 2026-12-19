@@ -541,3 +541,71 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
  .arcade-menu .arcade-wallets{grid-row:4}
  .ov .shelves>button{min-height:44px}
 }
+
+/* Competitivo · tablón de la cabaña */
+.rank-cup{width:26px;height:auto;flex:none;filter:drop-shadow(0 2px #4e2913)}
+.ov .rank-entry,.rank-head h2{display:flex;align-items:center;gap:8px}
+.ov .rank-entry{background:#19382b;border:2px solid #eeb64c;color:#ffe4a0;font-size:clamp(12px,1.8cqw,17px)}
+.ov:has(.ranks){background:linear-gradient(#0d2519d9,#06130ef5);align-items:flex-start}
+.ov:has(.ranks) .card{width:min(720px,100%);margin:auto}
+.scr:has(.ranks){width:calc(100% - 8px);min-height:min(480px,70dvh)}
+.scr:has(.ranks) #cv{object-fit:cover}
+@media (orientation:portrait) and (max-width:760px){
+  .scr:has(.ranks){min-height:clamp(320px,calc(100dvh - 164px),750px)}
+  .arcade-menu .menu-title{flex-wrap:wrap}
+  .rank-table td:first-child{max-width:86px;overflow-wrap:anywhere}
+}
+.cab:has(.ranks) .pad{display:none}
+.ranks{padding:clamp(10px,2cqw,20px);background:#102e22;border:2px solid #518460;border-radius:16px;box-shadow:0 5px #0e2018;display:grid;gap:12px}
+.rank-head,.rank-actions,.rank-result,.rank-user,.rank-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.rank-head h2{color:#ffe09a;font-size:clamp(16px,3.8cqw,28px);margin:0}
+.rank-head .rank-cup{width:clamp(24px,4cqw,40px)}
+.rank-nav,.rank-modes,.rank-filters{display:flex;gap:6px;flex-wrap:wrap}
+.ranks button,.ranks select,.rank-result button{font:600 clamp(12px,1.8cqw,15px)/1.2 Rubik,system-ui,sans-serif;min-height:44px;padding:7px 10px}
+.ranks [aria-pressed=true]{color:#291503;background:#ffd364;box-shadow:0 3px #a77220}
+.ranks [aria-pressed=true]:hover{background:#ffe5a7}
+.rank-nav button,.rank-modes button,.rank-filters select,.rank-modes{flex:auto}
+.rank-filters{padding:10px;border-radius:10px;background:#0b2117}
+.rank-modes button{background:#254735}
+.rank-filters select,.ranks input{border:1px solid #749e77;color:#fff4d5;background:#0e291d;border-radius:8px}
+.ranks select:focus-visible{outline:2px solid var(--gold)}
+.rank-summary{color:#b4ecc5;text-align:left;font-size:14px;padding-bottom:7px}
+.rank-empty{display:grid;justify-items:center;gap:3px;padding:12px;color:#c5d8c6;font-size:14px}
+.rank-empty .rank-cup{width:38px;margin-bottom:6px}
+.rank-empty strong{color:#ffe09a;font-size:18px}
+.rank-table{width:100%;border-spacing:0;border-collapse:collapse;font-size:clamp(12px,1.8cqw,16px);font-variant-numeric:tabular-nums}
+.rank-table th{color:#accab4;font-size:12px;text-transform:uppercase;background:#0c2419}
+.rank-table th,.rank-table td{padding:6px 5px;border-bottom:1px solid #31513e}
+.rank-table :is(td,th):nth-child(2){text-align:left;overflow-wrap:anywhere}
+.rank-table td:nth-child(3){font-weight:800;color:#ffba65}
+.rank-table td:last-child{white-space:nowrap}
+.rank-table img{display:block;margin:auto}
+.rank-table small{display:block;color:#b1c8b3}
+.rank-mine{background:#204b37;box-shadow:inset 3px 0 #91df9b}
+.place{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:7px;color:#d4e5cf}
+.place-1{color:#4a2607;background:#ffd364}
+.place-2{color:#283849;background:#bfd4e4}
+.place-3{color:#462007;background:#db9556}
+.ranks p,.card .rank-rules,#rank-error,.rank-result{font-size:13px;color:#cce2cd;margin:0}
+.rank-result,.rank-user,.rank-accounts form{padding:9px 12px;border-radius:10px;background:#143524}
+.rank-result span{flex:1;text-align:left;color:#ffe19e}
+.rank-accounts,.rank-accounts form{display:grid;gap:10px}
+.rank-accounts form{grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));text-align:left}
+.ranks h3{color:#ffdc91;margin:0 0 6px}
+.rank-accounts form :is(h3,p,div){grid-column:1/-1}
+.rank-accounts label{font-size:14px;color:#def2d9}
+.rank-accounts input{display:block;padding:8px 10px;width:100%;min-height:44px;font-size:16px}
+.rank-accounts input::placeholder{color:#a7c7b5}
+.rank-user strong,.rank-link,#rank-error{color:#ffcf77}
+.ranks .rank-warning{color:#ffe3a2;font-size:12px}
+@media(max-width:540px){
+  .ov:has(.ranks){padding:6px}
+  .rank-head,.rank-actions{justify-content:center}
+  .rank-table th,.rank-table td{padding:5px 2px}
+  .rank-table th{font-size:10px}
+  .rank-modes{width:100%}
+  .rank-actions button{flex:auto}
+}
+@media(orientation:landscape) and (max-height:540px){
+  .scr:has(.ranks){min-height:0}
+}

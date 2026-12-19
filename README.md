@@ -15,6 +15,25 @@ Recreación fan, en pixel art, de **Poor Bunny!** (Jussi Simpanen · Adventure I
 
 No hace falta `npm install`: el proyecto no tiene dependencias.
 
+## Competitivo de Arcade
+
+En **Arcade → Competitivo → Mi cuenta**, crea un alias de 3 a 12 caracteres y una contraseña de 8 a 128 caracteres. Usa un apodo público sin datos personales y una contraseña exclusiva. No se pide correo y no hay recuperación de contraseña. El alias aparecerá en las tablas. Las skins y las carteras siguen en el dispositivo.
+
+- **Individual** guarda la partida si has iniciado sesión antes de empezar.
+- **Dúos** admite dos cuentas en el mismo teclado. Añade al jugador 2 desde Mi cuenta y cierra su sesión al terminar. En una sala online, cada persona debe entrar con su propia cuenta antes de unirse.
+- **Escuadrones** reúne equipos de tres y cuatro jugadores online. La sala indica si todos tienen cuentas distintas. Si alguien abandona, esa ronda queda fuera de la tabla.
+
+Al terminar se publica automáticamente la marca y se muestra el puesto. Hay un top 50 para cada mundo y modalidad, con tablas separadas para cooperativo y versus. Si tu puesto queda fuera de los 50 primeros, también lo verás debajo. Cada jugador o equipo conserva su mejor resultado aunque cambie de orden en la sala. Gana quien suma más zanahorias, incluso en El Ascensor. En caso de empate cuenta la mayor duración y después la fecha más antigua. El cronómetro de competición excluye la animación final de 1,3 segundos. Se puede seguir jugando, pero las continuaciones no alteran la marca. **Mis partidas** muestra los últimos 20 resultados. Historia, minijuegos y Fiesta quedan fuera.
+
+### Almacenamiento del servidor
+
+El juego y la API deben servirse desde el mismo origen con HTTPS en producción. La copia HTML independiente ofrece un enlace al servidor y no pide contraseñas. El juego admite una instancia del servidor para las salas y las escrituras de clasificación.
+
+- Con `npm start`, las cuentas y las marcas se guardan en `.pc-data/`, fuera del directorio público. Para un disco persistente se puede indicar otra ruta mediante `PC_DATA_DIR`. No subas ese directorio al repositorio ni lo expongas al navegador.
+- **En Render gratuito el disco es temporal**. Para conservar las cuentas y los resultados, crea una base Redis de Upstash y configura en Render → Environment las variables privadas `UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN` de esa base. Usa el token de lectura y escritura. Guarda los cambios y comprueba que desaparece el aviso de almacenamiento temporal, que puedes registrar una cuenta y que sigue disponible tras reiniciar e iniciar sesión. Mantén los dos valores solo en el servidor.
+- Configura la persistencia **antes** de invitar a la gente a competir. Cambiar de almacenamiento no migra archivos anteriores. Un reinicio cierra las sesiones y cancela las rondas en curso. Los alias y marcas se mantienen si el almacenamiento es persistente.
+- La contraseña se verifica con scrypt y sal aleatoria. Los identificadores de sesión van en cookies HttpOnly. El servidor comprueba cuentas, duración, límites de puntuación y rondas únicas. Las físicas y colisiones aún se calculan en los dispositivos, así que las tablas son de competición amistosa.
+
 ## Subirlo a GitHub
 
 Descomprime el ZIP, crea un repositorio vacío en GitHub y, dentro de la carpeta:
@@ -176,6 +195,8 @@ public/            el juego (se sirve tal cual)
   favicon.svg
 server/
   server.js        servidor de archivos estáticos + relé de salas
+  ranks.js         cuentas, sesiones, clasificaciones e historial
+  rank-store.js    almacenamiento privado en disco o Redis REST
   ws.js            implementación mínima de WebSocket (sin dependencias)
 tests/             tests del servidor y test de extremo a extremo
 tools/             build-single.mjs

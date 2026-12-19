@@ -12,12 +12,13 @@
  *   server -> {t:'presence', peer, p}     another peer changed its presence
  *   server -> {t:'left', peer}
  *   server -> {t:'error', code, message}
- * The server never interprets game data: it relays presence objects between peers of a room. */
+ * The relay also observes Arcade round boundaries for authenticated leaderboards. */
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const crypto = require('node:crypto');
+const { rankings } = require('./ranks');
 const { upgrade, WSConn } = require('./ws');
 
 const PUBLIC_DIR = path.resolve(__dirname, '..', 'public');
@@ -55,10 +56,12 @@ function serveStatic(req, res) {
   });
 }
 
-function createServer({ log = () => {} } = {}) {
+function createServer({ log = () => {}, rankOptions } = {}) {
+  const ranks = rankings(rankOptions);
   const rooms = new Map(); // name -> Map(peer -> conn)
 
   const server = http.createServer((req, res) => {
+    if (req.url.startsWith('/api/ranks/')) return ranks.http(req,res);
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
     serveStatic(req, res);
   });
@@ -75,10 +78,12 @@ function createServer({ log = () => {} } = {}) {
     const peers = rooms.get(conn.room);
     if (peers) {
       peers.delete(conn.peer);
+      ranks.roster(conn.room,peers);
       if (!peers.size) rooms.delete(conn.room);
       broadcast(conn.room, conn.peer, { t: 'left', peer: conn.peer });
     }
     log(`- ${conn.peer} left ${conn.room}`);
+    conn.race = null; conn.lastRankedRound = 0;
     conn.pending.clear();
     conn.room = null;
   };
@@ -87,6 +92,7 @@ function createServer({ log = () => {} } = {}) {
     if (new URL(req.url, 'http://x').pathname !== '/ws') { socket.end('HTTP/1.1 404 Not Found\r\n\r\n'); return; }
     const conn = upgrade(req, socket, { maxPayload: 64 * 1024 });
     if (!conn) return;
+    ranks.attach(conn,req);
     conn.peer = crypto.randomBytes(6).toString('hex');
     conn.room = null;
     conn.presence = {};
@@ -111,6 +117,7 @@ function createServer({ log = () => {} } = {}) {
         conn.presence = {};
         peers.set(conn.peer, conn);
         rooms.set(m.room, peers);
+        ranks.roster(m.room,peers);
         log(`+ ${conn.peer} joined ${m.room} (${peers.size})`);
       } else if (m.t === 'presence') {
         if (!conn.room) return err('invalid_argument', 'join a room first');
@@ -118,6 +125,7 @@ function createServer({ log = () => {} } = {}) {
         const pj = JSON.stringify(m.p); // serialized once: size check and relay
         if (Buffer.byteLength(pj) > MAX_PRESENCE) return err('invalid_argument', 'presence too big');
         conn.presence = m.p;
+        ranks.observe(conn,rooms.get(conn.room),m.p);
         broadcast(conn.room, conn.peer, `{"t":"presence","peer":"${conn.peer}","p":${pj}}`);
       } else if (m.t === 'leave') {
         leaveRoom(conn);
@@ -132,6 +140,7 @@ function createServer({ log = () => {} } = {}) {
   }, 25000);
   keepAlive.unref();
   server.on('close', () => clearInterval(keepAlive));
+  server.on('close',ranks.close);
   server.rooms = rooms;
   return server;
 }
@@ -141,7 +150,11 @@ module.exports = { createServer };
 if (require.main === module) {
   const port = Number(process.env.PORT) || 8080;
   const host = process.env.HOST || '0.0.0.0';
-  const server = createServer({ log: process.env.QUIET ? () => {} : m => console.log(new Date().toISOString().slice(11, 19), m) });
+  const url = process.env.UPSTASH_REDIS_REST_URL, token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  const rankOptions = { dir:process.env.PC_DATA_DIR || path.resolve(__dirname,'../.pc-data'),
+    url,token,temporary:!!process.env.RENDER && !(url && token) && !process.env.PC_DATA_DIR };
+  if(rankOptions.temporary) console.warn('Competitivo temporal. Configura almacenamiento persistente en Render.');
+  const server = createServer({ rankOptions, log: process.env.QUIET ? () => {} : m => console.log(new Date().toISOString().slice(11, 19), m) });
   server.listen(port, host, () => {
     console.log(`Pobre Conejo listo en http://localhost:${port}`);
     for (const list of Object.values(os.networkInterfaces())) for (const a of list || [])
