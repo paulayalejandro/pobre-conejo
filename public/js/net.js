@@ -82,7 +82,7 @@
   }
   function wsTransport() {
     return {
-      join(name) {
+      join(name,alias) {
         if (!NAME_RE.test(name)) return Promise.reject(err('invalid_argument', 'bad room name'));
         return new Promise((resolve, reject) => {
           let ws = null, left = false, ready = false, retries = 0;
@@ -101,11 +101,14 @@
           const timer = setTimeout(() => { if (!ready) { left = true; try { ws && ws.close(); } catch {} reject(err('upstream_error', 'no answer from ' + wsUrl())); } }, 6000);
           const open = () => {
             try { ws = new WebSocket(wsUrl()); } catch (e) { clearTimeout(timer); reject(err('upstream_error', String(e && e.message || e))); return; }
-            ws.onopen = () => ws.send(JSON.stringify({ t: 'join', room: name }));
+            ws.onopen = () => ws.send(JSON.stringify({ t: 'join', room: name, alias }));
             ws.onmessage = ev => {
               let m; try { m = JSON.parse(ev.data); } catch { return; }
               if (m.t === 'welcome') {
                 retries = 0; named.clearOthers();
+                // Custom relays cannot certify accounts for the official game.
+                named.api.certified = !serverParam && !!m.identity;
+                if(named.api.certified)named.api.identity=m.identity;
                 for (const o of Array.isArray(m.peers) ? m.peers : []) named.setOther(String(o.peer), o.p);
                 if (Object.keys(named.mine()).length) ws.send(JSON.stringify({ t: 'presence', p: named.mine() }));
                 if (!ready) { ready = true; clearTimeout(timer); resolve(named.api); }

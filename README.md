@@ -17,7 +17,11 @@ No hace falta `npm install`: el proyecto no tiene dependencias.
 
 ## Competitivo de Arcade
 
-En **Arcade → Competitivo → Mi cuenta**, crea un alias de 3 a 12 caracteres y una contraseña de 8 a 128 caracteres. Usa un apodo público sin datos personales y una contraseña exclusiva. No se pide correo y no hay recuperación de contraseña. El alias aparecerá en las tablas. Las skins y las carteras siguen en el dispositivo.
+En **Arcade → Competitivo → Mi cuenta**, crea un alias de 3 a 12 letras y una contraseña de 8 a 128 caracteres. Usa un apodo público sin datos personales y una contraseña exclusiva. No se pide correo y no hay recuperación de contraseña. El alias aparecerá en las tablas. Las skins y las carteras siguen en el dispositivo.
+
+Los alias de cuenta son únicos aunque cambies las mayúsculas. Se admiten la ñ, las vocales con tilde y la ü. No se admiten números, espacios ni símbolos en los alias nuevos. Si ya tenías una cuenta con números o guion bajo, puedes seguir entrando con tu alias original.
+
+En una sala online cada nombre debe ser distinto. Si juegas como invitado, elige un nombre libre o deja el campo vacío para recibir uno automático. Para usar el nombre de una cuenta hay que iniciar sesión. La insignia azul de creador pertenece exclusivamente a la cuenta **Alejoo**.
 
 - **Individual** guarda la partida si has iniciado sesión antes de empezar.
 - **Dúos** admite dos cuentas en el mismo teclado. Añade al jugador 2 desde Mi cuenta y cierra su sesión al terminar. En una sala online, cada persona debe entrar con su propia cuenta antes de unirse.

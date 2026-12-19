@@ -21,17 +21,22 @@ const PCRanks = (() => {
     <path fill="#fff3ac" d="M4 1h12v2H4zM6 4h2v4H6z"/><path fill="#e78320" d="M13 3h2v6h-2zM8 10h4v1H8z"/>
     <path fill="#b46b42" d="M5 16h10v2H5z"/></svg>`;
   return function({worlds,esc,ov,show,carrot}) {
-    let names=[null,null],temporary=false,connected=false;
+    let names=[null,null],creator=-1,temporary=false,connected=false;
+    const badge='<span class="creator-badge" title="Creador de Pobre Conejo" role="img" aria-label="Creador de Pobre Conejo"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="#199fea" stroke="#a8efff" d="M7 1h6v2h4v4h2v6h-2v4h-4v2H7v-2H3v-4H1V7h2V3h4z"/><path d="m5 10 3.5 3.5L15 7" fill="none" stroke="white" stroke-width="2.6"/></svg></span>';
+    const labelName=(name,verified)=>esc(name)+(verified===true?badge:'');
+    const accountLabel=i=>labelName(names[i]||'Mi cuenta',creator===i);
+    const menuLabel=()=>names[0]?'Competitivo · '+accountLabel(0):'Competitivo';
     let world='bosque',mode='solo',page='board',slot=0,fromRound=false,join=true;
     let state=null,revision=0;
     const find = id => worlds.find(w=>w.id===id);
     const warning = () => temporary?'<p class="rank-warning">Servidor temporal. Al reiniciarse podría perder cuentas y marcas.</p>':'';
     const setAccount = data => {
       names=data.names;
+      creator=data.creator;
       temporary=data.temporary;
       connected=true;
       const label=ov.querySelector('[data-rank-name]');
-      if(label) label.textContent=names[0]?'Competitivo · '+names[0]:'Competitivo';
+      if(label)label.innerHTML=menuLabel();
     };
     const load = () => api('me').then(setAccount).catch(()=>{connected=false;});
     const ready = served?load():Promise.resolve();
@@ -48,7 +53,7 @@ const PCRanks = (() => {
       return `<div class="ranks">
         <div class="rank-head"><h2>${cup} Competitivo</h2><button data-rank="back">${fromRound?'Resultados':'Volver a Arcade'}</button></div>
         ${!served?'<p>La clasificación mundial y las cuentas necesitan el servidor del juego.</p><a class="rank-link" href="https://pobre-conejo.onrender.com/" target="_blank" rel="noopener">Abrir Pobre Conejo online ↗</a>':`
-        <nav class="rank-nav" aria-label="Competitivo">${nav('board','Clasificación')}${nav('history','Mis partidas')}${fromRound?'':nav('account',esc(names[0]||'Mi cuenta'))}</nav>
+        <nav class="rank-nav" aria-label="Competitivo">${nav('board','Clasificación')}${nav('history','Mis partidas')}${fromRound?'':nav('account',accountLabel(0))}</nav>
         ${warning()}
         ${page==='board'?`
           <div class="rank-filters">
@@ -63,12 +68,12 @@ const PCRanks = (() => {
     }
     function accounts() {
       const row = i => `<div class="rank-user"><span>Jugador ${i+1}${i?' · Dúo local':''}</span>
-        ${names[i]?`<strong>${esc(names[i])}</strong><button data-rank="logout-${i}">Cerrar sesión</button>`:
+        ${names[i]?`<strong>${accountLabel(i)}</strong><button data-rank="logout-${i}">Cerrar sesión</button>`:
         `<button data-rank="slot-${i}">Añadir cuenta</button>`}</div>`;
       return `<div class="rank-accounts">${names[0]?row(0)+row(1):''}
         ${!names[slot]?`<form id="rank-form">
           <h3>${join?'Crear cuenta':'Iniciar sesión'} · Jugador ${slot+1}</h3>
-          <label>Alias público<input name="name" autocomplete="username" minlength="3" maxlength="12" required placeholder="3 a 12 letras o números"></label>
+          <label>Alias público<input name="name" autocomplete="username" minlength="3" maxlength="12" required ${join?'data-letters placeholder="3 a 12 letras"':'placeholder="Tu alias"'}></label>
           <label>Contraseña<input type="password" name="password" autocomplete="${join?'new-password':'current-password'}" minlength="8" maxlength="128" required placeholder="8 caracteres o más"></label>
           <p>Usa un apodo, sin datos personales. Guarda tu contraseña. Las marcas de los mundos se publican automáticamente con los alias del equipo.</p>
           <div class="rank-actions"><button type="button" data-rank="switch">${join?'Ya tengo cuenta':'Crear una cuenta'}</button>
@@ -83,7 +88,7 @@ const PCRanks = (() => {
           const place=offset+i+1;
           const mine=r.names.includes(names[0]);
           return `<tr class="${mine?'rank-mine':''}"><td>${history?`${esc(find(r.world)?.name||'')}<small>${esc(modeName(r.mode))}</small>`:`<strong class="place place-${place}">${place}</strong>`}</td>
-            <td>${r.names.map(n=>`<span>${esc(n)}</span>`).join(' + ')}<small>${new Date(r.at).toLocaleDateString('es-ES')}</small></td>
+            <td>${r.names.map((n,j)=>`<span>${labelName(n,r.creator===j)}</span>`).join(' + ')}<small>${new Date(r.at).toLocaleDateString('es-ES')}</small></td>
             <td>${esc(r.score)}</td><td>${clock(r.ms)}</td></tr>`;
         }).join('')}</tbody></table>`;
     }
@@ -95,7 +100,7 @@ const PCRanks = (() => {
       if(!connected) await load();
       if(rev!==revision||!body.isConnected) return;
       const accountTab=ov.querySelector('.rank-nav [data-rank="account"]');
-      if(accountTab&&!fromRound)accountTab.textContent=names[0]||'Mi cuenta';
+      if(accountTab&&!fromRound)accountTab.innerHTML=accountLabel(0);
       if(temporary&&!ov.querySelector('.rank-warning'))body.insertAdjacentHTML('beforebegin',warning());
       if(page==='account'){body.innerHTML=accounts();return;}
       if(page==='history'&&!names[0]){
@@ -128,6 +133,18 @@ const PCRanks = (() => {
       } catch(e){ error.textContent=errorText(e); }
       finally { busy=false; }
     }
+    function filterAlias(e) {
+      const field=e.target;
+      if(e.isComposing||!field.matches('input[data-letters]')||field.readOnly)return;
+      const clean=PCAliases.letters(field.value);
+      if(field.value!==clean){
+        const position=PCAliases.letters(field.value.slice(0,field.selectionStart)).length;
+        field.value=clean;
+        field.setSelectionRange(position,position);
+      }
+    }
+    ov.addEventListener('input',filterAlias);
+    ov.addEventListener('compositionend',filterAlias);
     ov.addEventListener('submit',e=>{
       if(e.target.id!=='rank-form')return;
       e.preventDefault();
@@ -201,8 +218,8 @@ const PCRanks = (() => {
       }).then(result=>update(run,result)).catch(e=>update(run,{error:errorText(e)}));
     }
     return {
-      get names(){return names;},open,render,refresh,begin,finish,
-      button:()=>`<button class="rank-entry" data-a="ranks">${cup}<span data-rank-name>${esc(names[0]?'Competitivo · '+names[0]:'Competitivo')}</span></button>`,
+      get names(){return names;},isCreator:i=>creator===i,labelName,open,render,refresh,begin,finish,
+      button:()=>`<button class="rank-entry" data-a="ranks">${cup}<span data-rank-name>${menuLabel()}</span></button>`,
       result:continued=>served?`<div class="rank-result"><span id="${continued?'rank-continued':'rank-status'}" role="status">${continued?'Las continuaciones no cambian la clasificación.':esc(status())}</span><button data-a="rank-result">Ver tabla</button></div>`:'',
     };
   };

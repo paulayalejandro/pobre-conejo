@@ -296,7 +296,12 @@ function drawTrial(){
   },own?{x:own.x,y:own.y}:null,!G.net&&multiplayer(),reducedMotion.matches)
 }
 let NET=null,shake=0,parts=[],pops=[];
-const myName=()=>(NET&&NET.nm)||ranks.names[0]||cleanName(store.get('pc-name',''))||'Conejo';
+const guestName=()=>{
+  const name=store.get('pc-name','');
+  return PCAliases.valid(name)&&!PCAliases.reserved(name)?PCAliases.normalize(name):''
+};
+const myName=()=>(NET&&NET.nm)||ranks.names[0]||guestName()||'Conejo';
+const playerName=b=>ranks.labelName(b.nm||'…',b.creator);
 function mkB(i){return{i,x:i?230:90,y:GY,vx:0,vy:0,f:i?-1:1,on:1,mode:0,rm:0,dt:0,inv:1.2,co:0,jb:0,held:0,drop:0,st:0,an:0,bvx:0,bvy:0,loc:0,act:0,set:'all',nm:'',tx:null,ty:null,gone:0}}
 let B=[mkB(0),mkB(1)];
 const MAX_PLAYERS=4;
@@ -542,7 +547,7 @@ function settleArcade(){
     const earned=Math.max(0,Math.floor(G.sc[b.i])-G.banked[b.i]);
     G.banked[b.i]+=earned;
     amounts[slot]=earned;
-    receipts.push({name:b.nm,earned,slot,player:b.i});
+    receipts.push({name:b.nm,creator:b.creator,earned,slot,player:b.i});
   }
   G.reward=receipts;
   if(amounts.some(Boolean))arcadeCredit=PCArcade.credit(amounts);
@@ -586,8 +591,8 @@ function restart(){clouds=[-10,-10,-10];discardDeparted();loadArcadeSkins();G.q+
     board=challenge.frame()
   }else if(TW)G.car=null;else spawnCarrot();show(null)}
 let rotHint=0;const rotTip=()=>{if(!rotHint&&touchPad.matches&&matchMedia('(orientation:portrait) and (max-width:540px)').matches){rotHint=1;setTimeout(()=>toast('Gira el móvil para jugar en horizontal'),400)}};
-function start(kind,two){rotTip();leaveNet();setWorld(pickedWorld());G.kind=kind;B=[mkB(0),mkB(1)];B[0].act=1;B[0].loc=1;B[0].nm=two?ranks.names[0]||'Jugador 1':myName();
-  if(two){B[0].set='wasd';B[1].act=1;B[1].loc=1;B[1].set='arr';B[1].nm=ranks.names[1]||'Jugador 2'}restart()}
+function start(kind,two){rotTip();leaveNet();setWorld(pickedWorld());G.kind=kind;B=[mkB(0),mkB(1)];B[0].act=1;B[0].loc=1;B[0].creator=ranks.isCreator(0);B[0].nm=two?ranks.names[0]||'Jugador 1':myName();
+  if(two){B[0].set='wasd';B[1].act=1;B[1].loc=1;B[1].set='arr';B[1].creator=ranks.isCreator(1);B[1].nm=ranks.names[1]||'Jugador 2'}restart()}
 const recKey=(mode,w=WD)=>'pc-best-'+mode+(w.id==='bosque'?'':'-'+w.id);
 const bestKey=()=>recKey(G.kind);
 const bestNow=()=>WD.mini&&board?Math.max(...board.totals):towerOn()?twFloor():G.kind==='vs'?Math.max(...G.sc):total();
@@ -1335,18 +1340,18 @@ function drawHud(){
   const two=multiplayer(),state=[WD,G.ph,G.kind,G.net,two,NET?.code,board?.index,board?.round,board?.count];
   if(!WD.mini){
     if(!G.net)state.push(Math.floor(G.gt));
-    for(const b of B)state.push(b.act,b.loc,b.gone,b.nm,G.sc[b.i],G.fl[b.i])
+    for(const b of B)state.push(b.act,b.loc,b.gone,b.nm,b.creator,G.sc[b.i],G.fl[b.i])
   }
   if(hudCache&&state.length===hudState.length&&state.every((v,i)=>v===hudState[i]))return;
   hudState=state;
-  const pl=i=>`<span class="pl"><span class="chip" style="background:${COL[i].c}"></span>${esc(B[i].nm||'…')} <span class="arcade-score">${carrotIcon}<strong class="n">${G.sc[i]}</strong><span class="arcade-sr"> zanahorias en esta partida</span></span></span>`,tm=fmtT(G.gt);
+  const pl=i=>`<span class="pl"><span class="chip" style="background:${COL[i].c}"></span>${playerName(B[i])} <span class="arcade-score">${carrotIcon}<strong class="n">${G.sc[i]}</strong><span class="arcade-sr"> zanahorias en esta partida</span></span></span>`,tm=fmtT(G.gt);
   let h;if(G.ph==='menu'||G.ph==='lobby')h=G.net?`<span class="pl">Sala ${esc(NET.code)}</span>`:'';
   else if(WD.mini&&board){
     h='<span class="mid">'+PCParty.list[board.index].name+(board.count>1?' · '+board.round+'/'+board.count:'')+'</span>'
   }
   else if(G.net){
     h=B.filter(b=>b.act).map(b=>`<span class="pl online-player${b.loc?' mine':''}${b.gone?' left':''}" title="${esc(b.nm)}${b.loc?' (tú)':''}">
-      <strong style="color:${COL[b.i].c}">P${b.i+1}${towerOn()?' ↑'+G.fl[b.i]:''}</strong><span class="player-name">${esc(b.nm)}</span>
+      <strong style="color:${COL[b.i].c}">P${b.i+1}${towerOn()?' ↑'+G.fl[b.i]:''}</strong><span class="player-name">${playerName(b)}</span>
       <span class="arcade-score">${carrotIcon}<strong class="n">${G.sc[b.i]}</strong></span></span>`).join('')
   }
   else if(towerOn()){const r=`récord planta ${bestShown()}`;h=pl(0)+`<span class="mid">${WD.name} · planta ${G.kind==='vs'&&two?G.fl[0]+' · '+G.fl[1]:twFloor()} · ${tm} · ${G.kind==='vs'&&two?'versus':r}${G.net?' · sala '+esc(NET.code):''}</span>`+(two?pl(1):'')}
@@ -1369,12 +1374,12 @@ const menuArt={
 const carrotIcon=`<img class="arcade-carrot" src="${menuArt.carrot}" alt="">`;
 const carrotCount=amount=>`<span class="arcade-count">${carrotIcon}<strong>${amount.toLocaleString('es-ES')}</strong><span>zanahorias</span></span>`;
 const playerLabel=slot=>'Jugador '+(slot+1);
-const walletLabel=(name,player)=>`<span class="wallet-name"><i class="wallet-player" data-player="${player}" aria-hidden="true"></i>${esc(name)}</span>`;
+const walletLabel=(name,player,creator=false)=>`<span class="wallet-name"><i class="wallet-player" data-player="${player}" aria-hidden="true"></i>${ranks.labelName(name,creator)}</span>`;
 function arcadeRewards(){
   const profiles=PCArcade.read();
-  return G.reward.map(({name,earned,slot,player})=>`
+  return G.reward.map(({name,creator,earned,slot,player})=>`
     <div class="arcade-wallet">
-      ${walletLabel(name,player)}
+      ${walletLabel(name,player,creator)}
       ${carrotCount(profiles[slot].balance)}
       <span class="wallet-earned">+${earned.toLocaleString('es-ES')} en esta ronda</span>
     </div>`).join('');
@@ -1597,7 +1602,7 @@ const screens={
         ${G.net?'<p class="small" id="round-status" role="status" hidden></p>':''}`:''}
       <div class="shop-profiles" aria-label="Perfiles de este ordenador">
         ${slots.map(slot=>`<button data-a="profile-${slot}" aria-pressed="${shopSlot===slot}">
-          ${walletLabel(G.net?myName():playerLabel(slot),G.net?NET.me:slot)}
+          ${walletLabel(G.net?myName():playerLabel(slot),G.net?NET.me:slot,G.net&&ranks.isCreator(0))}
           ${carrotCount(profiles[slot].balance)}
         </button>`).join('')}
       </div>
@@ -1629,7 +1634,7 @@ const screens={
     <div class="tiles two">${tile('lcoop','Cooperativo','Os rescatáis con la burbuja',ico('coop'),{hot:true})}${tile('lvs','Versus','Gana quien coja más zanahorias',ico('vs'))}</div>
     <div class="foot"><button data-a="arcade">${ico('back')} Volver</button>${settingsBar()}</div></div>`,
   online:(m)=>`<div class="room"><h2>Jugar online</h2>
-    <div class="name-row"><label for="nm"><img src="${menuArt.bunny}" alt=""> Tu nombre</label><input id="nm" maxlength="12" autocomplete="off" value="${esc(ranks.names[0]||cleanName(store.get('pc-name','')))}" ${ranks.names[0]?'readonly':''}></div>
+    <div class="name-row"><label for="nm"><img src="${menuArt.bunny}" alt=""> Tu nombre</label><input id="nm" maxlength="12" data-letters placeholder="3 a 12 letras" autocomplete="off" value="${esc(ranks.names[0]||guestName())}" ${ranks.names[0]?'readonly':''}>${ranks.labelName('',ranks.isCreator(0))}</div>
     <div class="tiles two">${tile('create','Crear sala','Comparte el código con tus amigos',ico('house'),{hot:true})}
       <div class="tile join-tile"><span class="tile-ico" aria-hidden="true">${ico('key')}</span><label for="code"><strong>Unirse con código</strong></label>
         <div class="row"><input id="code" maxlength="4" autocomplete="off" placeholder="ABCD" style="text-transform:uppercase"><button data-a="join">Entrar</button></div></div></div>
@@ -1659,14 +1664,14 @@ const screens={
         if(board.wins[b.i]&&board.wins[b.i]===Math.max(...board.wins))labels.push('As de la pista');
         return ' · '+board.wins[b.i]+' victorias · '+board.jumps[b.i]+' saltos'+(labels.length?' · ★ '+labels.join(' · '):'')
       };
-      h=team?esc(board.summary):ranked.length<2?WD.name:top===board.totals[ranked[1].i]?'¡Empate!':'¡Gana '+esc(first.nm)+'!';
+      h=team?esc(board.summary):ranked.length<2?WD.name:top===board.totals[ranked[1].i]?'¡Empate!':'¡Gana '+playerName(first)+'!';
       if(WD.id==='huevo'&&ranked.length===4&&board.duos&&board.totals[0]!==board.totals[1])
         h=board.totals[0]>board.totals[1]?'¡Ganan P1 y P3!':'¡Ganan P2 y P4!';
-      p='<div class="podium">'+ranked.map((b,j)=>`<div><b style="color:${COL[b.i].c}">${team?'':(j+1)+' · '}P${b.i+1} ${esc(b.nm)}</b> · ${miniScore(WD,board.totals[b.i])}${WD.id==='fiesta'?medals(b):''}</div>`).join('')+'</div><p>Récord '+miniScore(WD,bestShown())+' · Hasta 50 zanahorias por partida</p>'
+      p='<div class="podium">'+ranked.map((b,j)=>`<div><b style="color:${COL[b.i].c}">${team?'':(j+1)+' · '}P${b.i+1} ${playerName(b)}</b> · ${miniScore(WD,board.totals[b.i])}${WD.id==='fiesta'?medals(b):''}</div>`).join('')+'</div><p>Récord '+miniScore(WD,bestShown())+' · Hasta 50 zanahorias por partida</p>'
     }else if(towerOn()){
       if(!two){h=G.rec?'¡Nuevo récord de altura!':'¡Te pilló el Barón Topo!';p=`<div class="big">Planta ${G.fl[0]}</div><p>${car(G.sc[0])} en ${tm} · récord: ${fl(store.get(bestKey(),0))}</p>`}
       else{
-        const group=B.filter(b=>b.act),name=b=>(G.net?'P'+(b.i+1)+' ':'')+esc(b.nm);
+        const group=B.filter(b=>b.act),name=b=>(G.net?'P'+(b.i+1)+' ':'')+playerName(b);
         const detail=group.map(b=>name(b)+': '+fl(G.fl[b.i])+' · '+car(G.sc[b.i])).join(' / ');
         if(G.kind==='coop'){
           h='Fin de la subida';
@@ -1681,7 +1686,7 @@ const screens={
     }else if(!two){h='¡Te pillaron!';p=`<div class="big">${G.sc[0]} ${G.sc[0]===1?'zanahoria':'zanahorias'}</div><p>Aguantaste ${tm} en ${WD.name} · récord: ${store.get(bestKey(),0)}</p>`}
     else{
       const group=B.filter(b=>b.act),leaders=group.filter(b=>G.sc[b.i]===bestNow());
-      const name=b=>(G.net?'P'+(b.i+1)+' ':'')+esc(b.nm);
+      const name=b=>(G.net?'P'+(b.i+1)+' ':'')+playerName(b);
       const detail=group.map(b=>name(b)+': '+G.sc[b.i]).join(' · ');
       if(G.kind==='coop'){
         h='Fin de la partida';
@@ -1715,10 +1720,10 @@ function rankReadiness(){
 function showPlayers(){
   rankReadiness();
   const list=$('#pls');if(!list)return;
-  const group=B.filter(present),key=group.map(b=>b.tk).join(',');
+  const group=B.filter(present),key=group.map(b=>[b.tk,b.nm,b.creator].join('/')).join(',');
   if(list.dataset.roster===key)return;
   list.dataset.roster=key;
-  list.innerHTML=group.map(b=>`<li><strong style="color:${COL[b.i].c}">P${b.i+1}</strong> <span>${esc(b.nm)}</span>${b.loc?' (tú)':''}</li>`).join('');
+  list.innerHTML=group.map(b=>`<li><strong style="color:${COL[b.i].c}">P${b.i+1}</strong> <span>${playerName(b)}</span>${b.loc?' (tú)':''}</li>`).join('');
 }
 function refreshLobby(){
   if(ovState!=='host')return;
@@ -1737,7 +1742,16 @@ function refreshWait(){
 }
 ov.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(el&&!el.disabled)act(el.dataset.a)});
 ov.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='code'){e.preventDefault();act('join')}});
-function saveName(){const i=$('#nm');if(i&&!ranks.names[0])store.set('pc-name',cleanName(i.value))}
+function saveName(){
+  const input=$('#nm');
+  if(!input||ranks.names[0])return true;
+  const name=PCAliases.normalize(input.value);
+  if(name&&(!PCAliases.valid(name)||PCAliases.reserved(name))){
+    $('#st').textContent=PCAliases.reserved(name)?'Ese alias está reservado. Inicia sesión con tu cuenta.':PCAliases.rule;
+    input.focus();return false
+  }
+  store.set('pc-name',name);return true
+}
 $('#exit-trial').onclick=()=>{
   if(G.ph==='play'&&WD.mini&&confirm(G.net?'¿Salir de la sala? Si eres anfitrión, la partida terminará para todos.':'¿Volver a Arcade y abandonar la partida?'))act('quit')
 };
@@ -1773,7 +1787,7 @@ function act(a){
   if(a==='local'&&pickedWorld().mini){start(['team','pair'].includes(pickedWorld().mode)?'coop':'vs',1);return}
   if(a==='solo')start('solo',0);else if(a==='local')show('local');else if(a==='lcoop')start('coop',1);else if(a==='lvs')start('vs',1);
   else if(a==='online')show('online');else if(a==='arcade')show('arcade');else if(a==='back')show('menu');
-  else if(a==='create'){saveName();netCreate()}else if(a==='join'){saveName();netJoin(($('#code')?.value||'').toUpperCase().replace(/[^A-Z]/g,''))}
+  else if(a==='create'){if(saveName())netCreate()}else if(a==='join'){if(saveName())netJoin(($('#code')?.value||'').toUpperCase().replace(/[^A-Z]/g,''))}
   else if(a==='mcoop'||a==='mvs'){NET.kind=a==='mcoop'?'coop':'vs';refreshLobby()}
   else if(a==='go'&&hasGuests()){G.kind=WD.mini?(['team','pair'].includes(WD.mode)?'coop':'vs'):NET.kind;restart()}
   else if(a==='change-world'){requestRound('lobby')}
@@ -1813,13 +1827,13 @@ async function changeSkin(action){
 
 /* ---------- online: everything travels as presence state through a "room" (see public/js/net.js) ---------- */
 async function joinRoom(code){const room=await PCNet.getRoom();if(!room){show('online',PCNet.unavailableMessage());return null}
-  try{return await room.join('pobre-'+code.toLowerCase())}catch(e){show('online',e?.code==='limit_reached'?'Sala llena. El máximo es de 4 jugadores.':'No se ha podido entrar en la sala ('+(e&&e.code||'error')+'). '+PCNet.retryHint());return null}}
+  try{return await room.join('pobre-'+code.toLowerCase(),ranks.names[0]||guestName())}catch(e){show('online',e?.code==='alias'?e.message:e?.code==='limit_reached'?'Sala llena. El máximo es de 4 jugadores.':'No se ha podido entrar en la sala ('+(e&&e.code||'error')+'). '+PCNet.retryHint());return null}}
 function resetArcadeLobby(){
   G.ph='lobby';G.sc=emptyScores();G.hz=[];G.car=G.gd=null;G.gt=0;G.endAt=0;G.reward=[];
   parts=[];pops=[];puffs=[];shake=0;
 }
 function freshGame(nr,code,role){
-  NET={nm:myName(),nr,code,role,tk:Math.random().toString(36).slice(2,12),me:role==='h'?0:-1,
+  NET={nm:cleanName(nr.identity?.name)||myName(),nr,code,role,tk:Math.random().toString(36).slice(2,12),me:role==='h'?0:-1,
     kind:'coop',cl:[0,0],sv:Array(MAX_PLAYERS).fill(0),rq:0,rqAt:0,miss:0,tries:0};
   if(PCNet.kind()==='ws')nr.onRankReady=rankReadiness;
   G.net=1;G.cn=G.cp=0;B=[mkB(0),mkB(1)];resetArcadeLobby();
@@ -1837,7 +1851,7 @@ function discardDeparted(){
 async function netCreate(){const st=$('#st');if(st)st.textContent='Creando sala…';const L='ABCDEFGHJKMNPQRSTUVWXYZ';let code='';for(let i=0;i<4;i++)code+=L[Math.floor(Math.random()*L.length)];
   const nr=await joinRoom(code);if(!nr)return;leaveNet();
   freshGame(nr,code,'h');setWorld(pickedWorld());G.q=0;
-  Object.assign(B[0],{act:1,loc:1,nm:myName(),tk:NET.tk});loadArcadeSkins();show('host');refreshLobby()}
+  Object.assign(B[0],{act:1,loc:1,nm:myName(),creator:nr.certified&&nr.identity?.creator===true,tk:NET.tk});loadArcadeSkins();show('host');refreshLobby()}
 async function netJoin(code){if(!/^[A-Z]{4}$/.test(code)){const st=$('#st');if(st)st.textContent='El código son 4 letras.';return}
   const st=$('#st');if(st)st.textContent='Entrando…';const nr=await joinRoom(code);if(!nr)return;leaveNet();
   freshGame(nr,code,'g');G.q=-1;show('wait');
@@ -1988,7 +2002,7 @@ function admitGuests(guests){
     const i=B.findIndex(b=>!b.act);
     if(i<0&&B.length===MAX_PLAYERS)break;
     const b=mkB(i<0?B.length:i);
-    B[b.i]=Object.assign(b,{act:1,tk,nm:cleanName(pr.nm)||'Invitado'});
+    B[b.i]=Object.assign(b,{act:1,tk,nm:cleanName(pr.nm)||'Invitado',creator:NET.nr.certified&&pr.creator===true});
     G.sc[b.i]=0;
     bankMerge(clamp(num(pr.bk),0,1e7),clamp(num(pr.pd),-1e7,1e7));
     toast(b.nm+' ha entrado en la sala');refreshLobby()
@@ -2048,7 +2062,7 @@ function applyRoster(w){
   for(let i=0;i<slots.length;i++){
     const row=slots[i];
     if(!Array.isArray(row)||!validToken(row[0])){if(B[i]?.act||!B[i])B[i]=mkB(i);continue}
-    if(B[i]?.tk!==row[0])B[i]=Object.assign(mkB(i),{tk:row[0],act:1,loc:i===me?1:0,nm:cleanName(row[1])||'Conejo'});
+    if(B[i]?.tk!==row[0])B[i]=Object.assign(mkB(i),{tk:row[0],act:1,loc:i===me?1:0,nm:cleanName(row[1])||'Conejo',creator:NET.nr.certified&&row[3]===true});
     B[i].gone=row[2]?1:0;
     if(B[i].gone)B[i].mode=1
   }
