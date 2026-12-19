@@ -21,7 +21,8 @@ async function profile(p,name){
   await p.waitForFunction(n=>[...document.querySelectorAll('.rank-user strong')].some(s=>s.textContent===n),name);
 }
 async function player(name){
-  const p=await browser.newPage({viewport:{width:1280,height:800}});
+  const context=await browser.newContext({viewport:{width:1280,height:800}});
+  const p=await context.newPage();
   p.setDefaultTimeout(9000);
   p.on('pageerror',e=>errors.push(e.message));
   p.on('console',m=>{if(m.type()==='error'&&!m.text().includes('ERR_'))errors.push(m.text());});
@@ -71,6 +72,24 @@ try {
   await rank(p,'back');await click(p,'quit');
   console.log('✓ Dúo local con dos cuentas independientes');
   const g=await player('Alejoo'),t=await player('Nube');
+  await click(p,'shop');await p.waitForSelector('.shop-offer');
+  assert.equal(await p.locator('#eclipse-view').count(),0);
+  await click(p,'arcade');
+  await click(g,'shop');
+  const equipped=value=>g.waitForSelector('[data-a=divine][aria-pressed="'+value+'"]');
+  await equipped(true);
+  if(process.env.RANK_SHOT)await g.screenshot({path:'/tmp/eclipseshop.png'});
+  await click(g,'divine');await equipped(false);
+  await g.reload();await click(g,'arcade');await click(g,'shop');await equipped(false);
+  const tab=await g.context().newPage();
+  await tab.route('https://fonts.**',r=>r.abort());
+  await tab.goto(url);await click(tab,'arcade');await click(tab,'shop');
+  await tab.waitForSelector('[data-a=divine][aria-pressed=false]');
+  await click(g,'divine');await equipped(true);
+  await tab.waitForSelector('[data-a=divine][aria-pressed=true]');
+  await tab.close();
+  await click(g,'arcade');
+  console.log('✓ Solo Alejoo tiene la tarjeta de Aureón y conserva su elección al recargar');
   const pages=[p,g,t];
   await click(p,'online');await click(p,'create');
   const code=await p.innerText('.code');
@@ -86,6 +105,11 @@ try {
   }
   await click(p,'go');
   for(const s of pages)await s.waitForSelector('#hud .creator-badge');
+  for(const s of [p,t]){
+    await s.waitForFunction(()=>__PC.B.some(b=>b.eclipse));
+    assert.deepEqual(await s.evaluate(()=>__PC.B.filter(b=>b.eclipse).map(b=>b.nm)),['Alejoo']);
+  }
+  if(process.env.RANK_SHOT)await p.screenshot({path:'/tmp/eclipseplay.png'});
   await Promise.all(pages.map((s,i)=>finish(s,i===0?5:0)));
   await Promise.all(pages.map(result));
   for(const s of pages){

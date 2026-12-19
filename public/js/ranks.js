@@ -21,7 +21,7 @@ const PCRanks = (() => {
     <path fill="#fff3ac" d="M4 1h12v2H4zM6 4h2v4H6z"/><path fill="#e78320" d="M13 3h2v6h-2zM8 10h4v1H8z"/>
     <path fill="#b46b42" d="M5 16h10v2H5z"/></svg>`;
   return function({worlds,esc,ov,show,carrot}) {
-    let names=[null,null],creator=-1,temporary=false,connected=false;
+    let names=[null,null],creator=-1,eclipse=false,temporary=false,connected=false;
     const badge='<span class="creator-badge" title="Creador de Pobre Conejo" role="img" aria-label="Creador de Pobre Conejo"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="#199fea" stroke="#a8efff" d="M7 1h6v2h4v4h2v6h-2v4h-4v2H7v-2H3v-4H1V7h2V3h4z"/><path d="m5 10 3.5 3.5L15 7" fill="none" stroke="white" stroke-width="2.6"/></svg></span>';
     const labelName=(name,verified)=>esc(name)+(verified===true?badge:'');
     const accountLabel=i=>labelName(names[i]||'Mi cuenta',creator===i);
@@ -33,6 +33,7 @@ const PCRanks = (() => {
     const setAccount = data => {
       names=data.names;
       creator=data.creator;
+      eclipse=data.eclipse===true;
       temporary=data.temporary;
       connected=true;
       const label=ov.querySelector('[data-rank-name]');
@@ -40,6 +41,19 @@ const PCRanks = (() => {
     };
     const load = () => api('me').then(setAccount).catch(()=>{connected=false;});
     const ready = served?load():Promise.resolve();
+    // If the creator signs out or changes skins in another tab, recheck the
+    // session here too. The notification itself never grants an entitlement.
+    const changes=served && typeof BroadcastChannel!=='undefined' ? new BroadcastChannel('pc-account') : null;
+    if(changes)changes.onmessage=async()=>{
+      if(creator<0)return;
+      eclipse=false;
+      await load();
+      if(ov.querySelector('.eclipse-card'))show('shop');
+    };
+    async function updateAccount(action,data){
+      setAccount(await api(action,data));
+      changes?.postMessage('changed');
+    }
     function open(id,round=false) {
       fromRound=round;
       world=find(id)?.id||worlds[0].id;
@@ -71,6 +85,7 @@ const PCRanks = (() => {
         ${names[i]?`<strong>${accountLabel(i)}</strong><button data-rank="logout-${i}">Cerrar sesión</button>`:
         `<button data-rank="slot-${i}">Añadir cuenta</button>`}</div>`;
       return `<div class="rank-accounts">${names[0]?row(0)+row(1):''}
+        ${creator>=0?`<p>✦ Aureón, Dios del Eclipse · ${eclipse?'Equipada':'Disponible'} en Tienda de skins → Jugador ${creator+1}</p>`:''}
         ${!names[slot]?`<form id="rank-form">
           <h3>${join?'Crear cuenta':'Iniciar sesión'} · Jugador ${slot+1}</h3>
           <label>Alias público<input name="name" autocomplete="username" minlength="3" maxlength="12" required ${join?'data-letters placeholder="3 a 12 letras"':'placeholder="Tu alias"'}></label>
@@ -127,7 +142,7 @@ const PCRanks = (() => {
       const error=ov.querySelector('#rank-error');
       error.textContent='Conectando…';
       try {
-        setAccount(await api(action,data));
+        await updateAccount(action,data);
         slot=0;join=true;
         if(error.isConnected) show('ranks');
       } catch(e){ error.textContent=errorText(e); }
@@ -218,6 +233,8 @@ const PCRanks = (() => {
       }).then(result=>update(run,result)).catch(e=>update(run,{error:errorText(e)}));
     }
     return {
+      ready,wearing:i=>creator===i&&eclipse,
+      setEclipse:(slot,enabled)=>updateAccount('eclipse',{slot,enabled}),
       get names(){return names;},isCreator:i=>creator===i,labelName,open,render,refresh,begin,finish,
       button:()=>`<button class="rank-entry" data-a="ranks">${cup}<span data-rank-name>${menuLabel()}</span></button>`,
       result:continued=>served?`<div class="rank-result"><span id="${continued?'rank-continued':'rank-status'}" role="status">${continued?'Las continuaciones no cambian la clasificación.':esc(status())}</span><button data-a="rank-result">Ver tabla</button></div>`:'',

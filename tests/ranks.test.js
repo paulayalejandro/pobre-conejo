@@ -175,3 +175,28 @@ test('un invitado no puede usar el nombre de una cuenta existente',async t=>{
     assert.deepEqual(await gate.identity({},'Ñandú'),{name:'Ñandú',creator:false});
   } finally { gate.close(); }
 });
+
+test('Aureón solo se equipa con la sesión del creador y recuerda su elección',async t=>{
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'pc-eclipse-'));
+  t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+  const login={name:'Alejoo',password:'contraseña de prueba'};
+  await require('./account-fixture')(dir,login.name,login.password);
+  const a=await app(t,dir);
+  const other=await a.register('Alejo');
+  assert.equal((await a.api('me',null,other)).eclipse,false);
+  await a.api('eclipse',{enabled:true,creator:true,name:'Alejoo'},other,403);
+  const partner=await a.api('login',{...login,slot:1},other);
+  assert.equal(partner.creator,1);
+  assert.equal(partner.eclipse,true);
+  const together=other+'; '+partner.cookie;
+  await a.api('eclipse',{enabled:false,slot:0},together,403);
+  await a.api('eclipse',{enabled:'no',slot:1},together,400);
+  assert.equal((await a.api('eclipse',{enabled:false,slot:1},together)).eclipse,false);
+  await a.stop();
+  const b=await app(t,dir);
+  const owner=await b.api('login',login);
+  assert.equal(owner.eclipse,false);
+  assert.equal((await b.api('eclipse',{enabled:true},owner.cookie)).eclipse,true);
+  assert.equal((await b.api('logout',{},owner.cookie)).eclipse,false);
+  await b.api('eclipse',{enabled:true},owner.cookie,401);
+});

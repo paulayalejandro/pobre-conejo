@@ -1,5 +1,5 @@
 /* Forest campaign. The arcade passes in shared controls, movement and pixel art. */
-const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, drawSaw, blit,
+const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, wearing, drawSaw, blit,
   ballSpr, pixmap, down, moveB, animateB, hits, clamp, fmtT, esc, store, show, hud,
   bankAdd, bankRead, bankMerge, bankCredit, bankSync, gravity, burst, clearEffects, stepEffects, drawEffects, sfx, setScene, menu }) => {
   const { levels, tileSize: tile, load } = PCLevels;
@@ -981,7 +981,7 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
       if (visible({ x: column * tile, w: 220 })) label(text, column * tile, run.exit.y - 74);
     }
     if (visible(run.exit)) drawRescuePoint(run.exit);
-    if (scene === 'play') drawB(run.bubble);
+    if (scene === 'play') drawB(run.bubble, false);
     for (const player of run.players) {
       // Fill the display frames between packets, for at most one network interval.
       const ahead = guest() && connected && scene === 'play' && player.drawAge;
@@ -994,8 +994,9 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, dr
         rect('#202831', b.x - 6, b.y, 12, 2);
         cx.globalAlpha = 1;
       }
-      drawB(b);
-      if (run.players.length === 2) label('J' + (b.i + 1), b.x - 5, b.y - 20);
+      const divine = room ? (b.i === (guest() ? 1 : 0) ? wearing(0) : room.eclipse) : wearing(b.i);
+      drawB(b, divine, run.time, run.players);
+      if (run.players.length === 2) label('J' + (b.i + 1), b.x - 5, b.y - (divine ? 33 : 20));
     }
     if (run.players.length === 2 && teamNear(run.bubble, 110) && !run.boss?.health
       && (!run.puzzle || puzzleSolved(run.puzzle)) && scene === 'play') {
