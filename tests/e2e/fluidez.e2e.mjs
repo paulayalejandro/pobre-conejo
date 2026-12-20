@@ -30,6 +30,34 @@ try {
     localStorage.setItem('pc-story-forest', JSON.stringify({intro:true,completed:[],seeds:[]}));
   });
   await page.goto(url);
+  const arrows = await page.evaluate(() => {
+    act('arcade'); act('world-bosque'); act('solo');
+    const { G, B } = __PC, canvas = document.querySelector('#cv');
+    const t = performance.now();
+    nextFrame(t);
+    B[0].x=160; B[0].y=48;
+    G.car=null; G.nt=100;
+    G.hz=[80,160,240].map((a,id)=>({id,k:0,a,b:24,t0:0}));
+    // Compare the white arrowheads inside the canopy with the same sprites in clear sky.
+    return [1.1,1.35,1.5].map(time=>{
+      G.gt=time;
+      nextFrame(t);
+      const scale=canvas.width/320;
+      return G.hz.map(h=>{
+        const {x,y}=__PC.hzPos(h,time);
+        const pixels=canvas.getContext('2d').getImageData((x-2)*scale,(Math.round(y)-4)*scale,5*scale,4*scale).data;
+        let white=0;
+        for(let i=0;i<pixels.length;i+=4)if(pixels[i]===232&&pixels[i+1]===238&&pixels[i+2]===244)white++;
+        return white;
+      });
+    });
+  });
+  assert.ok(arrows[2].length===3 && arrows[2].every(n=>n>0));
+  assert.deepEqual(arrows[0],arrows[2]);
+  assert.deepEqual(arrows[1],arrows[2]);
+  console.log('✓ Las flechas del Bosque se ven desde la copa sobre las tres plataformas superiores');
+
+  await page.reload();
   const arcade = await page.evaluate(() => {
     act('arcade'); act('shelf-2'); act('world-tiempo'); act('solo');
     const t = performance.now(), { G, B } = __PC;
