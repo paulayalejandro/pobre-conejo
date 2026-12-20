@@ -102,6 +102,7 @@ function txt(str,x,y,c,ctx=cx){x=Math.round(x-str.length*2+.5);y=Math.round(y);f
 /* ---------- scenery: back layer (sky, clouds, mountains, trees, bushes) and front layer (canopy, trunks, ground, platforms) ---------- */
 let sd=11;const sr=()=>(sd=(sd*16807)%2147483647)/2147483647;
 const BK=mk(W,H),FG=mk(W,H);
+const forestTopPlatform=Math.min(...PL.map(p=>p.y));
 function disc(g,x,y,r,c){g.fillStyle=c;for(let dy=-r;dy<=r;dy++){const w=Math.floor(Math.sqrt(r*r-dy*dy));g.fillRect(Math.round(x-w),Math.round(y+dy),2*w+1,1)}}
 {const g=BK.getContext('2d');g.fillStyle='#86d3f2';g.fillRect(0,0,W,H);
   const sil=(n,y0,y1,r0,r1)=>{const cs=[];for(let i=0;i<n;i++)cs.push([sr()*(W+40)-20,y0+sr()*(y1-y0),r0+sr()*(r1-r0)]);const top=[];for(let x=0;x<W;x++){let t=999;for(const[cx0,cy,r]of cs){const d=x-cx0;if(Math.abs(d)<r)t=Math.min(t,cy-Math.sqrt(r*r-d*d))}top.push(Math.round(t))}return top};
@@ -952,7 +953,14 @@ function drawHz(h,layer){const s=currentHz(h);if(!s)return;
   }
   if(s.w){if(layer!==2)return;if(h.k===0){if(blink(s.age,9)){const x=Math.round(h.a);cx.fillStyle=OUT;cx.fillRect(x-4,2,9,7);cx.fillStyle='#ff4d5e';cx.fillRect(x-2,4,5,1);cx.fillRect(x-1,5,3,1);cx.fillRect(x,6,1,1);cx.fillStyle='#ffffff';cx.fillRect(x-3,3,7,1)}return}
     const[x,y]=hzWarnAt(h);if(h.k===3){cx.fillStyle='#ffd23f66';for(let a=0;a<6.28;a+=.1)cx.fillRect(Math.round(x+MR*Math.cos(a)),Math.round(y+MR*Math.sin(a)),1,1)}warnTri(x,h.k===1?(y>=GY?y-8:y):y,s.age);return}
-  if(h.k===0){const img=WD.id==='fabrica'?BOLT:WD.id==='nieve'?ICICLE:ARROW;if(layer===0)drawSprite(img,Math.round(s.x)-(img.width>>1),Math.round(s.y)-15);return}
+  if(h.k===0){
+    // Show arrows over the leaves, then let platforms and ground cover them as before.
+    const aboveCanopyLayer=WD.id==='bosque'&&s.y<forestTopPlatform;
+    if(layer!==(aboveCanopyLayer?1:0))return;
+    const img=WD.id==='fabrica'?BOLT:WD.id==='nieve'?ICICLE:ARROW;
+    drawSprite(img,Math.round(s.x)-(img.width>>1),Math.round(s.y)-15);
+    return
+  }
   if(h.k===5){if(layer===0)drawPress(h,s);else if(layer===2&&s.wr)pressWarn(h,s);return}
   if(h.k===8){if(layer===2)drawWind(h,s);return}
   if(h.k===1){if(layer===0)drawSaw(s);return}
