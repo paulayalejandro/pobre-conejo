@@ -28,7 +28,6 @@ const PCUmbra=(()=>{
       '.......knbpmvk..lkmlppk',
       '.......ksibplk..kivppkk',
       '.......kkssttk..kccsikk',
-      '........knbppkkkkpvbkk',
       '........kppvvllllvvpbkk',
       '.......kpvlppbbbbppppvkk',
       '......kvvpbbnnncnnnnbpvlk',
@@ -54,20 +53,20 @@ const PCUmbra=(()=>{
         ['....kbnnnkk.....kkbnnnnk','..kbnnnbk........kicccck','.kivvvkk..........kkkkk','..kkkk','']
       ][frame]
     ];
-    return layer(32,35,g=>rows.forEach((row,y)=>[...row].forEach((ch,x)=>{
+    return layer(32,34,g=>rows.forEach((row,y)=>[...row].forEach((ch,x)=>{
       if(pal[ch])dot(g,x,y,pal[ch]);
     })));
   }
   function vortex(){
-    return layer(26,22,g=>{
-      const glow=g.createRadialGradient(13,11,4,13,11,11);
+    return layer(13,11,g=>{
+      const glow=g.createRadialGradient(6,5,2,6,5,5);
       glow.addColorStop(0,'#7c31ffd0');glow.addColorStop(1,'#6225f500');
-      dot(g,0,0,glow,26,22);
-      for(let y=-10;y<=10;y++)for(let x=-12;x<=12;x++){
+      dot(g,0,0,glow,13,11);
+      for(let y=-5;y<=5;y++)for(let x=-6;x<=6;x++){
         const d=Math.hypot(x,y),ring=Math.hypot(x,(y+x*.34)*3.6);
-        if(d<=6.5)dot(g,13+x,11+y,d<5?'#040312':d<5.7?pal.w:x<0?pal.m:pal.v);
-        if(ring<12&&ring>7&&(d>6||y+x*.34>=0))
-          dot(g,13+x,11+y,ring<9?pal.w:x>0?pal.c:pal.m);
+        if(d<=3.6)dot(g,6+x,5+y,d<2.4?'#040312':d<3?pal.w:x<0?pal.m:pal.v);
+        if(ring<6.6&&ring>3.5&&(d>3||y+x*.34>=0))
+          dot(g,6+x,5+y,ring<4.8?pal.w:x>0?pal.c:pal.m);
       }
     });
   }
@@ -77,24 +76,22 @@ const PCUmbra=(()=>{
     const phase=still?0:seconds*turn/4,air=b.st===2;
     const frame=b.mode?0:air?2:b.st===1?Math.floor(b.an*12)%2:0;
     g.save();g.imageSmoothingEnabled=false;
-    g.translate(round(b.x*2)/2,round(b.y*2)/2);
-    // Only the rescue bubble needs the original, smaller silhouette.
-    const scale=b.mode===2 ? .5 : .75;
-    g.scale(b.f<0?-scale:scale,b.mode===1?-scale:scale);
-    g.drawImage(frames[frame],-14,-35);
+    // Match the classic 16 × 17 sprite, including the tail and its orbit.
+    g.translate(round(b.x*2)/2,round(b.y*2)/2+(b.mode===2?0:1));
+    g.scale(b.f<0?-.5:.5,b.mode===1?-.5:.5);
+    g.drawImage(frames[frame],-13,-34);
     if(!b.mode){
-      const x=-12,y=round(-11+1.5*sin(phase*3)-(air?3:0));
-      // Small pinpricks of light spiral inwards. No full-screen compositing.
+      const x=-10,y=round(-10+sin(phase*3)-(air?3:0));
       for(let i=0;i<9;i++){
         const progress=(i/9+phase/turn*3)%1;
-        const a=i*2.4+progress*5,r=15-10*progress;
-        const dx=x+cos(a)*r,dy=y+sin(a)*r*.72;
-        if(dx<-5)star(g,dx,dy,i%2?pal.l:pal.c,i%3===0?1:0);
+        const a=i*2.4+progress*5,r=8-5*progress;
+        const dx=x+cos(a)*r,dy=y+sin(a)*r;
+        if(dx>=-15&&dx<-5&&dy<=-2)star(g,dx,dy,i%2?pal.l:pal.c,i%3===0?1:0);
       }
-      g.drawImage(hole,x-13,y-11);
+      g.drawImage(hole,x-6,y-5);
       const a=phase*4;
-      star(g,x+cos(a)*9,y+sin(a)*2.5-cos(a)*3,pal.l);
-      if(sin(phase*2)>.72)star(g,7,-16,pal.c,2);
+      star(g,x+cos(a)*5,y+sin(a)*1.5-cos(a)*2,pal.l);
+      if(sin(phase*2)>.72)star(g,8,-16,pal.c,2);
       if(air)star(g,4,-9,pal.c,2);
     }
     g.restore();
@@ -127,8 +124,8 @@ const PCUmbra=(()=>{
   function preview(canvas,time,still){
     const g=canvas.getContext('2d');
     g.drawImage(sky??=backdrop(),0,0);
-    g.save();g.scale(3.5,3.5);
-    draw(g,{x:32,y:30,f:1,st:0},time,still);g.restore();
+    g.save();g.scale(5,5);
+    draw(g,{x:21,y:20,f:1,st:0},time,still);g.restore();
   }
   return {draw,preview};
 })();
