@@ -994,9 +994,9 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, we
         rect('#202831', b.x - 6, b.y, 12, 2);
         cx.globalAlpha = 1;
       }
-      const divine = room ? (b.i === (guest() ? 1 : 0) ? wearing(0) : room.eclipse) : wearing(b.i);
+      const divine = room ? (b.i === (guest() ? 1 : 0) ? wearing(0) : room.creatorSkin) : wearing(b.i);
       drawB(b, divine, run.time, run.players);
-      if (run.players.length === 2) label('J' + (b.i + 1), b.x - 5, b.y - (divine ? 33 : 20));
+      if (run.players.length === 2) label('J' + (b.i + 1), b.x - 5, b.y - (divine === 'eclipse' ? 33 : divine === 'umbra' ? 23 : 20));
     }
     if (run.players.length === 2 && teamNear(run.bubble, 110) && !run.boss?.health
       && (!run.puzzle || puzzleSolved(run.puzzle)) && scene === 'play') {

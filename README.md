@@ -23,7 +23,7 @@ Los alias de cuenta son únicos aunque cambies las mayúsculas. Se admiten la ñ
 
 En una sala online cada nombre debe ser distinto. Si juegas como invitado, elige un nombre libre o deja el campo vacío para recibir uno automático. Para usar el nombre de una cuenta hay que iniciar sesión. La insignia azul de creador pertenece exclusivamente a la cuenta **Alejoo**.
 
-**Aureón, Dios del Eclipse** es la skin de esa cuenta. Se equipa al iniciar sesión por primera vez y se puede quitar o volver a equipar en **Arcade → Tienda de Arcade → Skins**. El servidor recuerda la elección y la muestra en Arcade e Historia. Es un efecto visual, sin cambios de física ni de puntuación. Queda fuera de los sorteos y de la copia sin conexión.
+**Aureón, Dios del Eclipse** y **Umbra, Corazón del Vacío** son exclusivas de esa cuenta. Aureón se equipa al iniciar sesión por primera vez. Para alternar entre las dos o quitar la que llevas, entra en **Arcade → Tienda de Arcade → Skins**. Umbra tiene el tamaño aproximado del conejo clásico y un pequeño agujero negro en la cola. El servidor recuerda la elección y la muestra en Arcade e Historia. Ambas son cosméticas, sin cambios de física ni de puntuación. Quedan fuera de los sorteos y de la copia sin conexión.
 
 - **Individual** guarda la partida si has iniciado sesión antes de empezar.
 - **Dúos** admite dos cuentas en el mismo teclado. Añade al jugador 2 desde Mi cuenta y cierra su sesión al terminar. En una sala online, cada persona debe entrar con su propia cuenta antes de unirse.

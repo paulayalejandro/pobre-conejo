@@ -176,7 +176,7 @@ test('un invitado no puede usar el nombre de una cuenta existente',async t=>{
   } finally { gate.close(); }
 });
 
-test('Aureón solo se equipa con la sesión del creador y recuerda su elección',async t=>{
+test('Solo el creador puede alternar entre Aureón y Umbra y se conserva la elección',async t=>{
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'pc-eclipse-'));
   t.after(()=>fs.rm(dir,{recursive:true,force:true}));
   const login={name:'Alejoo',password:'contraseña de prueba'};
@@ -185,20 +185,35 @@ test('Aureón solo se equipa con la sesión del creador y recuerda su elección'
   const other=await a.register('Alejo');
   assert.equal((await a.api('me',null,other)).eclipse,false);
   await a.api('eclipse',{enabled:true,creator:true,name:'Alejoo'},other,403);
+  await a.api('umbra',{enabled:true,creator:true,name:'Alejoo'},other,403);
   const partner=await a.api('login',{...login,slot:1},other);
   assert.equal(partner.creator,1);
   assert.equal(partner.eclipse,true);
   const together=other+'; '+partner.cookie;
   await a.api('eclipse',{enabled:false,slot:0},together,403);
   await a.api('eclipse',{enabled:'no',slot:1},together,400);
+  await a.api('umbra',{enabled:true,slot:0},together,403);
+  await a.api('umbra',{enabled:'no',slot:1},together,400);
   assert.equal((await a.api('eclipse',{enabled:false,slot:1},together)).eclipse,false);
   await a.stop();
   const b=await app(t,dir);
   const owner=await b.api('login',login);
   assert.equal(owner.eclipse,false);
   assert.equal((await b.api('eclipse',{enabled:true},owner.cookie)).eclipse,true);
-  assert.equal((await b.api('logout',{},owner.cookie)).eclipse,false);
-  await b.api('eclipse',{enabled:true},owner.cookie,401);
+  const dark=await b.api('umbra',{enabled:true},owner.cookie);
+  assert.equal(dark.umbra,true);
+  assert.equal(dark.eclipse,false);
+  await b.stop();
+  const c=await app(t,dir);
+  const restored=await c.api('login',login);
+  assert.equal(restored.umbra,true);
+  assert.equal(restored.eclipse,false);
+  const gold=await c.api('eclipse',{enabled:true},restored.cookie);
+  assert.equal(gold.eclipse,true);
+  assert.equal(gold.umbra,false);
+  assert.equal((await c.api('logout',{},restored.cookie)).eclipse,false);
+  await c.api('umbra',{enabled:true},restored.cookie,401);
+  await c.api('eclipse',{enabled:true},restored.cookie,401);
 });
 
 test('árbol y tarjetas públicas requieren la cuenta correcta y deduplican reintentos',async t=>{

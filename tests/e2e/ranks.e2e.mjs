@@ -73,7 +73,7 @@ try {
   console.log('✓ Dúo local con dos cuentas independientes');
   const g=await player('Alejoo'),t=await player('Nube');
   await click(p,'shop');await p.waitForSelector('.shop-offer');
-  assert.equal(await p.locator('#eclipse-view').count(),0);
+  assert.equal(await p.locator('#eclipse-view,#umbra-view').count(),0);
   await click(p,'arcade');
   await click(g,'shop');
   const equipped=value=>g.waitForSelector('[data-a=divine][aria-pressed="'+value+'"]');
@@ -87,9 +87,14 @@ try {
   await tab.waitForSelector('[data-a=divine][aria-pressed=false]');
   await click(g,'divine');await equipped(true);
   await tab.waitForSelector('[data-a=divine][aria-pressed=true]');
+  await click(g,'umbra');await equipped(false);
+  await tab.waitForSelector('[data-a=umbra][aria-pressed=true]');
   await tab.close();
+  await g.reload();await click(g,'arcade');await click(g,'shop');
+  await g.waitForSelector('[data-a=umbra][aria-pressed=true]');
+  await equipped(false);
   await click(g,'arcade');
-  console.log('✓ Solo Alejoo tiene la tarjeta de Aureón y conserva su elección al recargar');
+  console.log('✓ Solo Alejoo puede elegir entre Aureón y Umbra y conserva su elección al recargar');
   const pages=[p,g,t];
   await click(p,'online');await click(p,'create');
   const code=await p.innerText('.code');
@@ -106,8 +111,8 @@ try {
   await click(p,'go');
   for(const s of pages)await s.waitForSelector('#hud .creator-badge');
   for(const s of [p,t]){
-    await s.waitForFunction(()=>__PC.B.some(b=>b.eclipse));
-    assert.deepEqual(await s.evaluate(()=>__PC.B.filter(b=>b.eclipse).map(b=>b.nm)),['Alejoo']);
+    await s.waitForFunction(()=>__PC.B.some(b=>b.creatorSkin==='umbra'));
+    assert.deepEqual(await s.evaluate(()=>__PC.B.filter(b=>b.creatorSkin==='umbra').map(b=>b.nm)),['Alejoo']);
   }
   if(process.env.RANK_SHOT)await p.screenshot({path:'/tmp/eclipseplay.png'});
   await Promise.all(pages.map((s,i)=>finish(s,i===0?5:0)));

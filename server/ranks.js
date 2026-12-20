@@ -74,10 +74,10 @@ function rankings(options={}) {
   }
   const user = (req,slot=0) => active(sessions,sessionKey(req,slot))?.name;
   // One creator account. Load its preference on first login, never from a game packet.
-  let eclipse;
+  let creatorSkin;
   function profile(names) {
     const data=identify({names,temporary});
-    return {...data,eclipse:data.creator>=0 && eclipse===true};
+    return {...data,eclipse:data.creator>=0 && creatorSkin==='eclipse',umbra:data.creator>=0 && creatorSkin==='umbra'};
   }
   const info = req => profile([user(req),user(req,1)]);
   function cookie(req,res,slot,name) {
@@ -123,8 +123,11 @@ function rankings(options={}) {
     } else if(!old||!crypto.timingSafeEqual(hash,Buffer.from(old.hash,'hex'))) fail(401,'Alias o contraseña incorrectos.');
     const result=info(req);
     result.names[slot]=old?.name||name;
-    if(creator(result.names[slot]) && eclipse===undefined)
-      eclipse=(await db.get('creator-eclipse'))!==false;
+    if(creator(result.names[slot]) && creatorSkin===undefined){
+      // Original accounts stored a boolean for Aureón. Keep the existing choice.
+      const saved=await db.get('creator-eclipse');
+      creatorSkin=saved==='umbra'?'umbra':saved===false?'':'eclipse';
+    }
     cookie(req,res,slot,result.names[slot]);
     return profile(result.names);
   }
@@ -199,12 +202,13 @@ function rankings(options={}) {
     const data=await body(req);
     if(['register','login','logout'].includes(action)) return account(req,res,data,action,ip);
     if(!name) fail(401,'Inicia sesión para competir.');
-    if(action==='eclipse'){
+    if(action==='eclipse'||action==='umbra'){
       if(!creator(user(req,data.slot===1?1:0))) fail(403,'Skin exclusiva del creador.');
       if(typeof data.enabled!=='boolean') fail(400,'Selección no válida.');
-      limit('eclipse',30);
-      await db.set('creator-eclipse',data.enabled);
-      eclipse=data.enabled;
+      limit('creator-skin',30);
+      const selected=data.enabled?action:'';
+      await db.set('creator-eclipse',selected==='umbra'?'umbra':selected==='eclipse');
+      creatorSkin=selected;
       return info(req);
     }
     if(action==='start'){
@@ -304,9 +308,9 @@ function rankings(options={}) {
       result.then(notify).catch(()=>notify({error:'No se pudo guardar la partida.'}));
     } catch { notify({error:'No se pudo validar la partida.'}); }
   }
-  function wearsEclipse(conn) {
-    return conn.creatorSession && eclipse===true && !!active(sessions,conn.account);
+  function equippedSkin(conn) {
+    return conn.creatorSession && active(sessions,conn.account) ? creatorSkin : '';
   }
-  return {http,attach,identity,roster,observe,wearsEclipse,close:()=>clearInterval(expiry)};
+  return {http,attach,identity,roster,observe,equippedSkin,close:()=>clearInterval(expiry)};
 }
 module.exports={rankings,worlds};

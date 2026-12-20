@@ -2,7 +2,7 @@
 const PCStoryRoom = (room, role, code) => {
   const id = Math.random().toString(36).slice(2);
   let partner = null;
-  let received = -Infinity, eclipse = false;
+  let received = -Infinity, creatorSkin = '';
   let lastSerial = -1;
   let serial = 0;
   let sent = -Infinity;
@@ -20,7 +20,7 @@ const PCStoryRoom = (room, role, code) => {
       partner = p.id;
       lastSerial = p.serial;
       if (p.to !== id) return null;
-      eclipse = room.official && peer.presence.eclipse === true;
+      creatorSkin = room.official ? readCreatorSkin(peer.presence) : '';
       received = now;
       return p.data;
     }
@@ -42,7 +42,7 @@ const PCStoryRoom = (room, role, code) => {
 
   return {
     role, code, receive, send,
-    get eclipse() { return eclipse; },
+    get creatorSkin() { return creatorSkin; },
     ready: now => room.connected() && now - received < 1.8,
     leave: () => room.leave().catch(() => {})
   };
