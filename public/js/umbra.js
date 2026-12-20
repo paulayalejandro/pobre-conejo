@@ -1,4 +1,4 @@
-/* Umbra · Corazón del Vacío. Two art pixels per game unit, like Aureón.
+/* Umbra · Corazón del Vacío. The sprite is anchored at the feet.
    Its accretion disc sits in place of the tail, below the line of sight. */
 const PCUmbra=(()=>{
   const {sin,cos,round,PI}=Math,turn=2*PI;
@@ -78,7 +78,9 @@ const PCUmbra=(()=>{
     const frame=b.mode?0:air?2:b.st===1?Math.floor(b.an*12)%2:0;
     g.save();g.imageSmoothingEnabled=false;
     g.translate(round(b.x*2)/2,round(b.y*2)/2);
-    g.scale(b.f<0?-.5:.5,b.mode===1?-.5:.5);
+    // Only the rescue bubble needs the original, smaller silhouette.
+    const scale=b.mode===2 ? .5 : .75;
+    g.scale(b.f<0?-scale:scale,b.mode===1?-scale:scale);
     g.drawImage(frames[frame],-14,-35);
     if(!b.mode){
       const x=-12,y=round(-11+1.5*sin(phase*3)-(air?3:0));
@@ -125,8 +127,8 @@ const PCUmbra=(()=>{
   function preview(canvas,time,still){
     const g=canvas.getContext('2d');
     g.drawImage(sky??=backdrop(),0,0);
-    g.save();g.scale(5,5);
-    draw(g,{x:22,y:21,f:1,st:0},time,still);g.restore();
+    g.save();g.scale(3.5,3.5);
+    draw(g,{x:32,y:30,f:1,st:0},time,still);g.restore();
   }
   return {draw,preview};
 })();
