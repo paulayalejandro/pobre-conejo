@@ -89,6 +89,25 @@ try {
   await tab.waitForSelector('[data-a=divine][aria-pressed=true]');
   await click(g,'umbra');await equipped(false);
   await tab.waitForSelector('[data-a=umbra][aria-pressed=true]');
+  // At 2× resolution Umbra, including its animated tail, must fit the classic sprite.
+  const bounds=await g.evaluate(()=>{
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=96;
+    const ctx=canvas.getContext('2d');
+    ctx.scale(2,2);
+    for(const f of [-1,1])for(const st of [0,1,2])for(let i=0;i<80;i++){
+      PCUmbra.draw(ctx,{x:24,y:32,f,st,an:i/20},i/20,false);
+    }
+    const pixels=ctx.getImageData(0,0,96,96).data;
+    let left=96,top=96,right=0,bottom=0;
+    for(let i=0;i<96*96;i++)if(pixels[i*4+3]){
+      const x=i%96,y=Math.floor(i/96);
+      left=Math.min(left,x);right=Math.max(right,x);
+      top=Math.min(top,y);bottom=Math.max(bottom,y);
+    }
+    return [left/2,top/2,(right+1)/2,(bottom+1)/2];
+  });
+  assert.deepEqual(bounds,[16,16,32,33]);
   await tab.close();
   await g.reload();await click(g,'arcade');await click(g,'shop');
   await g.waitForSelector('[data-a=umbra][aria-pressed=true]');

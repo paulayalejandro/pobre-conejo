@@ -296,12 +296,7 @@ function drawTrial(){
     const scale=clamp(row[9],.6,1.6);
     if(scale!==1){cx.translate(b.x,b.y);cx.scale(scale,scale);cx.translate(-b.x,-b.y)}
     drawB(b);cx.restore();
-    if(G.net){
-      const skin=exclusiveSkin(b);
-      // The label stays at its normal size when a minigame shrinks the rabbit.
-      const offset=skin==='umbra'?27*scale+12:(skin==='eclipse'?38:28)*scale;
-      drawPlayerTag(b,b.x,Math.max(16,b.y-offset))
-    }
+    if(G.net)drawPlayerTag(b,b.x,Math.max(16,b.y-(exclusiveSkin(b)==='eclipse'?38:28)*scale))
   },own?{x:own.x,y:own.y}:null,!G.net&&multiplayer(),reducedMotion.matches)
 }
 let NET=null,shake=0,parts=[],pops=[];
@@ -1254,7 +1249,7 @@ function drawBody(b,divine,time,players){
     if(b.inv>0)cx.globalAlpha=reducedMotion.matches ? .78 : .8+.18*Math.cos(time*16);
     costume.draw(cx,b,time,reducedMotion.matches,players);
     cx.globalAlpha=1;
-    if(!b.mode&&players===B&&!G.net&&B[1].act)drawPlayerTag(b,b.x,b.y-39);
+    if(!b.mode&&players===B&&!G.net&&B[1].act)drawPlayerTag(b,b.x,b.y-(divine==='eclipse'?39:26));
     return
   }
   const s=arcadeSprite(b.skin)||BS[b.i],fr=b.st===1?(Math.floor(b.an*12)%2?1:0):b.st,img=(b.f>0?s.r:s.l)[fr];const x=snapPixel(b.x-img.width/2),y=snapPixel(b.y)-img.height+1;
@@ -1293,7 +1288,7 @@ function drawOnlinePlayers(){
   for(const b of B){
     if(!present(b)||b.mode===1)continue;
     const skin=exclusiveSkin(b);
-    const offset=skin==='umbra'&&b.mode===2?3:skin?13:PCArcade.skin(b.skin)?.world?7:0;
+    const offset=skin==='eclipse'?13:!skin&&PCArcade.skin(b.skin)?.world?7:0;
     const y=Math.max((towerOn()?snapPixel(TW.cam):0)+1,snapPixel(b.y)-(b.mode===2?29:26)-offset);
     let x=snapPixel(b.x);
     for(const offset of [0,-11,11,-22,22,-33,33]){
