@@ -89,25 +89,27 @@ try {
   await tab.waitForSelector('[data-a=divine][aria-pressed=true]');
   await click(g,'umbra');await equipped(false);
   await tab.waitForSelector('[data-a=umbra][aria-pressed=true]');
-  // At 2× resolution Umbra, including its animated tail, must fit the classic sprite.
-  const bounds=await g.evaluate(()=>{
+  // The aura can extend beyond the classic frame, but cannot shrink the body.
+  await g.evaluate(()=>{
     const canvas=document.createElement('canvas');
     canvas.width=canvas.height=96;
-    const ctx=canvas.getContext('2d');
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
     ctx.scale(2,2);
-    for(const f of [-1,1])for(const st of [0,1,2])for(let i=0;i<80;i++){
-      PCUmbra.draw(ctx,{x:24,y:32,f,st,an:i/20},i/20,false);
+    for(const f of [-1,1])for(const st of [0,1,2]){
+      const base=__PC.classicFrame(st);
+      const mask=base.getContext('2d').getImageData(0,0,32,34).data;
+      ctx.clearRect(0,0,48,48);
+      __PC.umbra.draw(ctx,{x:24,y:32,f,st,an:.1},.1,false);
+      const body=ctx.getImageData(32,32,32,34).data;
+      for(let y=0;y<34;y++)for(let x=0;x<32;x++){
+        const src=y*32+x,dst=y*32+(f===1?x:31-x);
+        if(mask[src*4+3]===255&&body[dst*4+3]!==255)
+          throw Error('Umbra no cubre el cuerpo clásico en la postura '+st);
+      }
+      const aura=ctx.getImageData(f===1?0:64,32,32,34).data;
+      if(!aura.some((v,i)=>i%4===3&&v===255))throw Error('Falta el vórtice tras la cola');
     }
-    const pixels=ctx.getImageData(0,0,96,96).data;
-    let left=96,top=96,right=0,bottom=0;
-    for(let i=0;i<96*96;i++)if(pixels[i*4+3]){
-      const x=i%96,y=Math.floor(i/96);
-      left=Math.min(left,x);right=Math.max(right,x);
-      top=Math.min(top,y);bottom=Math.max(bottom,y);
-    }
-    return [left/2,top/2,(right+1)/2,(bottom+1)/2];
   });
-  assert.deepEqual(bounds,[16,16,32,33]);
   await tab.close();
   await g.reload();await click(g,'arcade');await click(g,'shop');
   await g.waitForSelector('[data-a=umbra][aria-pressed=true]');
