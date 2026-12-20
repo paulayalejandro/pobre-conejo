@@ -50,7 +50,7 @@ const PCOutfit=(()=>{
         PCRelics.paint(g,l,t,age);
         PCEffects.paint(g,l,t,b);
       }
-      PCPets.draw(g,l,t,-b.f*(divine==='eclipse'?32:17),-7);
+      PCPets.draw(g,l,t,-b.f*(divine==='eclipse'?32:divine==='umbra'?24:17),-7);
     }
     g.save();
     if(emote&&!still)PCEmotes.transform(g,emote,dt);

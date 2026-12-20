@@ -936,6 +936,9 @@ function enlargeSprite(img){
   return enlarged;
 }
 
+const classicFrame=i=>enlargeSprite(BS[0].r[i]);
+const umbra=PCUmbra(classicFrame);
+
 function drawSprite(img,x,y){
   if(renderScale===arcadeScale)cx.drawImage(enlargeSprite(img),x,y,img.width,img.height);
   else cx.drawImage(img,x,y);
@@ -1244,7 +1247,7 @@ function drawB(b,divine=exclusiveSkin(b),time=G.gt,players=B){
 }
 function drawBody(b,divine,time,players){
   if(!b.act||b.gone)return;
-  const costume=divine==='umbra'?PCUmbra:PCEclipse;
+  const costume=divine==='umbra'?umbra:PCEclipse;
   if(divine&&b.mode!==2){
     if(b.inv>0)cx.globalAlpha=reducedMotion.matches ? .78 : .8+.18*Math.cos(time*16);
     costume.draw(cx,b,time,reducedMotion.matches,players);
@@ -1485,7 +1488,7 @@ function paintExclusives(time,force=false){
   if(!ranks.isCreator(shopSlot)||(!force&&time-lastExclusiveFrame<1/30))return;
   const scene=$('#eclipse-view');
   if(scene){
-    PCUmbra.preview($('#umbra-view'),time,reducedMotion.matches);
+    umbra.preview($('#umbra-view'),time,reducedMotion.matches);
     PCEclipse.preview(scene,time,reducedMotion.matches);
     lastExclusiveFrame=time;
   }
@@ -2307,7 +2310,7 @@ function frame(t){runFrame(t);requestAnimationFrame(frame)}
   }
   document.addEventListener('visibilitychange',visibility)
 })();
-if(PCNet.debug)window.__PC={mkB,applyB,stepRemoteB,get board(){return board},get challenge(){return challenge},get world(){return WD.id},setWorld:id=>setWorld(worldOf(id)),G,get story(){return story.run},get B(){return B},die,addHz,hzPos,hits,restart,get TW(){return TW},get NET(){return NET},get BANK(){return BANK}};
+if(PCNet.debug)window.__PC={classicFrame,umbra,mkB,applyB,stepRemoteB,get board(){return board},get challenge(){return challenge},get world(){return WD.id},setWorld:id=>setWorld(worldOf(id)),G,get story(){return story.run},get B(){return B},die,addHz,hzPos,hits,restart,get TW(){return TW},get NET(){return NET},get BANK(){return BANK}};
 PCTree.sync().then(()=>{
   ov.classList.toggle('pc-garden',PCTree.total>=100000);
   if(ovState==='arcade'&&PCTree.total>=250000)show('arcade');
