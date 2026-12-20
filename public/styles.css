@@ -224,6 +224,11 @@ button,input{font:inherit}
   border:1px solid #ffc95e;border-radius:12px;overflow:hidden;padding:10px;
   background:linear-gradient(112deg,#090d2b 40%,#321f5a);
 }
+.arcade-shop>.umbra-card{border-color:#b38aff;background:linear-gradient(112deg,#090822 40%,#321a60 78%,#123750)}
+.umbra-card.eclipse-card small{color:#8dfbff}
+.umbra-card.eclipse-card strong{color:#f6edff}
+.umbra-card.eclipse-card span{color:#dfc5ff}
+.ov .eclipse-card.umbra-card button{background:#96faff;box-shadow:0 3px #3489ad;color:#190f37}
 .eclipse-card canvas{width:100%;image-rendering:pixelated;border-radius:7px}
 .eclipse-card small{display:block;color:#ffdc88;font-size:clamp(10px,1.7cqw,13px);letter-spacing:.08em;font-weight:800}
 .eclipse-card strong{display:block;color:#fff4cf;font-size:clamp(21px,4cqw,32px);line-height:1.15;margin-top:5px}

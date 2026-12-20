@@ -50,7 +50,7 @@ const PCOutfit=(()=>{
         PCRelics.paint(g,l,t,age);
         PCEffects.paint(g,l,t,b);
       }
-      PCPets.draw(g,l,t,-b.f*(divine?32:17),-7);
+      PCPets.draw(g,l,t,-b.f*(divine==='eclipse'?32:divine==='umbra'?20:17),-7);
     }
     g.save();
     if(emote&&!still)PCEmotes.transform(g,emote,dt);
@@ -61,7 +61,7 @@ const PCOutfit=(()=>{
       if(l.pure&&!b.mode)PCShop.star(g,Math.sin(t*4)*6,-8,'#ffffc8',2);
     }
     if(emote){
-      g.translate(13,Math.max(divine?-6:0,40-b.y));
+      g.translate(13,Math.max(divine==='eclipse'?-6:0,40-b.y));
       PCEmotes.paint(g,emote,still?0:dt);
     }
     g.restore();

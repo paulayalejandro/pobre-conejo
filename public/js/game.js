@@ -296,7 +296,7 @@ function drawTrial(){
     const scale=clamp(row[9],.6,1.6);
     if(scale!==1){cx.translate(b.x,b.y);cx.scale(scale,scale);cx.translate(-b.x,-b.y)}
     drawB(b);cx.restore();
-    if(G.net)drawPlayerTag(b,b.x,Math.max(16,b.y-(wearsEclipse(b)?38:28)*scale))
+    if(G.net)drawPlayerTag(b,b.x,Math.max(16,b.y-(exclusiveSkin(b)==='eclipse'?38:28)*scale))
   },own?{x:own.x,y:own.y}:null,!G.net&&multiplayer(),reducedMotion.matches)
 }
 let NET=null,shake=0,parts=[],pops=[];
@@ -1233,9 +1233,9 @@ function drawArcadeTrail(b,design){
   cx.globalAlpha=1;
 }
 const snapPixel=v=>Math.round(v*renderScale)/renderScale;
-function wearsEclipse(b){return b.loc?ranks.wearing(G.net?0:b.i):b.eclipse===true}
+function exclusiveSkin(b){return b.loc?ranks.wearing(G.net?0:b.i):b.creatorSkin||''}
 const rule=()=>G.mod?PCMods.active(G.mod,G.gt):'';
-function drawB(b,divine=wearsEclipse(b),time=G.gt,players=B){
+function drawB(b,divine=exclusiveSkin(b),time=G.gt,players=B){
   if(!b.act||b.gone)return;
   const size=players===B?PCMods.size(rule()):1;
   if(players===B&&(b.look||size!==1||b.emote)){
@@ -1244,17 +1244,18 @@ function drawB(b,divine=wearsEclipse(b),time=G.gt,players=B){
 }
 function drawBody(b,divine,time,players){
   if(!b.act||b.gone)return;
+  const costume=divine==='umbra'?PCUmbra:PCEclipse;
   if(divine&&b.mode!==2){
     if(b.inv>0)cx.globalAlpha=reducedMotion.matches ? .78 : .8+.18*Math.cos(time*16);
-    PCEclipse.draw(cx,b,time,reducedMotion.matches,players);
+    costume.draw(cx,b,time,reducedMotion.matches,players);
     cx.globalAlpha=1;
-    if(!b.mode&&players===B&&!G.net&&B[1].act)drawPlayerTag(b,b.x,b.y-39);
+    if(!b.mode&&players===B&&!G.net&&B[1].act)drawPlayerTag(b,b.x,b.y-(divine==='umbra'?29:39));
     return
   }
   const s=arcadeSprite(b.skin)||BS[b.i],fr=b.st===1?(Math.floor(b.an*12)%2?1:0):b.st,img=(b.f>0?s.r:s.l)[fr];const x=snapPixel(b.x-img.width/2),y=snapPixel(b.y)-img.height+1;
   if(b.mode===1){if(b.y>(towerOn()?TW.cam:0)+200)return;cx.save();cx.translate(x,y+img.height);cx.scale(1,-1);drawSprite(img,0,0);cx.restore();return}
   if(b.mode===2){const bx=snapPixel(b.x),by=snapPixel(b.y-6+Math.sin(b.an*3)*1.5);
-    if(divine)PCEclipse.draw(cx,{...b,y:by+8},time,true);
+    if(divine)costume.draw(cx,{...b,y:by+8},time,true);
     else drawSprite(s.r[0],bx-img.width/2,by+8-img.height);
     cx.globalAlpha=.28;disc(cx,bx,by,13,'#bff3ff');cx.globalAlpha=1;cx.strokeStyle='#e8fbff';cx.lineWidth=1;cx.beginPath();cx.arc(bx+.5,by+.5,13,0,7);cx.stroke();
     cx.fillStyle='#fff';cx.fillRect(bx-8,by-8,3,2);cx.fillRect(bx-9,by-6,1,2);cx.fillRect(bx+7,by+6,2,1);if(!G.net&&B[1].act)drawPlayerTag(b,bx,by-23-(img.height-17));return}
@@ -1286,7 +1287,9 @@ function drawOnlinePlayers(){
   const tags=[];
   for(const b of B){
     if(!present(b)||b.mode===1)continue;
-    const y=Math.max((towerOn()?snapPixel(TW.cam):0)+1,snapPixel(b.y)-(b.mode===2?29:26)-(wearsEclipse(b)?13:PCArcade.skin(b.skin)?.world?7:0));
+    const skin=exclusiveSkin(b);
+    const offset=skin==='eclipse'?13:skin==='umbra'?3:PCArcade.skin(b.skin)?.world?7:0;
+    const y=Math.max((towerOn()?snapPixel(TW.cam):0)+1,snapPixel(b.y)-(b.mode===2?29:26)-offset);
     let x=snapPixel(b.x);
     for(const offset of [0,-11,11,-22,22,-33,33]){
       const candidate=snapPixel(b.x)+offset;
@@ -1419,7 +1422,7 @@ function show(st,extra){
   if(st==='shop'||st==='over')refreshRoundOptions();
   if(st==='arcade'||st==='menu')ov.classList.toggle('pc-garden',PCTree.total>=100000);
   if(st==='shop'){
-    paintEclipse(performance.now()/1000,true);market.paint(performance.now()/1000,true);PCTree.refresh()
+    paintExclusives(performance.now()/1000,true);market.paint(performance.now()/1000,true);PCTree.refresh()
   }
   if(st==='ranks')void ranks.refresh();
   if(['arcade','host','over','ranks'].includes(st))ov.scrollTop=0;
@@ -1477,13 +1480,14 @@ const tile=(action,title,sub,icon,{hot=false,id='',on=null,cls=''}={})=>`<button
 const keycaps=ks=>`<span class="keys" aria-hidden="true">${ks.map(k=>`<kbd>${k}</kbd>`).join('')}</span>`;
 let shopSlot=0,collectionOpen=false,shopBusy=false;
 const worldSkins=PCWorldSkins.list;
-let previewIndex=0,lastEclipseFrame=-1;
-function paintEclipse(time,force=false){
-  if(!ranks.isCreator(shopSlot)||(!force&&time-lastEclipseFrame<1/30))return;
+let previewIndex=0,lastExclusiveFrame=-1;
+function paintExclusives(time,force=false){
+  if(!ranks.isCreator(shopSlot)||(!force&&time-lastExclusiveFrame<1/30))return;
   const scene=$('#eclipse-view');
   if(scene){
+    PCUmbra.preview($('#umbra-view'),time,reducedMotion.matches);
     PCEclipse.preview(scene,time,reducedMotion.matches);
-    lastEclipseFrame=time;
+    lastExclusiveFrame=time;
   }
 }
 function selectPreview(index){
@@ -1676,11 +1680,18 @@ const screens={
       </div>
       ${market.tabs()}
       ${!market.skins?market.panel(profiles[shopSlot],shopSlot):`
-      ${ranks.isCreator(shopSlot)?`<section class="eclipse-card">
+      ${ranks.isCreator(shopSlot)?`<section class="eclipse-card umbra-card">
+        <canvas id="umbra-view" width="208" height="128" aria-label="Umbra y su agujero negro con estrellas en espiral"></canvas>
+        <div><small>✦ DIVINA · SOLO PARA ALEJOO</small>
+          <strong>Umbra</strong><span>Corazón del Vacío</span>
+          <button data-a="umbra" aria-pressed="${divine==='umbra'}">${divine==='umbra'?'Equipada · Quitar':'Equipar'}</button>
+        </div>
+      </section>
+      <section class="eclipse-card">
         <canvas id="eclipse-view" width="208" height="128" aria-label="Aureón con cuatro alas y corona solar"></canvas>
         <div><small>✦ DIVINA · SOLO PARA ALEJOO</small>
           <strong>Aureón</strong><span>Dios del Eclipse</span>
-          <button data-a="divine" aria-pressed="${divine}">${divine?'Equipada · Quitar':'Equipar'}</button>
+          <button data-a="divine" aria-pressed="${divine==='eclipse'}">${divine==='eclipse'?'Equipada · Quitar':'Equipar'}</button>
         </div>
       </section>`:''}
       <div class="shop-offer">
@@ -1688,7 +1699,7 @@ const screens={
         <div>
           <strong>${divine?'Reserva · ':''}${current?.name||'Conejo clásico'}</strong>${current?.world?` <span class="look-family">${current.family}</span>`:''}
           <p class="shop-balance">${owned.length} de ${PCArcade.catalogue.length} skins</p>
-          <p class="small" role="status">${result?`Has desbloqueado ${result.name}${divine?'. Aureón sigue equipada.':' y ya la llevas puesta.'}`:complete?'¡Colección completa!':'Recibe una skin al azar de las que te faltan.'}</p>
+          <p class="small" role="status">${result?`Has desbloqueado ${result.name}${divine?'. Tu skin exclusiva sigue equipada.':' y ya la llevas puesta.'}`:complete?'¡Colección completa!':'Recibe una skin al azar de las que te faltan.'}</p>
           <button class="hot" data-a="buy-skin" ${complete||balance<PCArcade.COST?'disabled':''}>Desbloquear · ${PCArcade.COST} zanahorias</button>
         </div>
       </div>
@@ -1879,7 +1890,7 @@ function act(a){
     market.clearPreview();shopSlot=Number(a.slice(-1));collectionOpen=false;show('shop');
     ov.querySelector(`[data-a="${a}"]`).focus({preventScroll:true});return
   }
-  if(a==='divine'||a==='buy-skin'||a.startsWith('equip-')){void changeSkin(a);return}
+  if(a==='divine'||a==='umbra'||a==='buy-skin'||a.startsWith('equip-')){void changeSkin(a);return}
   if(a==='local'&&pickedWorld().mini){start(['team','pair'].includes(pickedWorld().mode)?'coop':'vs',1);return}
   if(a==='solo')start('solo',0);else if(a==='local')show('local');else if(a==='lcoop')start('coop',1);else if(a==='lvs')start('vs',1);
   else if(a==='online')show('online');else if(a==='arcade')show('arcade');else if(a==='back')show('menu');
@@ -1907,10 +1918,12 @@ async function changeSkin(action){
   let result;
   try{
     if(action==='buy-skin')result=await PCArcade.buy(slot);
-    else if(action==='divine'){
-      if(ranks.isCreator(slot))await ranks.setEclipse(slot,!ranks.wearing(slot));
+    else if(action==='divine'||action==='umbra'){
+      const skin=action==='umbra'?'umbra':'eclipse';
+      if(ranks.isCreator(slot))await ranks.setExclusive(slot,skin,ranks.wearing(slot)!==skin);
     }else{
-      if(ranks.wearing(slot))await ranks.setEclipse(slot,false);
+      const skin=ranks.wearing(slot);
+      if(skin)await ranks.setExclusive(slot,skin,false);
       await PCArcade.equip(slot,Number(action.slice(6)));
     }
   }catch{
@@ -2095,7 +2108,7 @@ function readBunny(b,pr,now){
   const previous=b.pr;
   b.pr=pr;
   PCOutfit.read(b,pr.b?.[11],G.gt);
-  b.eclipse=NET.nr.certified&&pr.eclipse===true;
+  b.creatorSkin=NET.nr.certified?readCreatorSkin(pr):'';
   const oldSkin=b.skin;
   if(WD.mini&&G.ph!=='lobby'){b.skin=PCArcade.skin(pr.b?.[6])?.id||0;return}
   applyB(b,pr.b,now);b.mode=b.rm;
@@ -2268,7 +2281,7 @@ function runFrame(t,paint=true){const raw=Math.max(0,(t-last)/1000);last=t;try{
       market.paint(now);
       draw();drawHud();
       if(ovState==='shop'&&!reducedMotion.matches){
-        paintEclipse(now);
+        paintExclusives(now);
         if(ov.querySelector('.lookbook[open]'))paintPreview(now)
       }
     }}
