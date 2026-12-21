@@ -1,6 +1,6 @@
 /* Propuesta: 50 skins para los 11 mundos que aún no tienen. No forma parte del juego.
    Sigue el sistema de public/js/arcade-world-skins.js: el conejo de siempre (16×17) con gorro, ropa y espalda en
-   filas de texto, un brillo suave y pocas partículas. El lienzo es de 28×28 para que ningún contorno se corte.
+   filas de texto, un brillo y efectos propios (efectos.js). El lienzo es de 28×28 para que ningún contorno se corte.
    Novedad: algunos píxeles se encienden por turnos (1–4) o parpadean (5–8), así que el propio dibujo está vivo.
    c tela, d pliegue, a acento, t remate, w blanco, k tinta, f pelo, s sombra del pelo. */
 window.PCNewSkins=(()=>{
@@ -298,47 +298,5 @@ function sprite2(d,pose,phase){
  return out;
 }
 
-/* ---------- brillo y partículas: pocas, pequeñas y a menos de 14 píxeles ---------- */
-const halos=new Map();
-function glow(g,x,y,r,color,a){
- if(!halos.has(color)){const c=canvas(32,32),q=c.getContext('2d'),l=q.createRadialGradient(16,16,0,16,16,16);l.addColorStop(0,color);l.addColorStop(.52,color+'90');l.addColorStop(1,color+'00');q.fillStyle=l;q.fillRect(0,0,32,32);halos.set(color,c)}
- const old=g.globalAlpha;g.globalAlpha=old*a;g.drawImage(halos.get(color),Math.round(x)-r,Math.round(y)-r,2*r,2*r);g.globalAlpha=old;
-}
-const frac=v=>v-Math.floor(v);
-/* Bucle de 4 s para poder grabarlo. (x,y) es el centro del cuerpo, 9 píxeles por encima de los pies. */
-function aura(g,d,x,y,time,front){
- const T=frac(time/4),dot=(c,a,b,w=1,h=1)=>{g.fillStyle=c;g.fillRect(Math.round(a),Math.round(b),w,h)};
- const star=(c,a,b,n=1)=>{dot(c,a-n,b,2*n+1);dot(c,a,b-n,1,2*n+1);dot(WHITE,a,b)};
- g.save();g.translate(x,y);
- if(!front)glow(g,0,-2,17,d.accent,.4+.12*Math.sin(TAU*T*2));
- const each=(n,speed,fn)=>{for(let i=0;i<n;i++){if((i%2===1)!==front)continue;const u=frac(T*speed+i*.381966);g.globalAlpha=Math.min(1,Math.sin(u*Math.PI)*1.5);fn(i,u,i%4<2?-1:1)}};
- switch(d.fx){
-  case 'floors':each(5,3,(i,u,s)=>{const X=s*(11+i%2*2),Y=9-20*u;dot(d.accent,X,Y);dot(d.accent,X-1,Y+1,3);if(i%3===0)dot(d.trim,X,Y+2,1,2)});break;
-  case 'embers':each(7,3,(i,u,s)=>dot(u<.45?WHITE:u<.7?d.trim:d.accent,s*(8+i%3*2)+2*Math.sin(u*7+i),8-20*u,u<.5?2:1,u<.5?2:1));break;
-  case 'erupt':for(let i=0;i<7;i++){if(!front)break;const u=frac(T*3+i*.143),s=(i-3)*.9;g.globalAlpha=Math.min(1,(1-u)*2);dot(u<.4?d.trim:d.accent,s*9*u,-15-9*u*(1-u)*2.6+13*u*u,u<.5?2:1,u<.5?2:1)}break;
-  case 'glint':each(6,2,(i,u)=>star(i%2?d.trim:d.accent,[-11,9,-6,12,3,-13][i],[-6,-11,-14,1,-15,4][i],u>.35&&u<.65?2:1));break;
-  case 'bubbles':each(6,2,(i,u,s)=>{const X=s*(9+i%3*2)+1.5*Math.sin(u*9+i),Y=8-22*u;if(i%3){dot(d.accent,X,Y-1,2);dot(d.accent,X-1,Y,1,2);dot(d.accent,X+2,Y,1,2);dot(d.accent,X,Y+2,2);dot(WHITE,X,Y)}else dot(WHITE,X,Y,2,2)});break;
-  case 'wisps':each(5,2,(i,u,s)=>{const X=s*(11+1.5*Math.sin(u*6+i)),Y=6-17*u;dot(d.accent,X-1,Y,3,2);dot(d.accent,X,Y-2,1,2);dot(WHITE,X,Y)});break;
-  case 'bats':each(3,1,(i,u)=>{const X=-14+28*u,Y=-9+i*4-4*Math.sin(u*9+i*2),k=Math.floor(time*8+i)%2;g.globalAlpha=Math.min(1,u*6,(1-u)*6);dot(d.fold,X,Y,2,2);dot(d.fold,X-2,Y-k,2);dot(d.fold,X+2,Y-k,2);dot(d.accent,X,Y)});break;
-  case 'spider':if(front){const Y=-13+7*(.5-.5*Math.cos(TAU*T));g.globalAlpha=1;dot(d.trim,12,-15,1,Y+15);dot(INK,11,Y,3,3);dot(d.accent,12,Y+1);dot(INK,10,Y+(Math.floor(time*6)%2));dot(INK,14,Y+1-(Math.floor(time*6)%2))}else each(4,1,(i,u,s)=>dot(d.accent,s*11+2*Math.sin(u*6),-12+20*u,2));break;
-  case 'sand':each(8,4,(i,u)=>dot(i%3?d.trim:d.accent,14-28*u,-9+i*2.5+2*Math.sin(u*5+i),i%2?3:2));break;
-  case 'spores':each(7,2,(i,u,s)=>{const c=['#ff7fb4','#8df07a','#7de4ff'][i%3];dot(c,s*(9+i%3*2)+2.5*Math.sin(u*8+i),8-20*u,i%2?2:1,i%2?2:1)});break;
-  case 'beat':{const k=1-frac(T*8);if(!front)for(const s of [-1,1])for(let i=0;i<3;i++){const h=1+Math.round((2+3*Math.abs(Math.sin(i*2+Math.floor(T*8)*1.7)))*k);g.globalAlpha=.9;dot(i%2?d.trim:d.accent,s*(11+i*2)-(s<0?1:0),8-h,1,h)}else{g.globalAlpha=k;const X=Math.floor(T*8)%2?12:-13;dot(d.trim,X,-8-3*(1-k),1,4);dot(d.trim,X-1,-5-3*(1-k),2);dot(d.trim,X+1,-8-3*(1-k))}break}
-  case 'speed':each(6,6,(i,u)=>dot(i%2?d.accent:d.trim,-7-9*u,-6+i*2.6,4));break;
-  case 'sprinkles':each(8,2,(i,u,s)=>{const c=['#ff7fae','#ffe06a','#7fe8d0','#8fd0ff','#ffffff'][i%5];if(i%2)dot(c,s*(8+i%4*1.6),-15+23*u,2,1);else dot(c,s*(8+i%4*1.6),-15+23*u,1,2)});break;
-  case 'time':{/* cae despacio, se para, rebobina y corre: el ritmo de la Torre */const u=T<.45?T*1.1:T<.7?.495-(T-.45)*1.4:.145+(T-.7)*2.85;for(let i=0;i<8;i++){if((i%2===1)!==front)continue;const a=TAU*(i/8+u),r=i%2?13:11.5;g.globalAlpha=.9;const X=r*Math.cos(a),Y=-2+r*.82*Math.sin(a);i%4?dot(d.accent,X,Y,i%2?2:1):star(d.trim,X,Y,1)}break}
-  case 'gravity':{/* todo cae hacia arriba y, a mitad, se da la vuelta */const v=.5-.5*Math.cos(TAU*T);for(let i=0;i<8;i++){if((i%2===1)!==front)continue;const s=i%4<2?-1:1,u=frac(v*1.6+i*.381966);g.globalAlpha=Math.min(1,Math.sin(u*Math.PI)*1.6);const X=s*(9+i%3*1.8),Y=8-21*u;if(i%3)dot(i%2?d.accent:d.trim,X,Y,2,2);else{dot(d.accent,X-1,Y,3);dot(d.accent,X,Y-1,1,3)}}break}
-  case 'breeze':each(4,2,(i,u)=>{const X=15-30*u,Y=-10+i*5;dot('#ffffff',X,Y,4);dot('#ffffff',X+1,Y-1,2)});if(front)each(4,1,(i,u,s)=>star(d.accent,s*11,-9+i*4,1));break;
-  case 'storm':each(6,5,(i,u,s)=>dot('#9fdcff',s*(8+i%3*2.4)-2*u,-10+18*u,1,2));if(front&&frac(T*2)<.09){g.globalAlpha=1;for(const [a,b] of [[12,-13],[11,-11],[13,-10],[12,-8]])dot(d.accent,a,b,2,2)}break;
- }
- g.restore();
-}
-/* Dibuja la skin completa con los pies en (x,y). k: 1 a tamaño de juego o 2 con las diagonales afinadas. */
-function draw(g,d,x,y,time,pose=0){
- const phase=Math.floor(time*8)%PHASES;
- aura(g,d,x,y-9,time,false);
- g.globalAlpha=1;g.drawImage(sprite2(d,pose,phase),x-14,y-25,28,28);
- aura(g,d,x,y-9,time,true);g.globalAlpha=1;
-}
-return {worlds,list,sprite,sprite2,aura,draw,hats,coats,backs};
+return {worlds,list,sprite,sprite2,hats,coats,backs,INK,WHITE,PHASES};
 })();
