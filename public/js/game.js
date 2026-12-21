@@ -1270,14 +1270,15 @@ function drawBody(b,divine,time,players){
     cx.fillStyle='#fff';cx.fillRect(bx-8,by-8,3,2);cx.fillRect(bx-9,by-6,1,2);cx.fillRect(bx+7,by+6,2,1);if(!G.net&&B[1].act)drawPlayerTag(b,bx,by-23-(img.height-17));return}
   const design=PCArcade.skin(b.skin);
   drawArcadeTrail(b,design);
-  if(design?.world)skinArt(design).aura(cx,design,snapPixel(b.x),snapPixel(b.y)-9,G.gt,false,reducedMotion.matches,b.f<0);
+  if(design?.world&&!design.tenIslands)skinArt(design).aura(cx,design,snapPixel(b.x),snapPixel(b.y)-9,G.gt,false,reducedMotion.matches,b.f<0);
   if(b.inv>0)cx.globalAlpha=reducedMotion.matches ? .78 : .8+.18*Math.cos(G.gt*16);
   const statue=b.emote==='statue'&&time-b.at<1.6;
   const gilded=b.look?.pure||statue;
-  if(design?.island&&!gilded)PCIslandSkins.body(cx,design,snapPixel(b.x),snapPixel(b.y),G.gt,fr,reducedMotion.matches,b.f<0);
+  if(design?.tenIslands&&!gilded)PCTenIslands.draw(cx,design,snapPixel(b.x),snapPixel(b.y),G.gt,fr,reducedMotion.matches,b.f<0);
+  else if(design?.island&&!gilded)PCIslandSkins.body(cx,design,snapPixel(b.x),snapPixel(b.y),G.gt,fr,reducedMotion.matches,b.f<0);
   else drawSprite(gilded?PCRelics.gild(img):img,x,y);
   cx.globalAlpha=1;
-  if(design?.world)skinArt(design).aura(cx,design,snapPixel(b.x),snapPixel(b.y)-9,G.gt,true,reducedMotion.matches,b.f<0);
+  if(design?.world&&!design.tenIslands)skinArt(design).aura(cx,design,snapPixel(b.x),snapPixel(b.y)-9,G.gt,true,reducedMotion.matches,b.f<0);
   if(!G.net&&B[1].act)drawPlayerTag(b,b.x,y-10)
 }
 // The labels never change. Rasterize the outlined glyphs and arrow just once per seat.
@@ -1497,7 +1498,8 @@ const tile=(action,title,sub,icon,{hot=false,id='',on=null,cls=''}={})=>`<button
   <span class="tile-ico" aria-hidden="true">${icon}</span><strong>${title}</strong>${sub?`<small>${sub}</small>`:''}</button>`;
 const keycaps=ks=>`<span class="keys" aria-hidden="true">${ks.map(k=>`<kbd>${k}</kbd>`).join('')}</span>`;
 let shopSlot=0,collectionOpen=false,shopBusy=false;
-const worldSkins=[...PCWorldSkins.list,...PCIslandSkins.list];
+const allWorldSkins=PCArcade.catalogue.filter(d=>d.world);
+let worldSkins=allWorldSkins;
 let previewIndex=0,lastExclusiveFrame=-1;
 function paintExclusives(time,force=false){
   if(!ranks.isCreator(shopSlot)||(!force&&time-lastExclusiveFrame<1/30))return;
@@ -1511,10 +1513,17 @@ function paintExclusives(time,force=false){
 function selectPreview(index){
   previewIndex=(index+worldSkins.length)%worldSkins.length;
   const design=worldSkins[previewIndex],profile=PCArcade.read()[shopSlot];
+  const fresh=worldSkins===PCTenIslands.list;
   $('#look-name').textContent=design.name;
+  $('#look-detail').textContent=design.description||'';
+  $('[data-a="look-new"]').setAttribute('aria-pressed',String(fresh));
+  $('[data-a="look-all"]').setAttribute('aria-pressed',String(!fresh));
   $('#look-position').textContent=(previewIndex+1)+' / '+worldSkins.length;
   $('#look-status').textContent=profile.equipped===design.id&&!ranks.wearing(shopSlot)?'En uso':profile.owned.includes(design.id)?'En tu colección':'Por desbloquear';
-  for(const button of ov.querySelectorAll('[data-look]'))button.setAttribute('aria-pressed',String(button.dataset.look===design.world));
+  for(const button of ov.querySelectorAll('[data-look]')){
+    button.hidden=fresh&&!worldSkins.some(d=>d.world===button.dataset.look);
+    button.setAttribute('aria-pressed',String(button.dataset.look===design.world));
+  }
   paintPreview(performance.now()/1000)
 }
 function paintPreview(time){
@@ -1526,6 +1535,12 @@ function paintPreview(time){
   g.setTransform(2,0,0,2,0,0);
   g.clearRect(0,0,92,42);
   g.imageSmoothingEnabled=false;
+  if(d.tenIslands){
+    arcadeSprite(d.id);
+    const frame=Math.floor(t*6)%2;
+    PCTenIslands.draw(g,d,46,30-frame,t,frame,still,false);
+    return
+  }
   if(d.island){PCIslandSkins.draw(g,d,x,y+9,t,Math.floor(t*12)%2,48,still);return}
   // A short running loop with the same particles and stars as the game.
   const phase=t*12;
@@ -1540,8 +1555,13 @@ function paintPreview(time){
 }
 function gallery(){
   return `<details class="lookbook">
-    <summary>Ver las ${worldSkins.length} skins de los mundos</summary>
-    <div class="look-worlds">${WORLDS.filter(w=>worldSkins.some(d=>d.world===w.id)).map(w=>`<button data-a="look-${w.id}" data-look="${w.id}">${w.name}</button>`).join('')}</div>
+    <summary>Ver las ${allWorldSkins.length} skins de los mundos</summary>
+    <div class="look-worlds look-series">
+      <button data-a="look-all">Todos los mundos</button>
+      <button data-a="look-new">Las diez islas · 50 nuevas</button>
+    </div>
+    <div class="look-worlds">${WORLDS.filter(w=>allWorldSkins.some(d=>d.world===w.id)).map(w=>`<button data-a="look-${w.id}" data-look="${w.id}">${w.name}</button>`).join('')}</div>
+    <div class="look-view">
     <div class="look-stage">
       <button data-a="look-prev" aria-label="Skin anterior">◀</button>
       <canvas id="look-scene" width="184" height="84" aria-hidden="true"></canvas>
@@ -1549,6 +1569,8 @@ function gallery(){
     </div>
     <div class="look-caption" aria-live="polite"><strong id="look-name"></strong>
       <span id="look-position"></span><span id="look-status"></span></div>
+    <div id="look-detail"></div>
+    </div>
   </details>`
 }
 ov.addEventListener('toggle',event=>{
@@ -1913,8 +1935,14 @@ function act(a){
     const w=worldOf(a.slice(host?7:6));pausedShelf=null;store.set('pc-world',w.id);setWorld(w);show(host?'host':'arcade');if(host)refreshLobby();ov.querySelector(`[data-a="${a}"]`)?.focus({preventScroll:true});return}
   if(a==='shop'){void openSkinShop();return}
   if(a.startsWith('look-')){
-    if(a==='look-prev'||a==='look-next')selectPreview(previewIndex+(a==='look-next'?1:-1));
-    else selectPreview(worldSkins.findIndex(d=>d.world===a.slice(5)));
+    if(a==='look-new'||a==='look-all'){
+      worldSkins=a==='look-new'?PCTenIslands.list:allWorldSkins;
+      selectPreview(0)
+    }else if(a==='look-prev'||a==='look-next')selectPreview(previewIndex+(a==='look-next'?1:-1));
+    else {
+      selectPreview(worldSkins.findIndex(d=>d.world===a.slice(5)));
+      $('.look-view').scrollIntoView({block:'nearest'});
+    }
     return
   }
   if(a==='shop-back'){if(!shopBusy)show('over');return}

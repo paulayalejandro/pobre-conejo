@@ -11,7 +11,7 @@ function make(balance){
     getItem:()=>saved,setItem:(key,value)=>{saved=value}
   }});
   ctx.window=ctx;
-  for(const name of ['arcade-world-skins','arcade-island-skins','arcade-wardrobe','shop/core','shop/effects','shop/pets','shop/home',
+  for(const name of ['arcade-world-skins','arcade-island-skins','arcade-ten-islands', 'arcade-wardrobe','shop/core','shop/effects','shop/pets','shop/home',
     'shop/titles','shop/levels','shop/emotes','shop/profile','shop/mods','shop/relics']){
     vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/js/'+name+'.js'),'utf8'),ctx);
   }
@@ -21,16 +21,16 @@ function make(balance){
   return {shop,wallet,owned};
 }
 
-test('las 172 skins evolucionan de forma independiente, sin compras duplicadas',async()=>{
-  const {shop,wallet,owned}=make(946000);
-  assert.equal(owned.length,172);
+test('las 222 skins evolucionan de forma independiente, sin compras duplicadas',async()=>{
+  const {shop,wallet,owned}=make(222*5500);
+  assert.equal(owned.length,222);
   for(const id of owned){
     for(let i=1;i<5;i++)assert.ok(await shop.transact(0,'level',id));
     assert.equal(await shop.transact(0,'level',id),false);
   }
   const [a,b]=wallet.read();
   assert.equal(a.balance,0);
-  assert.equal(Object.keys(a.extras.levels).length,172);
+  assert.equal(Object.keys(a.extras.levels).length,222);
   assert.equal(b.balance,25);
   assert.equal(b.extras,undefined);
 });

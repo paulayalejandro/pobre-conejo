@@ -16,7 +16,7 @@ const url = `http://127.0.0.1:${server.address().port}/?debug=1`;
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 const errors = [];
 const names = ['Luna', 'Bosque', 'Sol', 'Nieve', 'Río'];
-const skins = [106, 115, 138, 139];
+const skins = [201, 206, 243, 250];
 const click = (p, action) => p.click(`[data-a="${action}"]`);
 const join = async (p, code) => { await p.fill('#code', code); await click(p, 'join'); };
 const phase = (players, ph) => Promise.all(players.map(p => p.waitForFunction(ph => __PC.G.ph === ph, ph)));

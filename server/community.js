@@ -50,7 +50,7 @@ module.exports=function community({db,user,limit,fail,now,userKey}){
       return {published:false};
     }
     if(typeof data.look!=='string'||!/^[a-z0-9.]{0,400}$/.test(data.look)||
-      !Number.isInteger(data.skin)||data.skin<0||data.skin>200)fail(400,'Tarjeta incorrecta.');
+      !Number.isInteger(data.skin)||data.skin<0||data.skin>250)fail(400,'Tarjeta incorrecta.');
     await db.set('home-'+userKey(name),{name,look:data.look,skin:data.skin});
     return {published:true};
   };

@@ -15,7 +15,7 @@ const css = await readFile(pub('styles.css'), 'utf8');
 const favicon = await readFile(pub('favicon.svg'), 'utf8');
 html = html.replace('<link rel="stylesheet" href="styles.css">', () => `<style>\n${css}</style>`);
 html = html.replace('href="favicon.svg"', () => `href="data:image/svg+xml,${encodeURIComponent(favicon)}"`);
-for (const name of ['aliases.js', 'net.js', 'music.js', 'worlds.js', 'levels.js', 'story-room.js', 'story-map.js', 'story-art.js', 'story.js', 'arcade-world-skins.js', 'arcade-island-skins.js', 'arcade-island-effects.js', 'arcade-wardrobe.js', 'tower.js', 'arcade-islands.js', 'arcade-party.js', 'ranks.js', 'eclipse.js', 'umbra.js', 'shop/core.js', 'shop/effects.js', 'shop/pets.js', 'shop/home.js', 'shop/titles.js', 'shop/levels.js', 'shop/emotes.js', 'shop/profile.js', 'shop/mods.js', 'shop/relics.js', 'shop/tree.js', 'shop/grove.js', 'shop/market.js', 'shop/play.js', 'game.js']) {
+for (const name of ['aliases.js', 'net.js', 'music.js', 'worlds.js', 'levels.js', 'story-room.js', 'story-map.js', 'story-art.js', 'story.js', 'arcade-world-skins.js', 'arcade-island-skins.js', 'arcade-island-effects.js', 'arcade-ten-islands.js', 'arcade-wardrobe.js', 'tower.js', 'arcade-islands.js', 'arcade-party.js', 'ranks.js', 'eclipse.js', 'umbra.js', 'shop/core.js', 'shop/effects.js', 'shop/pets.js', 'shop/home.js', 'shop/titles.js', 'shop/levels.js', 'shop/emotes.js', 'shop/profile.js', 'shop/mods.js', 'shop/relics.js', 'shop/tree.js', 'shop/grove.js', 'shop/market.js', 'shop/play.js', 'game.js']) {
   const js = await readFile(pub('js/' + name), 'utf8');
   html = html.replace(`<script src="js/${name}"></script>`, () => `<script>\n${scriptSafe(js)}</script>`);
 }

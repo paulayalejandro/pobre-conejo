@@ -228,9 +228,10 @@ test('árbol y tarjetas públicas requieren la cuenta correcta y deduplican rein
   const other={name:'Nogal',amount:250,id:'2'.repeat(32)};
   await Promise.all([a.api('tree',req,c),a.api('tree',req,c),a.api('tree',other,d)]);
   assert.equal((await a.api('tree')).total,750);
-  const home={name:'Almendra',skin:1,look:'3.2.chick.legend.tank'};
+  const home={name:'Almendra',skin:250,look:'3.2.chick.legend.tank'};
   await a.api('home',home,d,403);
   await a.api('home',{...home,look:'<img>'},c,400);
+  await a.api('home',{...home,skin:251},c,400);
   await a.api('home',home,c);
   assert.deepEqual(await a.api('home?name=Almendra'),home);
   const {ticket}=await a.api('start',{mode:'solo',world:'bosque'},c);
