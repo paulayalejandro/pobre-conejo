@@ -1191,6 +1191,8 @@ function prewarm(w){
 function drawWorldFx(){const vt=reducedMotion.matches?0:performance.now()/1000;
   if(!WD.island)for(const p of PL)if(p.cv){const d=p.cv>0?1:-1,off=((vt*p.cv)%6+6)%6;for(let x=p.x+5+off;x<p.x+p.w-6;x+=6){const ix=Math.round(x);box('#ffd23f',ix,p.y+1,1,1);box('#ffd23f',ix+d,p.y+2,1,1);box('#ffd23f',ix,p.y+3,1,1)}}
   if(WD.id==='nieve')for(let i=0;i<40;i++){const x=((i*71+vt*(10+i%5*4))%330)-5,y=((i*37+vt*(16+i%4*5))%175);box(i%6?'#ffffff':'#e3f2ff',Math.round(x),Math.round(y),i%7?1:2,i%7?1:2)}}
+// Skins of the original four worlds and of the later ones share this interface.
+const skinArt=d=>d.island?PCIslandSkins:PCWorldSkins;
 const arcadeSprites=new Map(),arcadePreviews=new Map();
 function arcadeSprite(id){
   const design=PCArcade.skin(id);
@@ -1198,7 +1200,7 @@ function arcadeSprite(id){
   if(!arcadeSprites.has(id)){
     const base=bunnySet(design.fur,design.shade,design.accent,design.trim);
     const r=base.r.map((frame,i)=>PCArcade.dress(frame,design,i));
-    arcadeSprites.set(id,{r,l:r.map(flip)});
+    arcadeSprites.set(id,{r,l:r.map(flip),design});
   }
   return arcadeSprites.get(id);
 }
@@ -1210,17 +1212,17 @@ function arcadePreview(id,slot){
 function drawArcadeTrail(b,design){
   if(!design?.trail||reducedMotion.matches)return;
   const x=b.x,y=b.y-6;
-  const duration=design.world ? (design.tail==='comet' ? .72 : .5) : .25;
+  const duration=design.island ? .42 : design.world ? (design.tail==='comet' ? .72 : .5) : .25;
   const samples=b.trail??=[];
   const last=samples.at(-1);
   if(last&&(G.gt<last.t||Math.hypot(x-last.x,y-last.y)>45))samples.length=0;
-  if(!samples.length||G.gt-samples.at(-1).t>=.045)samples.push({x,y,t:G.gt,index:(last?.index??0)+1});
+  if(!samples.length||G.gt-samples.at(-1).t>=(design.island?.024:.045))samples.push({x,y,t:G.gt,index:(last?.index??0)+1});
   while(samples.length>1&&(samples.length>16||G.gt-samples[0].t>duration))samples.shift();
   for(const point of samples){
     const age=G.gt-point.t;
     if(age<.04||Math.hypot(x-point.x,y-point.y)<5)continue;
     if(design.world){
-      PCWorldSkins.trailPoint(cx,design,point.x,point.y,age/duration,point.index);
+      skinArt(design).trailPoint(cx,design,point.x,point.y-(design.island?3:0),age/duration,point.index);
       continue
     }
     cx.globalAlpha=(1-age/.26)*.85;
@@ -1268,11 +1270,14 @@ function drawBody(b,divine,time,players){
     cx.fillStyle='#fff';cx.fillRect(bx-8,by-8,3,2);cx.fillRect(bx-9,by-6,1,2);cx.fillRect(bx+7,by+6,2,1);if(!G.net&&B[1].act)drawPlayerTag(b,bx,by-23-(img.height-17));return}
   const design=PCArcade.skin(b.skin);
   drawArcadeTrail(b,design);
-  if(design?.world)PCWorldSkins.aura(cx,design,snapPixel(b.x),snapPixel(b.y)-9,G.gt,false,reducedMotion.matches);
+  if(design?.world)skinArt(design).aura(cx,design,snapPixel(b.x),snapPixel(b.y)-9,G.gt,false,reducedMotion.matches,b.f<0);
   if(b.inv>0)cx.globalAlpha=reducedMotion.matches ? .78 : .8+.18*Math.cos(G.gt*16);
   const statue=b.emote==='statue'&&time-b.at<1.6;
-  drawSprite(b.look?.pure||statue?PCRelics.gild(img):img,x,y);cx.globalAlpha=1;
-  if(design?.world)PCWorldSkins.aura(cx,design,snapPixel(b.x),snapPixel(b.y)-9,G.gt,true,reducedMotion.matches);
+  const gilded=b.look?.pure||statue;
+  if(design?.island&&!gilded)PCIslandSkins.body(cx,design,snapPixel(b.x),snapPixel(b.y),G.gt,fr,reducedMotion.matches,b.f<0);
+  else drawSprite(gilded?PCRelics.gild(img):img,x,y);
+  cx.globalAlpha=1;
+  if(design?.world)skinArt(design).aura(cx,design,snapPixel(b.x),snapPixel(b.y)-9,G.gt,true,reducedMotion.matches,b.f<0);
   if(!G.net&&B[1].act)drawPlayerTag(b,b.x,y-10)
 }
 // The labels never change. Rasterize the outlined glyphs and arrow just once per seat.
@@ -1492,7 +1497,7 @@ const tile=(action,title,sub,icon,{hot=false,id='',on=null,cls=''}={})=>`<button
   <span class="tile-ico" aria-hidden="true">${icon}</span><strong>${title}</strong>${sub?`<small>${sub}</small>`:''}</button>`;
 const keycaps=ks=>`<span class="keys" aria-hidden="true">${ks.map(k=>`<kbd>${k}</kbd>`).join('')}</span>`;
 let shopSlot=0,collectionOpen=false,shopBusy=false;
-const worldSkins=PCWorldSkins.list;
+const worldSkins=[...PCWorldSkins.list,...PCIslandSkins.list];
 let previewIndex=0,lastExclusiveFrame=-1;
 function paintExclusives(time,force=false){
   if(!ranks.isCreator(shopSlot)||(!force&&time-lastExclusiveFrame<1/30))return;
@@ -1517,8 +1522,11 @@ function paintPreview(time){
   if(!scene)return;
   const d=worldSkins[previewIndex],still=reducedMotion.matches,t=still?0:time;
   const g=scene.getContext('2d'),x=62,y=21;
-  g.clearRect(0,0,scene.width,scene.height);
+  // Twice the logical size, like the game, for the half-pixel diagonals.
+  g.setTransform(2,0,0,2,0,0);
+  g.clearRect(0,0,92,42);
   g.imageSmoothingEnabled=false;
+  if(d.island){PCIslandSkins.draw(g,d,x,y+9,t,Math.floor(t*12)%2,48,still);return}
   // A short running loop with the same particles and stars as the game.
   const phase=t*12;
   for(let i=11;i>0;i--){
@@ -1532,11 +1540,11 @@ function paintPreview(time){
 }
 function gallery(){
   return `<details class="lookbook">
-    <summary>Ver las ${worldSkins.length} nuevas skins</summary>
+    <summary>Ver las ${worldSkins.length} skins de los mundos</summary>
     <div class="look-worlds">${WORLDS.filter(w=>worldSkins.some(d=>d.world===w.id)).map(w=>`<button data-a="look-${w.id}" data-look="${w.id}">${w.name}</button>`).join('')}</div>
     <div class="look-stage">
       <button data-a="look-prev" aria-label="Skin anterior">◀</button>
-      <canvas id="look-scene" width="92" height="42" aria-hidden="true"></canvas>
+      <canvas id="look-scene" width="184" height="84" aria-hidden="true"></canvas>
       <button data-a="look-next" aria-label="Skin siguiente">▶</button>
     </div>
     <div class="look-caption" aria-live="polite"><strong id="look-name"></strong>
@@ -1982,6 +1990,7 @@ function freshGame(nr,code,role){
   for(const set of BS)warmBunny(set)
 }
 function warmBunny(set){
+  if(set.design?.island)PCIslandSkins.warm(set.design);
   for(const img of set.r)enlargeSprite(img);
   for(const img of set.l)enlargeSprite(img)
 }

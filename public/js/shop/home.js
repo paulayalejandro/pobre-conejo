@@ -42,7 +42,7 @@ const PCHome=(()=>{
     if(l.garden||room)for(let i=0;i<7;i++)pixels(g,144+i*6,63,['g.g','.g.','ooo','.o.'],{g:'#9bea55',o:'#ff8d38'});
     if(l.throne){block(85,39,22,26,'#ffb532');block(87,41,18,22,'#b33353');block(83,57,26,6,'#ffce67')}
     if(l.pure&&!room)g.drawImage(PCRelics.gild(hero),19,11,14,16);
-    if(hero)g.drawImage(hero,87,46,19,20);
+    if(hero){const w=Math.round(hero.width*19/24),h=Math.round(hero.height*20/24);g.drawImage(hero,97-Math.ceil(w/2),66-h,w,h)}
     PCPets.draw(g,l,t,112+Math.cos(t)*16,66);
   }
   return PCShop.add('home','Madriguera',{

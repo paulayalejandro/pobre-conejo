@@ -1,81 +1,80 @@
-/* Propuesta: 50 skins para los 11 mundos que aún no tienen. No forma parte del juego.
-   Sigue el sistema de public/js/arcade-world-skins.js: el conejo de siempre (16×17) con gorro, ropa y espalda en
-   filas de texto, un brillo y efectos propios (efectos.js). El lienzo es de 28×28 para que ningún contorno se corte.
-   Novedad: algunos píxeles se encienden por turnos (1–4) o parpadean (5–8), así que el propio dibujo está vivo.
+/* 50 skins para El Ascensor y las diez islas (IDs 151–200, permanentes). Sigue el sistema de arcade-world-skins.js:
+   el conejo de siempre con gorro, ropa y espalda en filas de texto. Los efectos están en arcade-island-effects.js.
+   El lienzo es de 28×26, con los pies en el borde inferior. Algunos píxeles se encienden por turnos (1–4) o parpadean (5–8).
    c tela, d pliegue, a acento, t remate, w blanco, k tinta, f pelo, s sombra del pelo. */
-window.PCNewSkins=(()=>{
+window.PCIslandSkins=(()=>{
 const INK='#1b1530',WHITE='#fffef2',TAU=Math.PI*2;
 const worlds=[
  ['ascensor','El Ascensor'],['volcan','El Volcán'],['abismo','El Abismo'],['mansion','Mansión Encantada'],['desierto','El Desierto'],
  ['setas','Bosque de Setas'],['neon','Ciudad Neón'],['azucar','Reino de Azúcar'],['tiempo','Torre del Tiempo'],['vacio','El Vacío'],['cielo','El Cielo']];
-/* nombre, pelo sombra tela pliegue acento remate, gorro, ropa, espalda, partículas, idea, extras */
+/* nombre, colores (pelo sombra tela pliegue acento remate), gorro, ropa, espalda, idea, extras */
 const rows={
 ascensor:[
- ['Botones del Gran Hotel','fff1dd d9a98c d8303f 7d1a3a ffe08a ffc02e','bellhop','uniform','case','floors','Gorro rojo, botones dorados y maleta. Pulsa por ti la planta 100.'],
- ['Barón Topito','8b7a8f 54465f 3d4a78 252a50 ffd35a d3dcea','drill','harness','gear','floors','Un topo elegante con el taladro girando sobre la cabeza.'],
- ['Escaladora de plantas','ffd9b0 c98a5e 22a884 12604f fff27a ff8a3a','climber','harness','rope','floors','Casco con linterna, arnés y una cuerda para no mirar abajo.'],
- ['Planta 10','cfd8e8 8390ad 3c4766 232a44 ff7a3a 9fb0cc','panel','plates','cable','floors','Lleva puesto el indicador del ascensor, con la flecha siempre hacia arriba.']],
+ ['Botones del Gran Hotel','fff1dd d9a98c d8303f 7d1a3a ffe08a ffc02e','bellhop','uniform','case','Gorro rojo, botones dorados y maleta. Pulsa por ti la planta 100.'],
+ ['Barón Topito','8b7a8f 54465f 3d4a78 252a50 ffd35a d3dcea','drill','harness','gear','Un topo elegante con el taladro girando sobre la cabeza.'],
+ ['Escaladora de plantas','ffd9b0 c98a5e 22a884 12604f fff27a ff8a3a','climber','harness','rope','Casco con linterna, arnés y una cuerda para no mirar abajo.'],
+ ['Planta 10','cfd8e8 8390ad 3c4766 232a44 ff7a3a 9fb0cc','panel','plates','cable','Lleva puesto el indicador del ascensor, con la flecha siempre hacia arriba.']],
 volcan:[
- ['Corazón de magma','4a2b3c 2a1626 5b3444 2f1a2b ff8a24 ffd45a','magma','rock','spikes','embers','Roca oscura con grietas por las que late la lava.',{skin:'cracks'}],
- ['Volcancito','f7b98c b9694f 7a3b46 4b2234 ff7a1e ffce4a','volcano','scales','spikes','erupt','Un volcán en miniatura que entra en erupción cada poco.'],
- ['Salamandra de ascuas','ff9a4a c94f2f e2452f 8c1f33 ffe25a ffb52e','gills','scales','flametail','embers','Branquias de fuego y cola encendida. Nada en la marea de lava.',{ears:1,skin:'spots'}],
- ['Vidrio de obsidiana','6b5a8c 3a2d5c 3b2b5e 1d1538 ff6a4a c9a8ff','obsidian','facets','shards','glint','Cristal negro tallado por el volcán, con brillos violetas.'],
- ['Fénix del cráter','ffe3a0 f09a45 e8413a 941f3f fff07a ff9a2e','phoenix','feathers','firewing','embers','Cresta de plumas y alas que renacen con cada erupción.']],
+ ['Corazón de magma','4a2b3c 2a1626 5b3444 2f1a2b ff8a24 ffd45a','magma','rock','spikes','Roca oscura con grietas por las que late la lava.',{skin:'cracks'}],
+ ['Volcancito','f7b98c b9694f 7a3b46 4b2234 ff7a1e ffce4a','volcano','scales','spikes','Un volcán en miniatura que entra en erupción cada poco.'],
+ ['Salamandra de ascuas','ff9a4a c94f2f e2452f 8c1f33 ffe25a ffb52e','gills','scales','flametail','Branquias de fuego y cola encendida. Nada en la marea de lava.',{ears:1,skin:'spots'}],
+ ['Vidrio de obsidiana','6b5a8c 3a2d5c 3b2b5e 1d1538 ff6a4a c9a8ff','obsidian','facets','shards','Cristal negro tallado por el volcán, con brillos violetas.'],
+ ['Fénix del cráter','ffe3a0 f09a45 e8413a 941f3f fff07a ff9a2e','phoenix','feathers','firewing','Cresta de plumas y alas que renacen con cada erupción.']],
 abismo:[
- ['Medusa de luna','d5e4ff 8f9ee0 8a8cf0 4e4bb0 8ffcff ffb3f0','jelly','frill','tendrils','bubbles','Una campana luminosa y flecos que se mecen con la corriente.'],
- ['Farolillo abisal','35618c 1d3a63 1f4672 122a4c fff28a 4fd0c8','angler','scales','fin','bubbles','El pez linterna más simpático de la fosa. Su luz le guía.',{ears:1}],
- ['Coral de medianoche','ffd9d6 d98a9c d94a7e 7d2458 ff9ac0 ffd9a0','coral','shells','anemone','bubbles','Ramas de coral vivo y conchas de nácar.',{ears:1}],
- ['Nautilo de nácar','fff0e0 d3a58f f2a27a a0503f ff6f8f fff3d8','nautilus','frill','fin','bubbles','Una concha en espiral a rayas, como en las playas profundas.'],
- ['Escafandra de latón','ffe9cf c99f7f d99a3a 7d4c2c 7fe6f2 ffd77a','diver','harness','tank','bubbles','Buzo clásico con ventanilla de cristal y quince segundos de aire.']],
+ ['Medusa de luna','d5e4ff 8f9ee0 8a8cf0 4e4bb0 8ffcff ffb3f0','jelly','frill','tendrils','Una campana luminosa y flecos que se mecen con la corriente.'],
+ ['Farolillo abisal','35618c 1d3a63 1f4672 122a4c fff28a 4fd0c8','angler','scales','fin','El pez linterna más simpático de la fosa. Su luz le guía.',{ears:1}],
+ ['Coral de medianoche','ffd9d6 d98a9c d94a7e 7d2458 ff9ac0 ffd9a0','coral','shells','anemone','Ramas de coral vivo y conchas de nácar.',{ears:1}],
+ ['Nautilo de nácar','fff0e0 d3a58f f2a27a a0503f ff6f8f fff3d8','nautilus','frill','fin','Una concha en espiral a rayas, como en las playas profundas.'],
+ ['Escafandra de latón','ffe9cf c99f7f d99a3a 7d4c2c 7fe6f2 ffd77a','diver','harness','tank','Buzo clásico con ventanilla de cristal y quince segundos de aire.']],
 mansion:[
- ['Fantasma de salón','eeeaff aba3e0 4a3f7a 2a2350 b59aff ff8fc0','ghosthat','sheet','wisp','wisps','Una sábana con modales. Aparece, saluda y se desvanece.',{ears:1}],
- ['Candelabro encantado','d9c2a0 94765f 6a4a86 3a2656 ffd46a e0a63c','candles','velvet','cape','wisps','Tres velas que siguen encendidas durante el apagón.'],
- ['Vampirín','e6dcf2 9d8fc0 3a2348 201330 e02f55 b81f45','hairdo','collar','cape','bats','Cuello alto, capa de forro rojo y dos colmillitos.',{ears:1,mark:'vamp'}],
- ['Armadura hueca','8f9cc0 5b6690 8c9ac0 4a5480 ffd46a d3dcf0','knight','plates','hatchet','wisps','Nadie la lleva puesta, pero dos ojos brillan tras la visera.',{visor:1}],
- ['Dama de las telarañas','cdbce8 8a74b5 43305f 261a40 ff5f8f a993d6','veil','lace','web','spider','Sombrero de ala ancha, rosa carmesí y una araña de compañía.',{ears:1}]],
+ ['Fantasma de salón','eeeaff aba3e0 4a3f7a 2a2350 b59aff ff8fc0','ghosthat','sheet','wisp','Una sábana con modales. Aparece, saluda y se desvanece.',{ears:1}],
+ ['Candelabro encantado','d9c2a0 94765f 6a4a86 3a2656 ffd46a e0a63c','candles','velvet','cape','Tres velas que siguen encendidas durante el apagón.'],
+ ['Vampirín','e6dcf2 9d8fc0 3a2348 201330 e02f55 b81f45','hairdo','collar','cape','Cuello alto, capa de forro rojo y dos colmillitos.',{ears:1,mark:'vamp'}],
+ ['Armadura hueca','8f9cc0 5b6690 8c9ac0 4a5480 ffd46a d3dcf0','knight','plates','hatchet','Nadie la lleva puesta, pero dos ojos brillan tras la visera.',{visor:1}],
+ ['Dama de las telarañas','cdbce8 8a74b5 43305f 261a40 ff5f8f a993d6','veil','lace','web','Sombrero de ala ancha, rosa carmesí y una araña de compañía.',{ears:1}]],
 desierto:[
- ['Cactus en flor','8fce6a 4f9150 5fae58 2f6b45 ff6fa8 fff0a0','flower','spines','arm','sand','Pincha un poco, pero ha florecido para la ocasión.',{ears:1,skin:'spines'}],
- ['Faraón de las dunas','f0b878 b5744a 2f6fc4 1c3f82 ffd04a 5fe0d0','nemes','pectoral','ankh','sand','Tocado a rayas, cobra dorada y pectoral de lapislázuli.',{ears:1}],
- ['Nómada de la tormenta','ffe2bd d09a72 e8694a 94364a ffd873 fff1d0','turban','wrap','sandscarf','sand','El turbante y el pañuelo ondean cuando sopla la arena.',{ears:1}],
- ['Escorpión de ámbar','ffb95e c46a34 b8442f 6e2434 ffe26a ff8a3a','plated','scales','sting','glint','Caparazón de ámbar y un aguijón enroscado que brilla.',{ears:1}],
- ['Fénec del oasis','fff0d0 e0b080 23a6a0 126068 ffb08f ffd04a','fennec','pectoral','fluffy','sand','Orejas enormes para oír el agua y una diadema de turquesas.']],
+ ['Cactus en flor','8fce6a 4f9150 5fae58 2f6b45 ff6fa8 fff0a0','flower','spines','arm','Pincha un poco, pero ha florecido para la ocasión.',{ears:1,skin:'spines'}],
+ ['Faraón de las dunas','f0b878 b5744a 2f6fc4 1c3f82 ffd04a 5fe0d0','nemes','pectoral','ankh','Tocado a rayas, cobra dorada y pectoral de lapislázuli.',{ears:1}],
+ ['Nómada de la tormenta','ffe2bd d09a72 e8694a 94364a ffd873 fff1d0','turban','wrap','sandscarf','El turbante y el pañuelo ondean cuando sopla la arena.',{ears:1}],
+ ['Escorpión de ámbar','ffb95e c46a34 b8442f 6e2434 ffe26a ff8a3a','plated','scales','sting','Caparazón de ámbar y un aguijón enroscado que brilla.',{ears:1}],
+ ['Fénec del oasis','fff0d0 e0b080 23a6a0 126068 ffb08f ffd04a','fennec','pectoral','fluffy','Orejas enormes para oír el agua y una diadema de turquesas.']],
 setas:[
- ['Seta trampolín','ffeee6 dba3b8 ff5f9e a02a6a fff0b0 fff4f0','bouncecap','puffs','sprout','spores','La seta rosa que te lanza por los aires, hecha sombrero.'],
- ['Micelio azul','a8d8e8 5f8cb5 3d7fd0 20457f 7dfcff e8f6ff','mycena','moss','sprout','spores','Campanillas que se encienden de una en una en la penumbra.'],
- ['Oruga de rocío','c8f08a 7fb85a 5cc05a 2c7a4c ffe25a ff8fb8','larva','segments','larvatail','spores','Verde como la seta que acelera, con antenas y mofletes.'],
- ['Duende de las esporas','ffe0c0 c9906f 2f9c8c 17555c ff6f9e ffe08a','gnome','moss','basket','spores','Gorro de punta torcida y una cesta llena de setas.']],
+ ['Seta trampolín','ffeee6 dba3b8 ff5f9e a02a6a fff0b0 fff4f0','bouncecap','puffs','sprout','La seta rosa que te lanza por los aires, hecha sombrero.'],
+ ['Micelio azul','a8d8e8 5f8cb5 3d7fd0 20457f 7dfcff e8f6ff','mycena','moss','sprout','Campanillas que se encienden de una en una en la penumbra.'],
+ ['Oruga de rocío','c8f08a 7fb85a 5cc05a 2c7a4c ffe25a ff8fb8','larva','segments','larvatail','Verde como la seta que acelera, con antenas y mofletes.'],
+ ['Duende de las esporas','ffe0c0 c9906f 2f9c8c 17555c ff6f9e ffe08a','gnome','moss','basket','Gorro de punta torcida y una cesta llena de setas.']],
 neon:[
- ['Disyóquey Pulso','6a72c8 3f4590 2f3478 1a1d48 2ff6ff ff4fd0','phones','led','speaker','beat','Auriculares y gafas de ledes que marcan el compás.',{ears:1,mark:'leds'}],
- ['Zorro holográfico','2c2a5e 191840 3a2f7e 1d1846 ff4fd8 3ff8ff','neonfox','circuit','neontail','beat','Contornos de tubo de neón que se encienden al ritmo.'],
- ['Motorista nocturno','464c78 282c52 e0326f 801c4f 2ff6ff ffd23f','biker','jacket','exhaust','speed','Casco con visera de luz y chupa para cruzar los puentes.',{ears:1,visor:1}],
- ['Invasor de ocho bits','c8f7ff 6fb0d8 5a3fd0 2f2080 7dff6a ff5fc0','invader','led','joystick','beat','Un marcianito de recreativa vive en su gorra.']],
+ ['Disyóquey Pulso','6a72c8 3f4590 2f3478 1a1d48 2ff6ff ff4fd0','phones','led','speaker','Auriculares y gafas de ledes que marcan el compás.',{ears:1,mark:'leds'}],
+ ['Zorro holográfico','2c2a5e 191840 3a2f7e 1d1846 ff4fd8 3ff8ff','neonfox','circuit','neontail','Contornos de tubo de neón que se encienden al ritmo.'],
+ ['Motorista nocturno','464c78 282c52 e0326f 801c4f 2ff6ff ffd23f','biker','jacket','exhaust','Casco con visera de luz y chupa para cruzar los puentes.',{ears:1,visor:1}],
+ ['Invasor de ocho bits','c8f7ff 6fb0d8 5a3fd0 2f2080 7dff6a ff5fc0','invader','led','joystick','Un marcianito de recreativa vive en su gorra.']],
 azucar:[
- ['Piruleta de feria','fff3ef e8b0c0 ff7fae b8487f 5fe8c8 fff0b8','candybow','stripes','lolly','sprinkles','Una piruleta en espiral a la espalda y un lazo de caramelo.',{ears:1}],
- ['Nube de algodón','fff6fb e2b8dc ff9fcf c060a4 8fdcff fff2a8','cotton','puffs','cone','sprinkles','Peinado de algodón de azúcar, mitad rosa y mitad celeste.'],
- ['Magdalena real','ffe6c8 d79c74 ff9ec4 b3527f f0314f fff0c8','cupcake','apron','frosting','sprinkles','Crema batida, guinda y falda de papel rizado.'],
- ['Osito de gominola','ff6f7c c62f56 ff6f7c c62f56 ffc0b8 ffe27a','gummy','gel','gumball','sprinkles','Blandito y translúcido. Rebota como la gelatina.',{skin:'shine'}],
- ['Cucurucho derretido','fff4e2 dcb08c 8fe6cf 3f9c93 ff7fae e8a85c','icecream','waffle','frosting','sprinkles','Se le ha caído el helado encima y le queda de maravilla.']],
+ ['Piruleta de feria','fff3ef e8b0c0 ff7fae b8487f 5fe8c8 fff0b8','candybow','stripes','lolly','Una piruleta en espiral a la espalda y un lazo de caramelo.',{ears:1}],
+ ['Nube de algodón','fff6fb e2b8dc ff9fcf c060a4 8fdcff fff2a8','cotton','puffs','cone','Peinado de algodón de azúcar, mitad rosa y mitad celeste.'],
+ ['Magdalena real','ffe6c8 d79c74 ff9ec4 b3527f f0314f fff0c8','cupcake','apron','frosting','Crema batida, guinda y falda de papel rizado.'],
+ ['Osito de gominola','ff6f7c c62f56 ff6f7c c62f56 ffc0b8 ffe27a','gummy','gel','gumball','Blandito y translúcido. Rebota como la gelatina.',{skin:'shine'}],
+ ['Cucurucho derretido','fff4e2 dcb08c 8fe6cf 3f9c93 ff7fae e8a85c','icecream','waffle','frosting','Se le ha caído el helado encima y le queda de maravilla.']],
 tiempo:[
- ['Cuco de medianoche','f3cfa0 b07c57 8c5238 512c30 ffd95e 3f8f6a','cuckoo','waistcoat','weights','time','Una casita de madera de la que el cuco sale a cantar la hora.'],
- ['Guardián de la arena','e9d7ff 9f8bc8 3d4390 232659 ffd35a e0b050','cowl','robe','hourglass','time','La arena de su reloj cae, se detiene y vuelve a subir.',{ears:1}],
- ['Cronomante','c8d4ff 7584c4 2f3a86 1a2056 ffe07a f5c04a','circlet','robe','plume','time','Un reloj de luz gira despacio detrás de sus orejas.',{ears:1,behind:'dial'}],
- ['Conde Péndulo','fff0da c49e88 4a4468 282440 ffcf52 e0a43a','gearhat','waistcoat','pendulum','time','Chistera con engranaje, monóculo y un péndulo por cola.',{ears:1,mark:'monocle'}]],
+ ['Cuco de medianoche','f3cfa0 b07c57 8c5238 512c30 ffd95e 3f8f6a','cuckoo','waistcoat','weights','Una casita de madera de la que el cuco sale a cantar la hora.'],
+ ['Guardián de la arena','e9d7ff 9f8bc8 3d4390 232659 ffd35a e0b050','cowl','robe','hourglass','La arena de su reloj cae, se detiene y vuelve a subir.',{ears:1}],
+ ['Cronomante','c8d4ff 7584c4 2f3a86 1a2056 ffe07a f5c04a','circlet','robe','plume','Un reloj de luz gira despacio detrás de sus orejas.',{ears:1,behind:'dial'}],
+ ['Conde Péndulo','fff0da c49e88 4a4468 282440 ffcf52 e0a43a','gearhat','waistcoat','pendulum','Chistera con engranaje, monóculo y un péndulo por cola.',{ears:1,mark:'monocle'}]],
 vacio:[
- ['Antimateria','2a2348 151030 d9ccff 8f7fd0 b48cff f4efff','shards','split','cube','gravity','Mitad luz y mitad sombra, con una corona que levita.',{ears:1,skin:'split'}],
- ['Grieta violeta','4b2f78 291a4a 6a3fae 351f66 e58cff a86bff','rifthorn','riftcoat','riftwing','gravity','Una rendija del Vacío le cruza el pelo y no deja de brillar.',{ears:1,skin:'rift'}],
- ['Astronauta a la deriva','f3f0ff a9a3d0 e6e4f5 8f8ab8 9a6bff c4bfe0','lostdome','suit','airpack','gravity','Flota boca arriba desde hace siglos. El cristal guarda el Vacío.'],
- ['Ojo del Vacío','8a78c0 51427f 33245f 1b1238 ff9ff0 b79aff','eyehood','robe','tentacle','gravity','Su capucha te mira. A veces, hasta parpadea.']],
+ ['Antimateria','2a2348 151030 d9ccff 8f7fd0 b48cff f4efff','shards','split','cube','Mitad luz y mitad sombra, con una corona que levita.',{ears:1,skin:'split'}],
+ ['Grieta violeta','4b2f78 291a4a 6a3fae 351f66 e58cff a86bff','rifthorn','riftcoat','riftwing','Una rendija del Vacío le cruza el pelo y no deja de brillar.',{ears:1,skin:'rift'}],
+ ['Astronauta a la deriva','f3f0ff a9a3d0 e6e4f5 8f8ab8 9a6bff c4bfe0','lostdome','suit','airpack','Flota boca arriba desde hace siglos. El cristal guarda el Vacío.'],
+ ['Ojo del Vacío','8a78c0 51427f 33245f 1b1238 ff9ff0 b79aff','eyehood','robe','tentacle','Su capucha te mira. A veces, hasta parpadea.']],
 cielo:[
- ['Nubecilla con sol','fdfcff b9cfee eaf4ff a9c6ec ffd84a cfe4fb','cloudsun','cloudcoat','cloudtail','breeze','Una nube esponjosa por la que asoma el sol.',{ears:1}],
- ['Jinete del trueno','8c9ac8 566394 4a5688 2b3260 fff05a a9b8e6','boltcrown','stormcoat','bolt','storm','Nubarrón al cuello y dos rayos por corona.',{ears:1}],
- ['Tras la lluvia','fff9f4 d3cfe8 9fd8ff 5f9fdc ffe06a ffffff','cloudclip','ribboncoat','cloudtail','breeze','Un arcoíris nace detrás de sus orejas y acaba en una nube.',{ears:1,behind:'rainbow'}],
- ['Grulla del alba','fffdfa cdd6e8 f5f7ff aebcd8 f04a4f 33406e','crane','feathers','cranewing','breeze','Plumaje blanco, corona roja y alas de puntas oscuras.'],
- ['Aeronauta de verano','ffe6c6 d0a07c 4aa8e8 2566a8 ff6f5a fff1c0','balloon','vest','scarftail','breeze','Un globo a rayas atado a la gorra, listo para despegar.']]
+ ['Nubecilla con sol','fdfcff b9cfee eaf4ff a9c6ec ffd84a cfe4fb','cloudsun','cloudcoat','cloudtail','Una nube esponjosa por la que asoma el sol.',{ears:1}],
+ ['Jinete del trueno','8c9ac8 566394 4a5688 2b3260 fff05a a9b8e6','boltcrown','stormcoat','bolt','Nubarrón al cuello y dos rayos por corona.',{ears:1}],
+ ['Tras la lluvia','fff9f4 d3cfe8 9fd8ff 5f9fdc ffe06a ffffff','cloudclip','ribboncoat','cloudtail','Un arcoíris nace detrás de sus orejas y acaba en una nube.',{ears:1,behind:'rainbow'}],
+ ['Grulla del alba','fffdfa cdd6e8 f5f7ff aebcd8 f04a4f 33406e','crane','feathers','cranewing','Plumaje blanco, corona roja y alas de puntas oscuras.'],
+ ['Aeronauta de verano','ffe6c6 d0a07c 4aa8e8 2566a8 ff6f5a fff1c0','balloon','vest','scarftail','Un globo a rayas atado a la gorra, listo para despegar.']]
 };
-const list=[];
-for(const [world,family] of worlds)for(const [name,colors,hat,coat,back,fx,note,more={}] of rows[world]){
+const FIRST=151,list=[];
+for(const [world,family] of worlds)for(const [name,colors,hat,coat,back,note,more={}] of rows[world]){
  const [fur,shade,cloth,fold,accent,trim]=colors.split(' ').map(c=>'#'+c);
- list.push({id:list.length+1,name,world,family,fur,shade,cloth,fold,accent,trim,hat,coat,back,fx,note,...more});
+ list.push({id:FIRST+list.length,name,world,family,fur,shade,cloth,fold,accent,trim,hat,coat,back,trail:true,island:true,...more});
 }
 
 /* ---------- piezas: [x, y, filas]. Las orejas van en x 6–8 y 10–12; la cara, en y 7–9 ---------- */
@@ -237,11 +236,11 @@ const rgb=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
 const mix=(a,b,u)=>{const p=rgb(a),q=rgb(b);return'#'+p.map((v,i)=>Math.round(v+(q[i]-v)*u).toString(16).padStart(2,'0')).join('')};
 const PHASES=8,cache=new Map();
 const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
-/* Un fotograma de 28×28: postura (0 quieto, 1 zancada, 2 salto) y fase del brillo (0–7). */
+/* Un fotograma de 28×26: postura (0 quieto, 1 zancada, 2 salto) y fase del brillo (0–7). */
 function sprite(d,pose,phase){
  const key=d.id*100+pose*10+phase;
  if(cache.has(key))return cache.get(key);
- const cv=canvas(28,28),g=cv.getContext('2d'),R=(c,x,y,w=1,h=1)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+ const cv=canvas(28,26),g=cv.getContext('2d'),R=(c,x,y,w=1,h=1)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
  g.translate(6,9);
  const pal={c:d.cloth,d:d.fold,a:d.accent,t:d.trim,w:WHITE,k:INK,f:d.fur,s:d.shade},on=phase%4<2;
  for(let i=1;i<5;i++){const v=.5+.5*Math.cos(TAU*(phase/PHASES-i/4));pal[i]=v>.5?mix(d.accent,WHITE,(v-.5)*1.5):mix(d.accent,d.fold,(.5-v)*1.1)}
@@ -289,14 +288,14 @@ const large=new Map();
 function sprite2(d,pose,phase){
  const img=sprite(d,pose,phase);
  if(large.has(img))return large.get(img);
- const n=28,src=new Uint32Array(img.getContext('2d').getImageData(0,0,n,n).data.buffer),out=canvas(56,56),g=out.getContext('2d'),data=g.createImageData(56,56),o=new Uint32Array(data.data.buffer);
- for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-  const P=src[y*n+x],A=src[Math.max(0,y-1)*n+x],D=src[Math.min(n-1,y+1)*n+x],C=src[y*n+Math.max(0,x-1)],B=src[y*n+Math.min(n-1,x+1)],k=y*2*56+x*2;
+ const n=28,m=26,src=new Uint32Array(img.getContext('2d').getImageData(0,0,n,m).data.buffer),out=canvas(56,52),g=out.getContext('2d'),data=g.createImageData(56,52),o=new Uint32Array(data.data.buffer);
+ for(let y=0;y<m;y++)for(let x=0;x<n;x++){
+  const P=src[y*n+x],A=src[Math.max(0,y-1)*n+x],D=src[Math.min(m-1,y+1)*n+x],C=src[y*n+Math.max(0,x-1)],B=src[y*n+Math.min(n-1,x+1)],k=y*2*56+x*2;
   o[k]=C===A&&C!==D&&A!==B?A:P;o[k+1]=A===B&&A!==C&&B!==D?B:P;o[k+56]=D===C&&D!==B&&C!==A?C:P;o[k+57]=B===D&&B!==A&&D!==C?D:P;
  }
  g.putImageData(data,0,0);large.set(img,out);
  return out;
 }
 
-return {worlds,list,sprite,sprite2,hats,coats,backs,INK,WHITE,PHASES};
+return {list,sprite,sprite2,INK,WHITE,PHASES};
 })();

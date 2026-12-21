@@ -92,12 +92,25 @@ try {
   await page.reload();
   assert.deepEqual(await profiles(), migrated);
   const items = await page.evaluate(() => PCArcade.catalogue);
-  assert.equal(items.length, 122);
+  assert.equal(items.length, 172);
   assert.equal(new Set(items.map(item => item.id)).size, items.length);
   assert.equal(new Set(items.map(item => item.name)).size, items.length);
   const additions = items.filter(item => item.id > 100);
-  assert.equal(additions.length, 50);
-  assert.deepEqual([...new Set(additions.map(item => item.world))], ['bosque','fabrica','nieve','luna']);
+  assert.equal(additions.length, 100);
+  assert.deepEqual(additions.map(item => item.id), Array.from({length:100}, (_, i) => 101 + i));
+  assert.deepEqual([...new Set(additions.map(item => item.world))], ['bosque','fabrica','nieve','luna','ascensor','volcan','abismo','mansion','desierto','setas','neon','azucar','tiempo','vacio','cielo']);
+  // Every island skin draws in both directions and leaves a trail, without touching the canvas state.
+  assert.deepEqual(await page.evaluate(() => {
+    const canvas=document.createElement('canvas');canvas.width=160;canvas.height=80;
+    const g=canvas.getContext('2d',{willReadFrequently:true}),bad=[];
+    const ink=draw=>{g.clearRect(0,0,160,80);draw();g.globalAlpha=1;return g.getImageData(0,0,160,80).data.some(v=>v)};
+    for(const d of PCIslandSkins.list){
+      for(const left of [false,true])for(const front of [false,true])for(const t of [0,1.7,3.9])PCIslandSkins.aura(g,d,80,40,t,front,false,left);
+      if(!ink(()=>PCIslandSkins.aura(g,d,80,40,1.3,false))||!ink(()=>PCIslandSkins.body(g,d,80,60,1.3,2,false,true))||
+        !ink(()=>{for(let i=0;i<8;i++)PCIslandSkins.trailPoint(g,d,80-4*i,40,i/8,i)})||!g.getTransform().isIdentity)bad.push(d.name);
+    }
+    return bad;
+  }), []);
   await click('arcade');
   await click('shop');
   await page.locator('.lookbook summary').click();
@@ -115,15 +128,15 @@ try {
   assert.equal(await snapshot(), still);
   const gallery = await page.evaluate(() => {
     const next = document.querySelector('[data-a="look-next"]');
-    return Array.from({length:50}, () => {
+    return Array.from({length:100}, () => {
       next.click();
       return document.querySelector('#look-name').textContent;
     });
   });
-  assert.equal(new Set(gallery).size,50);
+  assert.equal(new Set(gallery).size,100);
   assert.deepEqual(await profiles(), migrated, 'la vista previa no modifica la colección');
   await page.emulateMedia({reducedMotion:'no-preference'});
-  console.log('✓ 50 diseños por mundo, vista previa animada, movimiento reducido y migración sin perder compras');
+  console.log('✓ 100 diseños por mundo, vista previa animada, movimiento reducido y migración sin perder compras');
 
   // A full collection displays all distinct appearances and disables spending.
   await page.evaluate(() => {
@@ -138,7 +151,7 @@ try {
   assert.equal(previews.length, items.length + 1);
   assert.equal(new Set(previews).size, items.length + 1);
   assert.deepEqual(errors, []);
-  console.log('✓ Arcade: saldos locales, compra sin duplicados, equipamiento, persistencia y 122 skins distintas');
+  console.log('✓ Arcade: saldos locales, compra sin duplicados, equipamiento, persistencia y 172 skins distintas');
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));
