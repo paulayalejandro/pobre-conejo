@@ -251,7 +251,7 @@ button,input{font:inherit}
 }
 .lookbook,.shop-collection{border-top:1px solid #50785d}
 .lookbook summary{min-height:44px;padding:10px 0;color:#ffdd91;font-weight:700;cursor:pointer}
-.look-worlds{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.look-worlds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(110px,30%),1fr));gap:5px}
 .ov .look-worlds button{min-width:0;font-size:clamp(11px,2.4cqw,15px);padding:4px}
 .ov .look-worlds button[aria-pressed=true]{color:#36230f;background:#ffe0a2;box-shadow:0 3px #8f5a2c}
 .look-stage{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:6px;margin:12px 0 6px;padding:6px;
