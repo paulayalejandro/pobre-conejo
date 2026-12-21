@@ -52,6 +52,7 @@ try {
       });
     });
   });
+  assert.deepEqual(await page.locator('#cv').evaluate(c=>[c.width,c.height,c.getContext('2d').imageSmoothingEnabled]),[640,360,false]);
   assert.ok(arrows[2].length===3 && arrows[2].every(n=>n>0));
   assert.deepEqual(arrows[0],arrows[2]);
   assert.deepEqual(arrows[1],arrows[2]);
@@ -108,10 +109,50 @@ try {
     applyB(b,[30,100,1,0,2,0,0,0,0,11.5],11.5);
     return {stableLag,backwards,reset:b.buf.length===1 && b.x===30 && b.y===100};
   });
-  assert.ok(remote.stableLag>=0 && remote.stableLag<.045,JSON.stringify(remote));
+  assert.ok(remote.stableLag>=0 && remote.stableLag<.03,JSON.stringify(remote));
   assert.equal(remote.backwards,false);
   assert.equal(remote.reset,true);
   console.log('✓ El compañero avanza sin retrocesos con mensajes irregulares y se recoloca al cambiar de estado');
+
+  const burst = await page.evaluate(async () => {
+    const transport = await PCNet.getRoom();
+    const host = await transport.join('pobre-vela','Luna');
+    const guest = await transport.join('pobre-vela','Nube');
+    const send = (i,q=1) => host.presence({
+      r:'h',b:[i,100,1,1,0,0,0,90,0,10+i/30],
+      w:{ph:'play',gt:i/30,q,cn:0,players:[['abc','Luna',0]],h:[[1,0,1,80,24]]}
+    });
+    async function read(i) {
+      const start = performance.now();
+      while (performance.now()-start < 3000) {
+        const p = guest.peers().find(peer=>!peer.sameTab)?.presence;
+        if(p?.b?.[0]===i)return p;
+        await new Promise(resolve=>setTimeout(resolve,10));
+      }
+      throw Error('No llegó la posición '+i);
+    }
+    try {
+      for(let i=1;i<=8;i++)await send(i);
+      const p=await read(8);
+      const samples=guest.takeMotion(p).map(b=>b[0]);
+      const consumed=guest.takeMotion(p)===undefined;
+      await send(9);
+      await send(10,2);
+      const next=await read(10);
+      return {samples,consumed,gt:p.w.gt,h:p.w.h,after:guest.takeMotion(next).length};
+    } finally {await host.leave();await guest.leave()}
+  });
+  assert.deepEqual(burst,{samples:[4,5,6,7],consumed:true,gt:8/30,h:[[1,0,1,80,24]],after:0});
+  console.log('✓ Las ráfagas conservan las últimas posiciones sin mezclar rondas ni perder obstáculos');
+
+  const rates=await page.evaluate(()=>[60,75,90,120,144].map(hz=>{
+    let count=0;
+    const room=PCStoryRoom({connected:()=>true,presence:async()=>{count++}},'h','TEST');
+    for(let i=0;i<2*hz;i++)room.send(i/hz,{time:i/hz});
+    return count;
+  }));
+  assert.deepEqual(rates,[60,60,60,60,60]);
+  console.log('✓ Historia mantiene 30 envíos por segundo con pantallas de 60 a 144 Hz');
 
   await page.reload();
   const elapsed = await page.evaluate(() => {

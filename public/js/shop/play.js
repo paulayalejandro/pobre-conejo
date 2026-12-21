@@ -40,11 +40,11 @@ const PCOutfit=(()=>{
       b.emote=data[1];b.at=data[2];
     }else b.emote=null;
   }
-  function draw(g,b,age,still,divine,size,base){
+  function draw(g,b,age,still,divine,size,base,x=b.x,y=b.y){
     const l=b.look,t=still?0:age,dt=age-b.at;
     const emote=dt>=0&&dt<1.6?b.emote:null;
     g.save();
-    g.translate(b.x,b.y);g.scale(size,size);
+    g.translate(x,y);g.scale(size,size);
     if(l&&!b.mode){
       if(!divine){
         PCRelics.paint(g,l,t,age);
@@ -54,7 +54,7 @@ const PCOutfit=(()=>{
     }
     g.save();
     if(emote&&!still)PCEmotes.transform(g,emote,dt);
-    g.translate(-b.x,-b.y);base();g.restore();
+    g.translate(-x,-y);base();g.restore();
     if(l&&!divine){
       if(!b.mode)PCLevelsShop.draw(g,l.level,t);
       if(b.mode===2)PCEffects.paint(g,{bubble:l.bubble},t,b);

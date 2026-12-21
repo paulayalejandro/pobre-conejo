@@ -5,11 +5,12 @@
  *   PORT=3000 HOST=127.0.0.1  -> change where it listens
  *
  * Relay protocol (JSON text frames on /ws), one room per connection:
- *   client -> {t:'join', room, alias?}            room: /^[a-z0-9][a-z0-9_.-]{0,47}$/
+ *   client -> {t:'join', room, alias?, motion?:1}            room: /^[a-z0-9][a-z0-9_.-]{0,47}$/
  *   client -> {t:'presence', p}           p: the sender's whole presence object (<= 8 KB as JSON)
  *   client -> {t:'leave'}
  *   server -> {t:'welcome', peer, identity?, peers:[{peer, p}]}   peers already in the room
  *   server -> {t:'presence', peer, p}     another peer changed its presence
+ *   server -> {t:'motion', peer, b, gt?}  opt-in update of just p.b and p.w.gt
  *   server -> {t:'left', peer}
  *   server -> {t:'error', code, message}
  * The relay also observes Arcade round boundaries for authenticated leaderboards. */
@@ -89,13 +90,35 @@ function createServer({ log = () => {}, rankOptions } = {}) {
     serveStatic(req, res);
   });
 
-  const broadcast = (room, from, msg) => {
-    const peers = rooms.get(room);
-    if (!peers || !peers.size) return;
-    const text = typeof msg === 'string' ? msg : JSON.stringify(msg);
-    const frame = WSConn.frame(1, text);
-    for (const [peer, c] of peers) if (peer !== from) c.relay(from, frame, msg.t === 'left');
-  };
+  // Compare only server-stamped state. WebSocket is ordered, so a moving
+  // player needs a full update only on changes, join, backpressure or keepalive.
+  function broadcastPresence(conn, p, json, now) {
+    const peers=rooms.get(conn.room);
+    if(peers.size<2){conn.base=null;return}
+    const host=p.r==='h' && p.w?.ph==='play' && Number.isFinite(p.w.gt) && !p.w.trial && !p.w.tw;
+    const guest=p.r==='g' && !p.w && !p.ts;
+    let motion=null, full=null;
+    if(conn.identity && (host||guest) && Array.isArray(p.b) && Number.isFinite(p.b[9]) && p.b[9]>0){
+      const {b,...state}=p;
+      if(host)state.w={...p.w,gt:undefined};
+      const key=JSON.stringify(state);
+      if(key===conn.base && now-conn.baseAt<1000){
+        motion=WSConn.frame(1,JSON.stringify({t:'motion',peer:conn.peer,b,gt:host?p.w.gt:undefined}));
+      }else{
+        conn.base=key;conn.baseAt=now;
+      }
+    }else conn.base=null;
+    for(const c of peers.values()){
+      if(c===conn)continue;
+      // A blocked receiver can skip the last full update, so queue a
+      // self-contained snapshot even when the newest change is just motion.
+      if(motion && c.motion && !c.blocked)c.relay(conn.peer,motion);
+      else{
+        full??=WSConn.frame(1,`{"t":"presence","peer":"${conn.peer}","p":${json}}`);
+        c.relay(conn.peer,full);
+      }
+    }
+  }
   const leaveRoom = conn => {
     if (!conn.room) return;
     const peers = rooms.get(conn.room);
@@ -103,7 +126,8 @@ function createServer({ log = () => {}, rankOptions } = {}) {
       peers.delete(conn.peer);
       ranks.roster(conn.room,peers);
       if (!peers.size) rooms.delete(conn.room);
-      broadcast(conn.room, conn.peer, { t: 'left', peer: conn.peer });
+      const left=WSConn.frame(1,JSON.stringify({t:'left',peer:conn.peer}));
+      for(const c of peers.values())c.relay(conn.peer,left,true);
     }
     log(`- ${conn.peer} left ${conn.room}`);
     conn.race = null; conn.lastRankedRound = 0;
@@ -150,6 +174,8 @@ function createServer({ log = () => {}, rankOptions } = {}) {
           if(used(conn.identity.name))return err('alias','Ya hay alguien con ese nombre en la sala.');
         }
         conn.send(JSON.stringify({ t: 'welcome', identity:conn.identity, peer: conn.peer, peers: [...peers.values()].map(c => ({ peer: c.peer, p: c.presence })) }));
+        conn.motion=m.motion===1;
+        conn.base=null;
         conn.room = m.room;
         conn.presence = {};
         peers.set(conn.peer, conn);
@@ -168,7 +194,7 @@ function createServer({ log = () => {}, rankOptions } = {}) {
         if (Buffer.byteLength(pj) > MAX_PRESENCE) return err('invalid_argument', 'presence too big');
         conn.presence = m.p;
         ranks.observe(conn,rooms.get(conn.room),m.p);
-        broadcast(conn.room, conn.peer, `{"t":"presence","peer":"${conn.peer}","p":${pj}}`);
+        broadcastPresence(conn,m.p,pj,now);
       } else if (m.t === 'leave') {
         leaveRoom(conn);
       }

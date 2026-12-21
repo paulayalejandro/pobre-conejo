@@ -288,7 +288,7 @@ window.PCWorldSkins = (() => {
     const t=(still?0:time)+d.id*.73;
     const orbiting=['orbit','clock','blackhole'].includes(d.fx);
     g.save();
-    g.translate(Math.round(x),Math.round(y));
+    g.translate(x,y);
     if(!front){
       glow(g,0,-2,18,d.accent,.57+.2*Math.sin(t*3));
       if(d.fx==='blackhole')glow(g,0,-1,14,ink,1);
