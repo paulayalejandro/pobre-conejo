@@ -104,6 +104,8 @@ En pantallas táctiles aparecen botones debajo del juego. Arriba a la derecha ha
 
 ## Arcade · 15 mundos y 18 minijuegos
 
+> **Los minijuegos están deshabilitados por el momento.** Rivales, Desafíos, En equipo, Ingenio y Fiesta Conejil aparecen en el menú con cadenas y candado y no se pueden abrir. Su código se conserva. Los 15 mundos funcionan como siempre.
+
 Elige una categoría, pulsa una tarjeta y lee el objetivo debajo. La ficha muestra cuántas personas pueden jugar. Para dos jugadores en el mismo ordenador usa WASD y las flechas. En los minijuegos, ↓ o S también sirve para acciones como excavar, cultivar o cambiar de dimensión.
 
 | Categoría | Qué puedes elegir |

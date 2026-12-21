@@ -15,7 +15,11 @@ const fmtT=t=>{t=Math.max(0,t);const m=Math.floor(t/60),s=Math.floor(t%60);retur
 /* ---------- worlds (public/js/worlds.js): platforms, physics, hazard calendar and scenery of each Arcade world ---------- */
 const WORLDS=PCWorlds.list.filter(w=>!w.vertical||window.PCTower).concat(PCIslands.list,PCParty.list,PCGrove.worlds);let WD=WORLDS[0];
 const unlockedWorld=w=>!w.goal||PCTree.total>=w.goal;
-const worldOf=id=>WORLDS.find(w=>w.id===id&&unlockedWorld(w))||WORLDS[0];
+// Minigames are paused, not removed: their code and network indices stay. Set this to true to open them again.
+// The end-to-end tests define PC_MINIGAMES before loading the page to keep checking them meanwhile.
+const MINIGAMES_OPEN=window.PC_MINIGAMES===true;
+const paused=w=>!MINIGAMES_OPEN&&!!(w.mini||w.harvest);
+const worldOf=id=>WORLDS.find(w=>w.id===id&&unlockedWorld(w)&&!paused(w))||WORLDS[0];
 const pickedWorld=()=>worldOf(store.get('pc-world','bosque'));
 function setWorld(w){if(WD===w)return;WD=w;PL.splice(0,PL.length,...w.pl);prewarm(w)}
 const phys=()=>TWP||(story.active?WORLDS[0].phys:WD.phys);
@@ -1457,19 +1461,25 @@ function worldThumb(w){if(!thumbs[w.id]){const c=mk(W,H),g=c.getContext('2d'),sc
   thumbs[w.id]=c.toDataURL()}return thumbs[w.id]}
 const shelves=['Clásicos','Aventura','Fantasía','Rivales','Desafíos','En equipo','Ingenio','Fiesta'];
 const groupOf=w=>w.group??(w.island?1+Math.floor(w.theme/5):0);
+const PAUSED_TEXT='Los minijuegos están deshabilitados por el momento.';
+const lockIcon='<svg class="lock" viewBox="0 0 14 16" aria-hidden="true"><path fill="#1c1730" d="M3 0h8v1h1v1h1v5h1v9H0V7h1V2h1V1h1z"/><path fill="#cfd8e6" d="M4 1h6v1h1v1h1v4h-2V4H9V3H5v1H4v3H2V3h1V2h1z"/><path fill="#ffc53a" d="M1 8h12v7H1z"/><path fill="#fff0a8" d="M1 8h12v1H1z"/><path fill="#c47a1e" d="M1 14h12v1H1z"/><path fill="#1c1730" d="M6 10h2v1h1v1H8v2H6v-2H5v-1h1z"/></svg>';
+const chains='<span class="chains" aria-hidden="true"><i></i><i></i></span>';
+let pausedShelf=null; // locked shelf being looked at; the chosen world does not change
+const shelfPaused=n=>!WORLDS.some(w=>groupOf(w)===n&&!paused(w));
 function worldPicker(sel,pre,label){
- const group=groupOf(sel),set=WORLDS.filter(w=>unlockedWorld(w)&&groupOf(w)===group);
- const button=(n,name)=>`<button data-a="shelf-${n}" aria-pressed="${group===n}">${name}</button>`;
+ const group=pausedShelf??groupOf(sel),locked=shelfPaused(group),set=WORLDS.filter(w=>unlockedWorld(w)&&groupOf(w)===group);
+ const button=(n,name)=>`<button data-a="shelf-${n}" aria-pressed="${group===n}"${shelfPaused(n)?` class="shelf-locked" aria-label="${name.replace('★ ','')} · deshabilitado por el momento"`:''}>${shelfPaused(n)?lockIcon:''}${name}</button>`;
  return `<fieldset class="world-picker"><legend>${label}</legend>
  <div class="shelves">
  <div><strong>${PCTree.total>=500000?16:15} mundos</strong>${shelves.slice(0,3).map((v,i)=>button(i,v)).join('')}</div>
  <div><strong>${PCTree.total>=250000?19:18} juegos</strong>${shelves.slice(3,7).map((v,i)=>button(i+3,v)).join('')}</div>
  ${button(7,'★ Fiesta Conejil')}</div>
- <div class="world-grid" style="--wn:${set.length}">${set.map(w=>`
+ <div class="world-grid" style="--wn:${set.length}">${set.map(w=>paused(w)?`
+  <button class="world-card locked" data-a="locked-${w.id}" aria-disabled="true"><span class="lock-art"><img src="${worldThumb(w)}" alt="">${chains}${lockIcon}</span><strong>${w.name}</strong><span>Deshabilitado</span></button>`:`
   <button class="world-card" data-a="${pre}-${w.id}" aria-pressed="${w===sel}"><img src="${worldThumb(w)}" alt=""><strong>${w.name}</strong><span>${w.tag}</span></button>`).join('')}</div>
-  <p class="world-desc"><b>${sel.name} · ${sel.min||1}–4 jugadores</b> · ${sel.desc}</p>
+  ${locked?`<p class="world-desc locked-note" role="status"><b>${PAUSED_TEXT}</b> Volverán más adelante. Mientras tanto, sigue elegido ${sel.name}.</p></fieldset>`:`<p class="world-desc"><b>${sel.name} · ${sel.min||1}–4 jugadores</b> · ${sel.desc}</p>
   ${group===7?'<div class="rounds">'+[5,10,15].map(n=>`<button data-a="rounds-${n}" aria-pressed="${rounds===n}">${n} rondas</button>`).join('')+'</div>':''}
-  ${sel.id==='huevo'&&pre==='hworld'?`<div class="rounds"><button data-a="teams" aria-pressed="${eggTeams}">2 contra 2 · requiere 4 ${eggTeams?'✓':''}</button></div>`:''}</fieldset>`
+  ${sel.id==='huevo'&&pre==='hworld'?`<div class="rounds"><button data-a="teams" aria-pressed="${eggTeams}">2 contra 2 · requiere 4 ${eggTeams?'✓':''}</button></div>`:''}</fieldset>`}`
 }
 const menuOption=(action,title,description,icon)=>`
   <button class="menu-option" data-a="${action}">
@@ -1869,7 +1879,19 @@ function act(a){
   if(a==='ranks'){ranks.open(pickedWorld().id);return}
   if(a==='rank-result'){ranks.open(WD.id,true);return}
   const hostMenu=ovState==='host';
+  if(!/^(shelf|locked|set|mcoop|mvs)/.test(a))pausedShelf=null;
+  if(a.startsWith('locked-')){
+    toast(PAUSED_TEXT);
+    const card=ov.querySelector(`[data-a="${a}"]`);
+    if(!reducedMotion.matches)card?.animate([0,-3,3,-2,2,0].map(x=>({transform:`translateX(${x}px)`})),280);
+    return
+  }
   if(a.startsWith('shelf-')){
+    const shelf=Number(a.slice(6));
+    if(shelfPaused(shelf)){
+      pausedShelf=shelf;show(ovState);if(hostMenu)refreshLobby();
+      ov.querySelector(`[data-a="${a}"]`)?.focus({preventScroll:true});return
+    }
     const w=WORLDS.find(w=>groupOf(w)===Number(a.slice(6)));
     if(w)act((hostMenu?'hworld-':'world-')+w.id);return
   }
@@ -1880,7 +1902,7 @@ function act(a){
   if(a.startsWith('story-')){story.action(a.slice(6));return}
   if(a==='set-mus'){toggleMus();return}if(a==='set-sfx'){toggleSfx();return}
   if(a.startsWith('world-')||a.startsWith('hworld-')){const host=a[0]==='h';if(host&&!(NET?.role==='h'&&G.ph==='lobby'))return;
-    const w=worldOf(a.slice(host?7:6));store.set('pc-world',w.id);setWorld(w);show(host?'host':'arcade');if(host)refreshLobby();ov.querySelector(`[data-a="${a}"]`)?.focus({preventScroll:true});return}
+    const w=worldOf(a.slice(host?7:6));pausedShelf=null;store.set('pc-world',w.id);setWorld(w);show(host?'host':'arcade');if(host)refreshLobby();ov.querySelector(`[data-a="${a}"]`)?.focus({preventScroll:true});return}
   if(a==='shop'){void openSkinShop();return}
   if(a.startsWith('look-')){
     if(a==='look-prev'||a==='look-next')selectPreview(previewIndex+(a==='look-next'?1:-1));

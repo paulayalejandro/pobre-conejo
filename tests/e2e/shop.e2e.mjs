@@ -73,12 +73,18 @@ try{
   await a.route('**/api/ranks/tree',r=>r.fulfill({json:{total:500000}}));
   await a.reload();
   await a.waitForFunction(()=>PCTree.total===500000);
+  await click('arcade');await click('shelf-4');
+  assert.equal(await a.locator('[data-a=locked-estelar]').count(),1);
+  assert.equal(await a.locator('[data-a=world-estelar]').count(),0);
+  await a.addInitScript(()=>window.PC_MINIGAMES=true);
+  await a.reload();
+  await a.waitForFunction(()=>PCTree.total===500000);
   await click('arcade');await click('shelf-4');await click('world-estelar');await click('solo');
   await a.waitForFunction(()=>__PC.world==='estelar'&&__PC.G.car.y>11);
   await a.evaluate(()=>__PC.G.gt=29.99);await a.waitForSelector('.results');
   await click('quit');await click('shelf-0');await click('world-copa');await click('solo');
   await a.waitForFunction(()=>__PC.world==='copa'&&__PC.G.hz.length);
-  console.log('✓ Al completar el árbol se abren Cosecha de estrellas y Copa del árbol');
+  console.log('✓ Cosecha de estrellas queda en pausa con candado y, al reactivar los minijuegos, el árbol la abre junto a la Copa del árbol');
   assert.deepEqual(errors,[]);
   console.log('✓ La sala comparte la mascota, el gesto y la regla sin gastar otro uso ni guardar un récord');
 }finally{await browser.close();server.close()}
