@@ -92,12 +92,12 @@ try {
   await page.reload();
   assert.deepEqual(await profiles(), migrated);
   const items = await page.evaluate(() => PCArcade.catalogue);
-  assert.equal(items.length, 172);
+  assert.equal(items.length, 222);
   assert.equal(new Set(items.map(item => item.id)).size, items.length);
   assert.equal(new Set(items.map(item => item.name)).size, items.length);
   const additions = items.filter(item => item.id > 100);
-  assert.equal(additions.length, 100);
-  assert.deepEqual(additions.map(item => item.id), Array.from({length:100}, (_, i) => 101 + i));
+  assert.equal(additions.length, 150);
+  assert.deepEqual(additions.map(item => item.id), Array.from({length:150}, (_, i) => 101 + i));
   assert.deepEqual([...new Set(additions.map(item => item.world))], ['bosque','fabrica','nieve','luna','ascensor','volcan','abismo','mansion','desierto','setas','neon','azucar','tiempo','vacio','cielo']);
   // Every island skin draws in both directions and leaves a trail, without touching the canvas state.
   assert.deepEqual(await page.evaluate(() => {
@@ -128,15 +128,70 @@ try {
   assert.equal(await snapshot(), still);
   const gallery = await page.evaluate(() => {
     const next = document.querySelector('[data-a="look-next"]');
-    return Array.from({length:100}, () => {
+    return Array.from({length:150}, () => {
       next.click();
       return document.querySelector('#look-name').textContent;
     });
   });
-  assert.equal(new Set(gallery).size,100);
+  assert.equal(new Set(gallery).size,150);
+  await click('look-new');
+  assert.equal(await page.innerText('#look-name'), 'Soberana magmática');
+  assert.equal(await page.locator('[data-look]:visible').count(),10);
+  const frozen=await snapshot();
+  await page.waitForTimeout(140);
+  assert.equal(await snapshot(),frozen);
+  await click('look-prev');
+  assert.equal(await page.innerText('#look-name'),'Guardiana del arcoíris');
+  await click('look-vacio');
+  assert.equal(await page.innerText('#look-position'),'41 / 50');
+  await click('look-next');
+  await click('look-next');
+  assert.equal(await page.innerText('#look-name'),'Devoraestrellas');
+  assert.match(await page.innerText('#look-detail'),/singularidad/);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.waitForFunction(image=>document.querySelector('#look-scene').toDataURL()!==image,await snapshot());
+  await click('look-all');
+  assert.equal(await page.locator('[data-look]:visible').count(),15);
   assert.deepEqual(await profiles(), migrated, 'la vista previa no modifica la colección');
   await page.emulateMedia({reducedMotion:'no-preference'});
-  console.log('✓ 100 diseños por mundo, vista previa animada, movimiento reducido y migración sin perder compras');
+  console.log('✓ 150 diseños de mundos, vista previa animada, movimiento reducido y migración sin perder compras');
+
+  // The new series follows the poster order, five designs per island.
+  const series=items.filter(d=>d.tenIslands);
+  assert.equal(series.length,50);
+  assert.equal(new Set(series.map(d=>d.world)).size,10);
+  for(const world of new Set(series.map(d=>d.world)))assert.equal(series.filter(d=>d.world===world).length,5);
+  assert.deepEqual(await page.evaluate(()=>{
+    const cv=document.createElement('canvas'),g=cv.getContext('2d',{willReadFrequently:true});
+    cv.width=48;cv.height=44;
+    const bad=[];
+    for(const d of PCTenIslands.list){
+      const render=(t,frame,left,still)=>{
+        g.clearRect(0,0,48,44);
+        PCTenIslands.draw(g,d,24,30,t,frame,still,left);
+        if(!g.getTransform().isIdentity||!g.getImageData(22,21,4,4).data.some(v=>v))bad.push(d.id);
+        return cv.toDataURL();
+      };
+      if(render(0,0,false,false)===render(.83,0,false,false))bad.push(d.id);
+      if(render(0,1,true,true)!==render(.9,1,true,true))bad.push(d.id);
+      render(1.7,2,true,false);
+    }
+    return bad;
+  }),[]);
+  // A player with all older skins keeps them and can equip a new one.
+  await page.evaluate(()=>{
+    const owned=PCArcade.catalogue.filter(d=>!d.tenIslands).map(d=>d.id);
+    localStorage.setItem('pc-arcade-profiles',JSON.stringify([{balance:100,owned,equipped:200}]));
+  });
+  await page.reload();
+  await click('arcade');await click('shop');await click('buy-skin');
+  await page.waitForFunction(()=>PCArcade.read()[0].equipped>200);
+  const [unlocked]=await profiles();
+  assert.equal(unlocked.owned.length,173);
+  assert.ok(unlocked.owned.includes(200));
+  assert.equal(unlocked.balance,0);
+  await page.reload();
+  assert.deepEqual((await profiles())[0],unlocked);
 
   // A full collection displays all distinct appearances and disables spending.
   await page.evaluate(() => {
@@ -151,7 +206,7 @@ try {
   assert.equal(previews.length, items.length + 1);
   assert.equal(new Set(previews).size, items.length + 1);
   assert.deepEqual(errors, []);
-  console.log('✓ Arcade: saldos locales, compra sin duplicados, equipamiento, persistencia y 172 skins distintas');
+  console.log('✓ Arcade: saldos locales, compra sin duplicados, equipamiento, persistencia y 222 skins distintas');
 } finally {
   await browser?.close();
   await new Promise(resolve => server.close(resolve));

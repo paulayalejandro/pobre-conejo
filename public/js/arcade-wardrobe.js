@@ -53,12 +53,13 @@ window.PCArcade = (() => {
       id: outfit * 10 + mark + 1, name, family, fur, shade, trim, outfit, mark,
       accent: accents[(mark + outfit * 3) % accents.length], trail: trail && mark % 3 !== 2
     }))
-  ).filter(item => !retired.has(item.id)).concat(PCWorldSkins.list,PCIslandSkins.list);
+  ).filter(item => !retired.has(item.id)).concat(PCWorldSkins.list,PCIslandSkins.list,PCTenIslands.list);
   const byId = new Map(catalogue.map(item => [item.id,item]));
   const skin = id => byId.get(retired.get(id) ?? id) || null;
 
   // Outfits use separate silhouettes and accessories on top of the animated bunny frames.
   function dress(canvas, design, frame=0) {
+    if (design.tenIslands) return PCTenIslands.sprite(canvas,design,frame);
     if (design.island) return PCIslandSkins.sprite(design,frame,0);
     if (design.world) return PCWorldSkins.dress(canvas,design,frame);
     const g = canvas.getContext('2d');
