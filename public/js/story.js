@@ -273,6 +273,11 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, we
       // Keep host positions authoritative. Use only consecutive samples for drawing.
       const continuous = !newRun && sampleDt > .005 && sampleDt < .12
         && Math.abs(b.x - oldX) < 20 && Math.abs(b.y - oldY) < 48;
+      // Preserve the last projected position through a jittery arrival, then
+      // settle small errors over a few paints. Never change the host state.
+      const moving = continuous && b.drawAge != null && connected && data.phase === 'play';
+      b.easeX = moving && (b.x-oldX)*b.drawVx > 0 ? clamp(oldX + (b.drawVx || 0)*b.drawAge + b.easeX - b.x, -4, 4) : 0;
+      b.easeY = moving && (b.y-oldY)*b.drawVy > 0 ? clamp(oldY + (b.drawVy || 0)*b.drawAge + b.easeY - b.y, -6, 6) : 0;
       b.drawVx = continuous ? clamp((b.x - oldX) / sampleDt, -180, 180) : 0;
       b.drawVy = continuous ? clamp((b.y - oldY) / sampleDt, -380, 500) : 0;
       b.drawAge = 0;
@@ -622,7 +627,12 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, we
   function step(dt, now) {
     stepEffects(dt);
     if (guest() && scene === 'play') {
-      for (const b of run.players) b.drawAge = Math.min(1 / 30, (b.drawAge || 0) + dt);
+      const decay = Math.exp(-dt * 36);
+      for (const b of run.players) {
+        b.drawAge = Math.min(.05, (b.drawAge || 0) + dt);
+        b.easeX = (b.easeX || 0) * decay;
+        b.easeY = (b.easeY || 0) * decay;
+      }
     }
     if (room) syncRoom(now);
     if (scene !== 'play') {
@@ -740,8 +750,17 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, we
     }
   }
 
+  // Use one visual position for both the camera and the sprite.
+  function displayPlayer(b) {
+    if (!guest() || !connected || scene !== 'play' || b.drawAge == null) return b;
+    return { ...b,
+      x: clamp(b.x + (b.drawVx || 0)*b.drawAge + b.easeX, 4, run.width - 4),
+      y: clamp(b.y + (b.drawVy || 0)*b.drawAge + b.easeY, 0, run.height + 24)
+    };
+  }
+
   function followPlayers(dt) {
-    let { x, y } = run.players[guest() ? 1 : 0];
+    let { x, y } = displayPlayer(run.players[guest() ? 1 : 0]);
     if (mode === 'local') {
       x = (x + run.players[1].x) / 2;
       y = (y + run.players[1].y) / 2;
@@ -983,12 +1002,7 @@ const PCStory = ({ cx, W, H, BK, heroArt, CAR, ARROW, ANCH, LINK, mkB, drawB, we
     if (visible(run.exit)) drawRescuePoint(run.exit);
     if (scene === 'play') drawB(run.bubble, false);
     for (const player of run.players) {
-      // Fill the display frames between packets, for at most one network interval.
-      const ahead = guest() && connected && scene === 'play' && player.drawAge;
-      const b = ahead ? { ...player,
-        x: clamp(player.x + (player.drawVx || 0) * ahead, 4, run.width - 4),
-        y: clamp(player.y + (player.drawVy || 0) * ahead, 0, run.height + 24)
-      } : player;
+      const b = displayPlayer(player);
       if (b.st !== 2) {
         cx.globalAlpha = .35;
         rect('#202831', b.x - 6, b.y, 12, 2);

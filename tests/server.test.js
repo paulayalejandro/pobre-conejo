@@ -170,3 +170,42 @@ wsTest('la sala rechaza nombres repetidos, números y suplantaciones del creador
     assert.deepEqual(p.w.players,[['abc','Nube',0,false]]);
   } finally { a.ws.close(); b.ws.close(); }
 });
+
+wsTest('el relé compacta solo movimiento y conserva el estado para clientes anteriores y recién llegados', async () => {
+  const host=client(), guest=client(), legacy=client(), late=client();
+  const clients=[host,guest,legacy,late];
+  const join=async(c,alias,motion)=>{
+    c.send({t:'join',room:'pobre-seda',alias,motion});
+    return c.next(m=>m.t==='welcome');
+  };
+  const update=c=>c.next(m=>m.t==='presence'||m.t==='motion');
+  const send=(x,score=0)=>host.send({t:'presence',p:{r:'h',creator:true,umbra:true,
+    b:[x,100,1,1,0,0,0,118,0,x/100],sv:[0,0],
+    w:{ph:'play',gt:x/100,q:1,cn:0,s:[score,0],players:[['abc','Alejoo',0]],h:[[1,0,1,50,24]]}}});
+  try {
+    await Promise.all(clients.map(c=>c.opened));
+    const {peer}=await join(host,'Sol',1);
+    await join(guest,'Luna',1);
+    await join(legacy,'Bosque');
+    send(100);
+    const first=await update(guest);
+    assert.equal(first.t,'presence');
+    assert.equal(first.p.creator,false);
+    assert.equal(first.p.umbra,undefined);
+    await update(legacy);
+    send(104);
+    const compact=await update(guest),full=await update(legacy);
+    assert.deepEqual(compact,{t:'motion',peer,b:full.p.b,gt:full.p.w.gt});
+    assert.ok(JSON.stringify(compact).length < JSON.stringify(full).length/2);
+    const welcome=await join(late,'Nube',1);
+    assert.deepEqual(welcome.peers.find(p=>p.peer===peer).p,full.p);
+    send(108,1);
+    for(const c of [guest,legacy,late])assert.deepEqual((await update(c)).p.w.s,[1,0]);
+    guest.send({t:'presence',p:{r:'g',tk:'xyz',q:1,b:[30,90,1,1,0,0,0,80,0,1]}});
+    assert.equal((await update(host)).t,'presence');
+    guest.send({t:'presence',p:{r:'g',tk:'xyz',q:1,b:[34,90,1,1,0,0,0,80,0,1.05]}});
+    assert.equal((await update(host)).t,'motion');
+    guest.send({t:'presence',p:{r:'g',tk:'xyz',q:2,b:[34,90,1,1,0,0,0,80,0,2]}});
+    assert.equal((await update(host)).p.q,2);
+  } finally {for(const c of clients)c.ws.close()}
+});

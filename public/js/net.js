@@ -34,14 +34,14 @@
     const me = rid();
     let mine = Object.freeze({});
     const others = new Map(); // peer -> frozen Peer
-    let snap = Object.freeze([]);
+    let snap = null;
+    const history = new WeakMap();
     const rebuild = () => {
       snap = Object.freeze([
         Object.freeze({ peer: me, by: null, isMe: true, sameTab: true, kind: 'viewer', guest: false, presence: mine, updatedAt: Date.now() }),
         ...others.values(),
       ]);
     };
-    rebuild();
     return {
       me,
       api: {
@@ -51,21 +51,48 @@
           const next = { ...mine };
           for (const k of Object.keys(patch)) { if (patch[k] === null) delete next[k]; else next[k] = patch[k]; }
           mine = Object.freeze(next);
-          rebuild();
+          snap = null;
           sendPresence(mine);
           return Promise.resolve();
         },
-        peers: () => snap,
+        peers() {
+          if (!snap) rebuild();
+          return snap;
+        },
+        takeMotion(p) {
+          const samples = history.get(p);
+          history.delete(p);
+          return samples;
+        },
         connected: () => isConnected(),
-        leave() { doLeave(); others.clear(); rebuild(); return Promise.resolve(); },
+        leave() { doLeave(); others.clear(); snap = null; return Promise.resolve(); },
       },
       setOther(peer, presence) {
         if (peer === me) return;
-        others.set(peer, Object.freeze({ peer, by: null, isMe: false, sameTab: false, kind: 'viewer', guest: false, presence: Object.freeze(presence || {}), updatedAt: Date.now() }));
-        rebuild();
+        const p = presence || {}, prev = others.get(peer)?.presence;
+        if (Array.isArray(p.b) && Number.isFinite(p.b[9]) && p.b[9] > 0) {
+          // Keep the last few unread positions when several packets arrive
+          // between paints. Only the newest packet may update game state.
+          const samples = prev && history.get(prev);
+          if (samples && p.r === prev.r && p.tk === prev.tk && p.b[4] === prev.b[4]
+            && (p.w || p).q === (prev.w || prev).q && (p.w || p).cn === (prev.w || prev).cn) {
+            samples.push(prev.b);
+            if (samples.length > 4) samples.shift();
+            history.set(p, samples);
+          } else history.set(p, []);
+        }
+        others.set(peer, Object.freeze({ peer, by: null, isMe: false, sameTab: false, kind: 'viewer', guest: false, presence: Object.freeze(p), updatedAt: Date.now() }));
+        snap = null;
       },
-      removeOther(peer) { if (others.delete(peer)) rebuild(); },
-      clearOthers() { if (others.size) { others.clear(); rebuild(); } },
+      motion(peer, b, gt) {
+        const prev = others.get(peer)?.presence;
+        if (!prev || !Array.isArray(b)) return;
+        if (prev.r === 'h' && prev.w && Number.isFinite(gt)) {
+          this.setOther(peer, { ...prev, b, w: { ...prev.w, gt } });
+        } else if (prev.r === 'g') this.setOther(peer, { ...prev, b });
+      },
+      removeOther(peer) { if (others.delete(peer)) snap = null; },
+      clearOthers() { if (others.size) { others.clear(); snap = null; } },
       mine: () => mine,
     };
   }
@@ -101,7 +128,7 @@
           const timer = setTimeout(() => { if (!ready) { left = true; try { ws && ws.close(); } catch {} reject(err('upstream_error', 'no answer from ' + wsUrl())); } }, 6000);
           const open = () => {
             try { ws = new WebSocket(wsUrl()); } catch (e) { clearTimeout(timer); reject(err('upstream_error', String(e && e.message || e))); return; }
-            ws.onopen = () => ws.send(JSON.stringify({ t: 'join', room: name, alias }));
+            ws.onopen = () => ws.send(JSON.stringify({ t: 'join', room: name, alias, motion: 1 }));
             ws.onmessage = ev => {
               let m; try { m = JSON.parse(ev.data); } catch { return; }
               if (m.t === 'welcome') {
@@ -122,6 +149,7 @@
                 named.api.ranking = m;
                 named.api.onRank?.(m);
               } else if (m.t === 'presence') named.setOther(String(m.peer), m.p);
+              else if (m.t === 'motion') named.motion(String(m.peer), m.b, m.gt);
               else if (m.t === 'left') named.removeOther(String(m.peer));
               else if (m.t === 'error' && !ready) { clearTimeout(timer); left = true; ws.close(); reject(err(m.code || 'upstream_error', m.message || 'server error')); }
             };

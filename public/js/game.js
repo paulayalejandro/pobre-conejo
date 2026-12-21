@@ -430,7 +430,7 @@ function horizontalPush(b){
   for(const h of G.hz){
     if(h.k!==8&&h.k!==17)continue;
     const s=currentHz(h);
-    if(s.w)continue;
+    if(!s||s.w)continue;
     if(h.k===8){push+=s.wind;continue}
     const dx=s.x-b.x, distance=Math.hypot(dx,s.y-(b.y-6));
     if(distance>0&&distance<WELL_RANGE)push+=Math.sign(dx)*s.pull*80*(1-distance/WELL_RANGE);
@@ -1242,7 +1242,7 @@ function drawB(b,divine=exclusiveSkin(b),time=G.gt,players=B){
   if(!b.act||b.gone)return;
   const size=players===B?PCMods.size(rule()):1;
   if(players===B&&(b.look||size!==1||b.emote)){
-    PCOutfit.draw(cx,b,time,reducedMotion.matches,divine,size,()=>drawBody(b,divine,time,players));
+    PCOutfit.draw(cx,b,time,reducedMotion.matches,divine,size,()=>drawBody(b,divine,time,players),snapPixel(b.x),snapPixel(b.y));
   }else drawBody(b,divine,time,players)
 }
 function drawBody(b,divine,time,players){
@@ -1264,11 +1264,11 @@ function drawBody(b,divine,time,players){
     cx.fillStyle='#fff';cx.fillRect(bx-8,by-8,3,2);cx.fillRect(bx-9,by-6,1,2);cx.fillRect(bx+7,by+6,2,1);if(!G.net&&B[1].act)drawPlayerTag(b,bx,by-23-(img.height-17));return}
   const design=PCArcade.skin(b.skin);
   drawArcadeTrail(b,design);
-  if(design?.world)PCWorldSkins.aura(cx,design,b.x,b.y-9,G.gt,false,reducedMotion.matches);
+  if(design?.world)PCWorldSkins.aura(cx,design,snapPixel(b.x),snapPixel(b.y)-9,G.gt,false,reducedMotion.matches);
   if(b.inv>0)cx.globalAlpha=reducedMotion.matches ? .78 : .8+.18*Math.cos(G.gt*16);
   const statue=b.emote==='statue'&&time-b.at<1.6;
   drawSprite(b.look?.pure||statue?PCRelics.gild(img):img,x,y);cx.globalAlpha=1;
-  if(design?.world)PCWorldSkins.aura(cx,design,b.x,b.y-9,G.gt,true,reducedMotion.matches);
+  if(design?.world)PCWorldSkins.aura(cx,design,snapPixel(b.x),snapPixel(b.y)-9,G.gt,true,reducedMotion.matches);
   if(!G.net&&B[1].act)drawPlayerTag(b,b.x,y-10)
 }
 // The labels never change. Rasterize the outlined glyphs and arrow just once per seat.
@@ -1984,9 +1984,9 @@ function packB(b,now){
 }
 // The other bunny is drawn from a small buffer of its recent positions, slightly in the past, so uneven message arrival
 // (normal on the internet) still gives smooth movement. Samples carry the sender's clock (index 9); the delay adapts to the jitter.
-function applyB(b,a,now,snap=false){if(!Array.isArray(a))return;const tw=towerOn(),x=clamp(num(a[0]),0,320),y=tw?clamp(num(a[1]),-1e7,1e7):clamp(num(a[1]),-40,260),m0=clamp(num(a[4])|0,0,2),m=m0===2&&b.saveT&&now-b.saveT<1.5?0:m0;
+function applyB(b,a,now,snap=false,history=false){if(!Array.isArray(a))return;const tw=towerOn(),x=clamp(num(a[0]),0,320),y=tw?clamp(num(a[1]),-1e7,1e7):clamp(num(a[1]),-40,260),m0=clamp(num(a[4])|0,0,2),m=m0===2&&b.saveT&&now-b.saveT<1.5?0:m0;
   // Los contactos de hasta tres nubes viajan en el reloj compartido. El primero fija la caída.
-  if(WD.id==='cielo'&&G.ph==='play'&&Array.isArray(a[10]))for(let j=0;j<3;j++){
+  if(!history&&WD.id==='cielo'&&G.ph==='play'&&Array.isArray(a[10]))for(let j=0;j<3;j++){
     const at=a[10][j];
     if(!Number.isFinite(at)||at<0||at>G.gt+.2||at<G.gt-3.1)continue;
     if(NET.role==='h')PCIslands.cloudStep(clouds,j+6,at);
@@ -2003,7 +2003,9 @@ function applyB(b,a,now,snap=false){if(!Array.isArray(a))return;const tw=towerOn
     }
     else if(lag<b.lagMin)b.lagMin=lag;else b.lagMin+=(lag-b.lagMin)*.002;
     b.jit+=(Math.min(.3,lag-b.lagMin)-b.jit)*.08;
-    const t=ts+b.lagMin,buf=b.buf||(b.buf=[]);
+    // Keep the entire buffer on the sender's clock. A new latency minimum
+    // must not stretch or compress the interval between consecutive samples.
+    const t=ts,buf=b.buf||(b.buf=[]);
     if(!buf.length||t>buf[buf.length-1].t){buf.push({t,x,y,vx:b.netVx,vy:b.netVy,f:b.f,st:b.st});if(buf.length>24)buf.shift()}}
   else{b.buf=null;b.playAt=null;b.lagMin=null}
 }
@@ -2012,11 +2014,11 @@ function stepRemoteB(b,dt,now){
   let x=b.tx,y=b.ty;const buf=b.buf;
   if(buf&&buf.length){
     // Slew playback toward the new delay instead of jumping backwards when jitter grows.
-    const target=now-clamp(.032+b.jit*1.8,.032,.12),last=buf[buf.length-1];
+    const target=now-b.lagMin-clamp(.018+b.jit*1.8,.018,.11),last=buf[buf.length-1];
     const next=b.playAt==null?target:b.playAt+dt;
-    const rt=b.playAt=Math.abs(target-next)>.2?target:next+clamp(target-next,-.12*dt,.12*dt);
+    const rt=b.playAt=Math.abs(target-next)>.2?target:next+clamp((target-next)*5,-.08,.08)*dt;
     let shown;
-    if(rt>=last.t){const a=Math.min(rt-last.t,.05);x=last.x+last.vx*a;y=last.y+last.vy*a;shown=last}
+    if(rt>=last.t){const a=Math.min(rt-last.t,.065);x=last.x+last.vx*a;y=last.y+last.vy*a;shown=last}
     else if(rt<=buf[0].t){x=buf[0].x;y=buf[0].y;shown=buf[0]}
     else{let i=buf.length-2;while(i>0&&buf[i].t>rt)i--;const p=buf[i],q=buf[i+1],u=(rt-p.t)/(q.t-p.t||1);x=p.x+(q.x-p.x)*u;y=p.y+(q.y-p.y)*u;shown=u<.5?p:q}
     // facing and animation frame follow the delayed position, not the newest message
@@ -2061,7 +2063,7 @@ function applyW(w,now){if(!w||typeof w!=='object')return;const prev=G.ph,ph=['lo
     // Once the round is over nothing moves any more: show everyone where the host left them.
     if(board&&ph!=='play'){view=board;for(const [i,x,y] of board.players)if(B[i]){B[i].x=x;B[i].y=y}}
   }
-  else{board=view=null;PRED.reset();viewIn(null)}
+  else if(board||view||fresh){board=view=null;PRED.reset();viewIn(null)}
   if(!WD.vertical||ph==='lobby')TW=null;else twApply(w.tw,ph,!sameRound);
   if(ph==='play'&&fresh){
     loadArcadeSkins();
@@ -2083,7 +2085,10 @@ function applyW(w,now){if(!w||typeof w!=='object')return;const prev=G.ph,ph=['lo
   }
   G.car=Array.isArray(w.c)?{id:num(w.c[0]),x:num(w.c[1]),y:num(w.c[2])}:null;
   G.gd=Array.isArray(w.g)?{id:num(w.g[0]),x:num(w.g[1]),y:num(w.g[2]),u:num(w.g[3])}:null;
-  G.hz=(Array.isArray(w.h)?w.h:[]).slice(0,80).filter(Array.isArray).map(a=>({id:num(a[0]),k:num(a[1]),t0:num(a[2]),a:num(a[3]),b:num(a[4]),c:num(a[5]),d:num(a[6])}))
+  // The compact WebSocket update reuses the already validated obstacle list.
+  if(fresh||!w.h||NET.lastHazards!==w.h){
+    NET.lastHazards=w.h;
+    G.hz=(Array.isArray(w.h)?w.h:[]).slice(0,80).filter(Array.isArray).map(a=>({id:num(a[0]),k:num(a[1]),t0:num(a[2]),a:num(a[3]),b:num(a[4]),c:num(a[5]),d:num(a[6])}))
     .filter(h=>Number.isInteger(h.k)&&h.k>=20?PCIslands.valid(h,WD):Number.isInteger(h.k)&&h.k>=0&&h.k<=19&&(h.k!==0||h.b>0)&&(h.k!==4||(h.c>.5&&h.d>0))&&(![5,8,10].includes(h.k)||h.c>2)
       &&(h.k!==10||(h.b===0&&h.a>=0&&h.a<=GY)||(h.b===1&&h.a>=AL+5&&h.a<=AR-5))
       &&(h.k<11||h.k>13||(WD.id==='fabrica'&&h.a>=AL+31&&h.a<=AR-31))
@@ -2093,6 +2098,7 @@ function applyW(w,now){if(!w||typeof w!=='object')return;const prev=G.ph,ph=['lo
       &&(h.k<17||WD.id==='luna')&&(h.k!==17||(h.a>=AL+WELL_RANGE&&h.a<=AR-WELL_RANGE&&h.b>=30&&h.b<=GY-10))
       &&(h.k<18||Math.abs(h.d)===1)&&(h.k!==18||(h.b>=65&&h.b<=GY-24))
       &&(h.k!==19||(Number.isInteger(h.c)&&h.c>=0&&h.c<PHASE_STOPS.length)));
+  }
   if(ph==='play'){
     NET.clockAt=now;NET.clockGt=Math.max(0,num(w.gt));const off=NET.clockGt-now;
     if(fresh||NET.clkOff==null||off>NET.clkOff||NET.clkOff-off>.5)NET.clkOff=off;else NET.clkOff+=(off-NET.clkOff)*.01;
@@ -2114,6 +2120,10 @@ function readBunny(b,pr,now){
   b.creatorSkin=NET.nr.certified?readCreatorSkin(pr):'';
   const oldSkin=b.skin;
   if(WD.mini&&G.ph!=='lobby'){b.skin=PCArcade.skin(pr.b?.[6])?.id||0;return}
+  const earlier=NET.nr.takeMotion?.(pr);
+  if(earlier?.length&&G.ph==='play'){
+    for(const sample of earlier)applyB(b,sample,now,false,true);
+  }
   applyB(b,pr.b,now);b.mode=b.rm;
   if(G.ph==='lobby'&&b.skin&&b.skin!==oldSkin)warmBunny(arcadeSprite(b.skin));
   const me=B[NET.me];
@@ -2210,8 +2220,9 @@ function netIn(now){
   }
   NET.miss=0;
   if(host!==NET.lastPr){
+    const sameRoster=NET.hostSeen&&Array.isArray(host.w?.players)&&host.w.players===NET.lastPr?.w?.players;
     NET.lastPr=host;
-    if(!applyRoster(host.w))return;
+    if(!sameRoster&&!applyRoster(host.w))return;
     NET.hostSeen=true;
     applyW(host.w,now);readBunny(B[0],host,now);
     if(G.ph==='lobby')refreshWait()

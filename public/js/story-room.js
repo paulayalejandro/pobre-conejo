@@ -5,7 +5,7 @@ const PCStoryRoom = (room, role, code) => {
   let received = -Infinity, creatorSkin = '';
   let lastSerial = -1;
   let serial = 0;
-  let sent = -Infinity;
+  let sent = -Infinity, nextSend = null;
   let lastPayload = '';
 
   function receive(now) {
@@ -31,11 +31,13 @@ const PCStoryRoom = (room, role, code) => {
     // Sample guest controls at up to 60 Hz. Unchanged controls still use the
     // heartbeat below. Keep the much larger host snapshot at 30 Hz.
     const interval = role === 'g' ? 1 / 60 : 1 / 30;
-    if (now - sent < interval - .001 || !room.connected()) return;
+    if (!room.connected() || (nextSend !== null && now < nextSend - .001)) return;
     const data = typeof snapshot === 'function' ? snapshot() : snapshot;
     const payload = JSON.stringify([partner, data]);
     if (payload === lastPayload && now - sent < .5) return;
     lastPayload = payload;
+    // Preserve fractional time across host frames on high-refresh screens.
+    nextSend = (role === 'h' ? Math.max(now - interval / 2, nextSend ?? now) : now) + interval;
     sent = now;
     room.presence({ story: { role, id, to: partner, serial: ++serial, data } }).catch(() => {});
   }
