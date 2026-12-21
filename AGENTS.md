@@ -197,6 +197,8 @@ Los ciclos de cada isla siguen el reloj `G.gt`. Los efectos de contacto se calcu
 
 Los minijuegos usan `scene`, la máscara de luz `lights` y las funciones de dibujo.
 
+**Minijuegos en pausa** (a petición de Alejandro y Paula). `MINIGAMES_OPEN` en `game.js` es `false`: `paused(w)` cierra todo lo que lleva `mini` y también Cosecha de estrellas (`harvest`). `worldOf` nunca devuelve un juego en pausa, y `worldPicker` los muestra con cadenas y candado sin cambiar el mundo elegido (`pausedShelf`). No borres su código ni los saques de `WORLDS`, porque los índices de red dependen del orden. Para reactivarlos basta con poner `MINIGAMES_OPEN` a `true` y quitar el aviso del README. Las pruebas de extremo a extremo los abren definiendo `window.PC_MINIGAMES` antes de cargar la página.
+
 ### 4.7 El Ascensor (`tower.js` + `game.js`)
 Mundo vertical (`vertical:true` en `PCWorlds.list`; se oculta si falta `window.PCTower`). Récords `pc-best-<modo>-ascensor` en **plantas**.
 

@@ -19,8 +19,11 @@ try {
   const executablePath = process.env.CHROMIUM_PATH;
   browser = await chromium.launch(executablePath ? { executablePath } : {});
   const errors = [];
-  const page = async () => {
+  // Players find the minigames locked. The rest of the test opens them to keep their code checked.
+  const open = p => p.addInitScript(() => { window.PC_MINIGAMES = true; });
+  const page = async (unlock = true) => {
     const p = await browser.newPage();
+    if (unlock) await open(p);
     p.setDefaultTimeout(9000);
     p.on('pageerror', e => errors.push(e.message));
     p.on('console', m => { if (m.type() === 'error' && !m.text().includes('Failed to load resource')) errors.push(m.text()); });
@@ -29,8 +32,42 @@ try {
     await p.click('[data-a=arcade]');
     return p;
   };
-  const host = await page();
   const click = (p, action) => p.click('[data-a="'+action+'"]');
+  const player = await page(false);
+  // A minigame saved as the last choice before the pause falls back to the Forest.
+  await player.evaluate(()=>localStorage.setItem('pc-world','ladron'));
+  await player.reload();
+  await click(player,'arcade');
+  assert.equal(await player.locator('.shelf-locked').count(),5);
+  for (const group of [3,4,5,6,7]) {
+    await click(player,'shelf-'+group);
+    const cards = player.locator('.world-card');
+    assert.ok(await cards.count());
+    assert.equal(await cards.count(), await player.locator('.world-card.locked .lock').count());
+    assert.match(await player.innerText('.locked-note'),/deshabilitados por el momento/);
+    await cards.first().click({force:true});
+    assert.match(await player.innerText('#toast'),/deshabilitados/);
+  }
+  assert.equal(await player.locator('[data-a^=rounds-]').count(),0);
+  await click(player,'solo');
+  await player.waitForFunction(()=>__PC.G.ph==='play');
+  assert.equal(await player.evaluate(()=>__PC.world),'bosque');
+  assert.equal(await player.evaluate(()=>__PC.challenge),null);
+  await player.reload();
+  await click(player,'arcade');
+  await click(player,'online');
+  await click(player,'create');
+  await click(player,'shelf-7');
+  assert.equal(await player.locator('.world-card.locked').count(),1);
+  await player.locator('.world-card.locked').click({force:true});
+  assert.equal(await player.evaluate(()=>__PC.world),'bosque');
+  await click(player,'shelf-2');
+  await click(player,'hworld-neon');
+  assert.equal(await player.evaluate(()=>__PC.world),'neon');
+  assert.deepEqual(errors,[]);
+  await player.close();
+  step('los minijuegos aparecen con candado y no se abren ni en solitario ni desde una sala');
+  const host = await page();
   const catalogue = await host.evaluate(() => [...PCIslands.list, ...PCParty.list].map(w=>[w.id,w.group||1+Math.floor(w.theme/5),w.min||1]));
   assert.equal(catalogue.length,29);
   for (const [id,group,min] of catalogue) {
@@ -96,6 +133,7 @@ try {
   const near = await page(), far = await browser.newPage();
   far.setDefaultTimeout(9000);
   far.on('pageerror', e => errors.push(e.message));
+  await open(far);
   await far.addInitScript(lag);
   await far.route('https://fonts.**', r => r.abort());
   await far.goto(url);
