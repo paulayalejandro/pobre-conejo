@@ -23,6 +23,11 @@ const PCShop=(()=>{
     }
     for(const [key,n] of Object.entries(raw?.levels||{}))
       if(/^\d{1,3}$/.test(key)&&Number.isInteger(n)&&n>=2&&n<=5)e.levels[key]=n;
+    for(const key of ['favorites','recent']){
+      if(!Array.isArray(raw?.[key]))continue;
+      const ids=raw[key].map(id=>id===0?0:PCArcade.skin(id)?.id).filter(Number.isInteger);
+      e[key]=[...new Set(ids)].slice(0,key==='recent'?10:PCArcade.catalogue.length+1);
+    }
     const q=raw?.pending;
     if(q&&/^[a-f0-9]{32}$/.test(q.id)&&[250,500,1000].includes(q.amount)&&typeof q.name==='string')
       e.pending={id:q.id,amount:q.amount,name:q.name,slot:q.slot===1?1:0};

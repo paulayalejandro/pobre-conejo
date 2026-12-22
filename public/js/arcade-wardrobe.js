@@ -154,7 +154,14 @@ window.PCArcade = (() => {
   function update(change) {
     const write = () => {
       const profiles = read();
+      const before = profiles.map(p => p.equipped);
       const result = change(profiles);
+      // Remember the previous outfit even on the first change after an upgrade.
+      profiles.forEach((p,i) => {
+        if(p.equipped===before[i])return;
+        const extras=p.extras??=PCShop.empty();
+        extras.recent=[...new Set([p.equipped,before[i],...(extras.recent||[])])].slice(0,10);
+      });
       memory = profiles;
       if (storageAvailable) {
         try { localStorage.setItem(KEY,JSON.stringify(profiles)); }
@@ -199,5 +206,11 @@ window.PCArcade = (() => {
     const profile = profiles[slot];
     if (id === 0 || profile.owned.includes(id)) profile.equipped = id;
   });
-  return { COST, catalogue, skin, dress, read, update, credit, buy, spend, equip };
+  const toggleFavorite = (slot,id) => update(profiles => {
+    const p=profiles[slot];
+    if(id!==0&&!p.owned.includes(id))return;
+    const extras=p.extras??=PCShop.empty(),list=extras.favorites||[];
+    extras.favorites=list.includes(id)?list.filter(n=>n!==id):[id,...list];
+  });
+  return { COST, catalogue, skin, dress, read, update, credit, buy, spend, equip, toggleFavorite };
 })();

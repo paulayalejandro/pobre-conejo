@@ -166,7 +166,6 @@ try {
   await Promise.all([A.click('[data-a=shop]'), B.click('[data-a=shop]')]);
   for (const p of [A,B]) {
     assert.equal(await p.locator('[data-a=profile-1]').count(), 0, 'online solo presenta el perfil del jugador local');
-    await p.locator('.shop-collection summary').click();
     await p.click('[data-a=equip-0]');
     await p.waitForFunction(() => PCArcade.read()[0].equipped === 0);
   }
