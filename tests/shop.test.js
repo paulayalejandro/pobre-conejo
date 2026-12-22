@@ -56,3 +56,23 @@ test('compras y consumos respetan el saldo, la propiedad y las combinaciones',as
   assert.equal(await shop.transact(1,'use','cosmos'),false);
   assert.equal(wallet.read()[1].balance,25);
 });
+
+test('favoritas e historial se guardan por cartera, sin cambiar el saldo ni desbloquear skins',async()=>{
+  const {wallet,owned}=make(328);
+  await wallet.toggleFavorite(0,0);
+  await wallet.toggleFavorite(0,250);
+  await wallet.toggleFavorite(1,250);
+  await wallet.equip(1,250);
+  const uses=owned.slice(-12);
+  for(const id of uses)await wallet.equip(0,id);
+  await wallet.equip(0,248);
+  const [a,b]=wallet.read();
+  assert.deepEqual([...a.extras.favorites],[250,0]);
+  assert.deepEqual([...a.extras.recent],[248,250,249,247,246,245,244,243,242,241]);
+  assert.equal(a.balance,328);
+  assert.equal(a.owned.length,owned.length);
+  assert.equal(b.extras,undefined);
+  assert.equal(b.equipped,0);
+  await wallet.toggleFavorite(0,250);
+  assert.deepEqual([...wallet.read()[0].extras.favorites],[0]);
+});

@@ -1497,10 +1497,7 @@ const menuOption=(action,title,description,icon)=>`
 const tile=(action,title,sub,icon,{hot=false,id='',on=null,cls=''}={})=>`<button class="tile${hot?' hot':''}${cls?' '+cls:''}" data-a="${action}"${id?` id="${id}"`:''}${on===null?'':` aria-pressed="${on}"`}>
   <span class="tile-ico" aria-hidden="true">${icon}</span><strong>${title}</strong>${sub?`<small>${sub}</small>`:''}</button>`;
 const keycaps=ks=>`<span class="keys" aria-hidden="true">${ks.map(k=>`<kbd>${k}</kbd>`).join('')}</span>`;
-let shopSlot=0,collectionOpen=false,shopBusy=false;
-const allWorldSkins=PCArcade.catalogue.filter(d=>d.world);
-let worldSkins=allWorldSkins;
-let previewIndex=0,lastExclusiveFrame=-1;
+let shopSlot=0,shopBusy=false,lastExclusiveFrame=-1;
 function paintExclusives(time,force=false){
   if(!ranks.isCreator(shopSlot)||(!force&&time-lastExclusiveFrame<1/30))return;
   const scene=$('#eclipse-view');
@@ -1510,31 +1507,19 @@ function paintExclusives(time,force=false){
     lastExclusiveFrame=time;
   }
 }
-function selectPreview(index){
-  previewIndex=(index+worldSkins.length)%worldSkins.length;
-  const design=worldSkins[previewIndex],profile=PCArcade.read()[shopSlot];
-  const fresh=worldSkins===PCTenIslands.list;
-  $('#look-name').textContent=design.name;
-  $('#look-detail').textContent=design.description||'';
-  $('[data-a="look-new"]').setAttribute('aria-pressed',String(fresh));
-  $('[data-a="look-all"]').setAttribute('aria-pressed',String(!fresh));
-  $('#look-position').textContent=(previewIndex+1)+' / '+worldSkins.length;
-  $('#look-status').textContent=profile.equipped===design.id&&!ranks.wearing(shopSlot)?'En uso':profile.owned.includes(design.id)?'En tu colección':'Por desbloquear';
-  for(const button of ov.querySelectorAll('[data-look]')){
-    button.hidden=fresh&&!worldSkins.some(d=>d.world===button.dataset.look);
-    button.setAttribute('aria-pressed',String(button.dataset.look===design.world));
-  }
-  paintPreview(performance.now()/1000)
-}
-function paintPreview(time){
+function paintPreview(d,time){
   const scene=$('#look-scene');
   if(!scene)return;
-  const d=worldSkins[previewIndex],still=reducedMotion.matches,t=still?0:time;
+  const still=reducedMotion.matches,t=still?0:time;
   const g=scene.getContext('2d'),x=62,y=21;
   // Twice the logical size, like the game, for the half-pixel diagonals.
   g.setTransform(2,0,0,2,0,0);
   g.clearRect(0,0,92,42);
   g.imageSmoothingEnabled=false;
+  if(!d.world){
+    const img=(arcadeSprite(d.id)||BS[G.net?NET.me:shopSlot]).r[Math.floor(t*12)%2];
+    g.drawImage(img,46-img.width/2,30-img.height);return
+  }
   if(d.tenIslands){
     arcadeSprite(d.id);
     const frame=Math.floor(t*6)%2;
@@ -1553,32 +1538,6 @@ function paintPreview(time){
   g.drawImage(arcadeSprite(d.id).r[Math.floor(phase)%2],x-12,y-14);
   PCWorldSkins.aura(g,d,x,y,t,true,still);
 }
-function gallery(){
-  return `<details class="lookbook">
-    <summary>Ver las ${allWorldSkins.length} skins de los mundos</summary>
-    <div class="look-worlds look-series">
-      <button data-a="look-all">Todos los mundos</button>
-      <button data-a="look-new">Las diez islas · 50 nuevas</button>
-    </div>
-    <div class="look-worlds">${WORLDS.filter(w=>allWorldSkins.some(d=>d.world===w.id)).map(w=>`<button data-a="look-${w.id}" data-look="${w.id}">${w.name}</button>`).join('')}</div>
-    <div class="look-view">
-    <div class="look-stage">
-      <button data-a="look-prev" aria-label="Skin anterior">◀</button>
-      <canvas id="look-scene" width="184" height="84" aria-hidden="true"></canvas>
-      <button data-a="look-next" aria-label="Skin siguiente">▶</button>
-    </div>
-    <div class="look-caption" aria-live="polite"><strong id="look-name"></strong>
-      <span id="look-position"></span><span id="look-status"></span></div>
-    <div id="look-detail"></div>
-    </div>
-  </details>`
-}
-ov.addEventListener('toggle',event=>{
-  if(event.target.matches('.lookbook')&&event.target.open){
-    selectPreview(previewIndex);
-    event.target.scrollIntoView({block:'center'})
-  }
-},true);
 let shopOpening=false;
 const roundShop=()=>G.ph==='over'&&(ovState==='shop'||shopOpening);
 const guestRequested=()=>NET?.role==='g'&&(NET.ctPending||NET.mapPending||NET.rq!==NET.rqAt);
@@ -1650,7 +1609,7 @@ async function openSkinShop(){
   refreshRoundOptions();
   try{await Promise.all([arcadeCredit,ranks.ready])}finally{shopOpening=false}
   if(ovState!==from||NET!==room||G.q!==q||G.cn!==cn){refreshRoundOptions();return}
-  market.reset();shopSlot=0;collectionOpen=false;show('shop');
+  market.reset();skinBrowser.reset();shopSlot=0;show('shop');ov.scrollTop=0;
 }
 
 function contTile(){const plan=contPlan(),cost=contCost(G.cn);
@@ -1664,6 +1623,8 @@ const ranks=PCRanks({worlds:WORLDS.filter(w=>!w.mini&&!w.goal),esc,ov,show,carro
 ov.addEventListener('rank-select',e=>act('world-'+e.detail));
 const market=PCMarket({ov,ranks,refresh:()=>{loadArcadeSkins();show('shop')},slot:()=>shopSlot,
   hero:id=>(arcadeSprite(id)||BS[0]).r[0],toast,esc,still:()=>reducedMotion.matches,sound:()=>{if(sfxOn)PCEffects.chime(tone)}});
+const skinBrowser=PCSkinBrowser({ov,slot:()=>shopSlot,wearing:()=>ranks.wearing(shopSlot),
+  preview:id=>arcadePreview(id,G.net?NET.me:shopSlot),paint:paintPreview,esc,toast,equip:id=>changeSkin('equip-'+id)});
 const screens={
   ranks:()=>ranks.render(),
   story:()=>story.overlay(),
@@ -1709,7 +1670,8 @@ const screens={
     const complete=owned.length===PCArcade.catalogue.length;
     const fromRound=G.ph==='over';
     const slots=fromRound&&(G.net||!B[1].act)?[0]:[0,1];
-    return `<div class="arcade-shop">
+    return `<div class="arcade-shop${market.skins?' skin-store':''}">
+      ${market.skins?'<div class="shop-top">':''}
       <div class="shop-header"><h2>Tienda de Arcade</h2>
       ${fromRound?'':'<button data-a="arcade">Volver</button>'}</div>
       ${fromRound?`<div class="row"><button data-a="shop-back">Volver a resultados</button>
@@ -1721,9 +1683,11 @@ const screens={
           ${carrotCount(profiles[slot].balance)}
         </button>`).join('')}
       </div>
+      ${market.skins?'</div><div class="shop-layout">':''}
       ${market.tabs()}
       ${!market.skins?market.panel(profiles[shopSlot],shopSlot):`
-      ${ranks.isCreator(shopSlot)?`<section class="eclipse-card umbra-card">
+      <div class="armory">
+      ${ranks.isCreator(shopSlot)?`<div class="creator-pair"><section class="eclipse-card umbra-card">
         <canvas id="umbra-view" width="208" height="128" aria-label="Umbra y su agujero negro con estrellas en espiral"></canvas>
         <div><small>✦ DIVINA · SOLO PARA ALEJOO</small>
           <strong>Umbra</strong><span>Corazón del Vacío</span>
@@ -1736,27 +1700,19 @@ const screens={
           <strong>Aureón</strong><span>Dios del Eclipse</span>
           <button data-a="divine" aria-pressed="${divine==='eclipse'}">${divine==='eclipse'?'Equipada · Quitar':'Equipar'}</button>
         </div>
-      </section>`:''}
+      </section></div>`:''}
       <div class="shop-offer">
         <img class="shop-preview" src="${arcadePreview(equipped,G.net?NET.me:shopSlot)}" alt="">
-        <div>
-          <strong>${divine?'Reserva · ':''}${current?.name||'Conejo clásico'}</strong>${current?.world?` <span class="look-family">${current.family}</span>`:''}
-          <p class="shop-balance">${owned.length} de ${PCArcade.catalogue.length} skins</p>
-          <p class="small" role="status">${result?`Has desbloqueado ${result.name}${divine?'. Tu skin exclusiva sigue equipada.':' y ya la llevas puesta.'}`:complete?'¡Colección completa!':'Recibe una skin al azar de las que te faltan.'}</p>
-          <button class="hot" data-a="buy-skin" ${complete||balance<PCArcade.COST?'disabled':''}>Desbloquear · ${PCArcade.COST} zanahorias</button>
+        <div class="shop-equipped">
+          <small>${divine?'En reserva':'En uso'} · ${owned.length} / ${PCArcade.catalogue.length} skins</small>
+          <strong>${current?.name||'Conejo clásico'}</strong>
+          <progress aria-label="Skins desbloqueadas" max="${PCArcade.catalogue.length}" value="${owned.length}"></progress>
         </div>
+        <button class="hot" data-a="buy-skin" ${complete||balance<PCArcade.COST?'disabled':''}>${complete?'Colección completa':'Desbloquear al azar · '+PCArcade.COST+' '+carrotIcon}</button>
       </div>
-      ${gallery()}
-      <details class="shop-collection" ${collectionOpen?'open':''}>
-        <summary>Mi colección</summary>
-        <div class="skin-grid">${[0,...owned].map(id=>{
-          const item=PCArcade.skin(id);
-          return `<button data-a="equip-${id}" aria-pressed="${!divine&&id===equipped}">
-            <img src="${arcadePreview(id,G.net?NET.me:shopSlot)}" alt=""><span>${item?.name||'Conejo clásico'}</span>
-            <small>${!divine&&id===equipped?'En uso':item?.world?item.family:item?.trail?'Con estela':'Equipar'}</small>
-          </button>`;
-        }).join('')}</div>
-      </details>`}
+      ${result?`<p class="small" role="status">Has desbloqueado ${result.name}${divine?'. Tu skin exclusiva sigue equipada.':' y ya la llevas puesta.'}</p>`:''}
+      ${skinBrowser.render(profiles[shopSlot])}
+      </div></div>`}
       ${fromRound?'':'<p class="small">En solitario y online se usa el perfil Jugador 1 de este ordenador.</p>'}
     </div>`;
   },
@@ -1934,21 +1890,10 @@ function act(a){
   if(a.startsWith('world-')||a.startsWith('hworld-')){const host=a[0]==='h';if(host&&!(NET?.role==='h'&&G.ph==='lobby'))return;
     const w=worldOf(a.slice(host?7:6));pausedShelf=null;store.set('pc-world',w.id);setWorld(w);show(host?'host':'arcade');if(host)refreshLobby();ov.querySelector(`[data-a="${a}"]`)?.focus({preventScroll:true});return}
   if(a==='shop'){void openSkinShop();return}
-  if(a.startsWith('look-')){
-    if(a==='look-new'||a==='look-all'){
-      worldSkins=a==='look-new'?PCTenIslands.list:allWorldSkins;
-      selectPreview(0)
-    }else if(a==='look-prev'||a==='look-next')selectPreview(previewIndex+(a==='look-next'?1:-1));
-    else {
-      selectPreview(worldSkins.findIndex(d=>d.world===a.slice(5)));
-      $('.look-view').scrollIntoView({block:'nearest'});
-    }
-    return
-  }
   if(a==='shop-back'){if(!shopBusy)show('over');return}
   if(a==='profile-0'||a==='profile-1'){
     if(shopBusy)return;
-    market.clearPreview();shopSlot=Number(a.slice(-1));collectionOpen=false;show('shop');
+    market.clearPreview();shopSlot=Number(a.slice(-1));show('shop');
     ov.querySelector(`[data-a="${a}"]`).focus({preventScroll:true});return
   }
   if(a==='divine'||a==='umbra'||a==='buy-skin'||a.startsWith('equip-')){void changeSkin(a);return}
@@ -1975,7 +1920,7 @@ async function changeSkin(action){
   const back=$('[data-a="shop-back"]');
   if(back)back.disabled=true;
   refreshRoundOptions();
-  collectionOpen=ov.querySelector('.shop-collection').open;
+  const scroll=ov.scrollTop;
   let result;
   try{
     if(action==='buy-skin')result=await PCArcade.buy(slot);
@@ -1996,8 +1941,8 @@ async function changeSkin(action){
     refreshRoundOptions();
   }
   if(ovState==='shop'&&slot===shopSlot){
-    show('shop',result);
-    const next=ov.querySelector(`[data-a="${action}"]:enabled`)||ov.querySelector('.shop-collection summary');
+    show('shop',result);ov.scrollTop=scroll;
+    const next=ov.querySelector(`[data-a="${action}"]:enabled`)||ov.querySelector('[data-scope][aria-pressed=true]');
     next?.focus({preventScroll:true});
   }
 }
@@ -2355,7 +2300,7 @@ function runFrame(t,paint=true){const raw=Math.max(0,(t-last)/1000);last=t;try{
       draw();drawHud();
       if(ovState==='shop'&&!reducedMotion.matches){
         paintExclusives(now);
-        if(ov.querySelector('.lookbook[open]'))paintPreview(now)
+        skinBrowser.paint(now)
       }
     }}
 }catch(e){console.error(e)}finally{taps.clear()}}
