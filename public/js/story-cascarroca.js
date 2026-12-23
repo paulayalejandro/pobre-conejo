@@ -6,7 +6,7 @@
   const cycle = 630;
   const times = [
     [36, 174, 305],  // fijar el blanco, dejar leer la sombra y soltar una piedra
-    [286],           // la segunda pasada va acompañada de una piedra
+    [68, 286],      // la broca busca la veta mientras el casco barre la superficie
     [60, 220, 330]   // el taladro atraviesa ahora las dos capas
   ];
   const smooth = t => Math.max(0, Math.min(1, t));
@@ -65,7 +65,7 @@
     e.dir = -side;
     if (e.start >= 0 && !e.defeated) {
       for (const [i, start] of times[e.phase].entries()) {
-        fall(e, t - start, e.phase === 2 || (e.phase === 0 && i === 1));
+        fall(e, t - start, e.phase > 0 || i === 1);
       }
       if (e.phase === 1) {
         const d = t - 20;

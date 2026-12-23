@@ -101,9 +101,13 @@ Retirados el modo y los mapas antiguos. El nuevo cliente integra mandos, mapa, d
 
 Las secuencias de la crítica fallaron antes de corregir. En 1-S se cerró el hueco que permitía caer sin activar la placa. En 1-7 el segundo buzón se guarda antes del arranque incluso al saltarlo y la alerta se ve en las dos cámaras. Pasan ambas regresiones y once comprobaciones de niveles y máquina.
 
+### Obligar a cambiar de refugio durante la embestida de Cascarroca
+
+La segunda fase se podía esperar casi entera sin moverse. Ahora dos caídas perforan la veta mientras el casco barre el suelo. El aviso señala toda la profundidad. Regeneradas y comprobadas las tres grabaciones de 1-8 y la arena de ensayo con uno y dos mandos.
+
 ## Siguiente paso exacto
 
-Ajustar la segunda fase del casco para que haga falta moverse bajo tierra. Realzar las llaves y el hundimiento del río. Regenerar las láminas y capturas afectadas.
+Hacer que los troncos naveguen con el jugador y cambiar la secuencia de apoyos del regreso. Mostrar cuánto falta para que se hundan y la conexión entre llaves y puertas.
 
 ## Pendiente antes de pedir la revisión del Bosque
 

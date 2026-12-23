@@ -20,7 +20,7 @@ function play(s) {
   const goal = 16 * (e.lap % 2 ? 4 + e.phase : 15 - e.phase) + 8;
   if (t >= 382 && t < 450) return Math.abs(b.x - goal) < 3 ? 0 : b.x < goal ? 2 : 1;
   if (e.phase === 0) return [55, 188, 322].some((a) => t >= a && t < a + 30) ? dir : 0;
-  if (e.phase === 1) return t === 35 ? 8 : t >= 90 && t < 150 ? dir : 0;
+  if (e.phase === 1) return t === 35 ? 8 : t >= 90 && t < 150 ? dir : t >= 310 && t < 334 ? 3 - dir : 0;
   return t >= 78 && t < 105
     ? dir
     : t === 186
