@@ -25,9 +25,13 @@ Fondos en capas desde el ocaso a la estafeta, suelo, ramas, piedra, veta y hueco
 
 Cinco pruebas nuevas verifican el paso de los dos jugadores por una puerta ya abierta, la devolución de una caja sin atraparlos, una llave guardada y una zanahoria que no se duplica, el rebote de un paquete y la recuperación de ramas y troncos. Una placa mantiene el pestillo abierto hasta cambiar de intento o recuperar un buzón anterior. Pasan las veinte pruebas de Historia existentes hasta este punto.
 
+### Añadir cinco enemigos, coberturas y persecución con excavadora
+
+La patrulla del escarabajo, el topillo y el salto del pez no envían coordenadas. El pájaro avisa durante 48 pasos, sus disparos se bloquean al encontrar una caja y el guardián necesita una caja que caiga. La excavadora espera al jugador, arranca tras el aviso y elimina el suelo. Corregido el cambio continuo de buzón si los dos jugadores esperan en lugares distintos. Pasan 26 pruebas de Historia.
+
 ## Siguiente paso exacto
 
-Preparar los cinco enemigos, disparos que se puedan bloquear y el frente de excavación con pausa de relevo. Comprobar avisos, colisiones y estado tras una caída.
+Programar la arena en tres fases de Cascarroca, con ataques anunciados al suelo y bajo tierra y ventana para golpear la barriga al salir. Construir antes de los mapas el reproductor, el control de márgenes y la red.
 
 ## Pendiente antes de pedir la revisión del Bosque
 

@@ -87,9 +87,10 @@ const PCStoryEntities = (() => {
     });
   }
   register('post', {
+    create: () => ({ lit: 0 }), state: { lit: bit },
     pose(s, e) { e.active = s.post === e.i; },
     touch(s, e, b) {
-      if (s.post !== e.i && b.on && near(b, e, 15)) s.nextPost = e.i;
+      if (!e.lit && b.on && near(b, e, 15)) s.nextPost = e.i;
     }
   });
   register('spike', {

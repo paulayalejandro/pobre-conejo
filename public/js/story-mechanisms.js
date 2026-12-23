@@ -125,4 +125,29 @@
       emitAt(s, 'log', e);
     }
   });
+
+  // El taladro se detiene al borde del descanso. Otro motor puede arrancar
+  // más adelante. Al recuperar el buzón se reconstruye el corte del terreno.
+  register('drill', {
+    params: { end: range(1, 255), trigger: range(1, 255), delay: range(35, 360), speed: range(35, 113) },
+    check(p, cols, rows, fail) {
+      if (p.x >= p.trigger || p.trigger >= p.end || p.end >= cols) fail('recorrido de excavadora inválido');
+    },
+    create: p => ({ x: p.x * 16 - 32, y: 0, w: 32, h: p.y * 16, start: -1, dir: 1 }),
+    state: { start: frame }, underground: true,
+    pose(s, e) {
+      const p = e.spec, t = e.start < 0 ? 0 : s.tick - e.start;
+      e.warn = e.start >= 0 && t < p.delay ? (t + 1) / p.delay : 0;
+      e.active = t >= p.delay;
+      e.x = Math.min(p.end * 16, p.x * 16 + Math.max(0, t - p.delay) * p.speed / 60) - e.w;
+      if (e.active) s.edge = Math.max(s.edge, e.x + e.w);
+    },
+    touch(s, e, b, fx) {
+      if (e.start < 0 && b.x >= e.spec.trigger * 16) {
+        e.start = s.tick;
+        emitAt(s, 'drill', e);
+      }
+      if (e.active && b.x < e.x + e.w) fx.hit(s, b, true);
+    }
+  });
 })(typeof module !== 'undefined' ? require('./story-entities.js') : PCStoryEntities);

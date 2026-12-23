@@ -4,6 +4,19 @@ const { sim, laboratory, advance } = require('./story-fixture.js');
 const { LEFT: L, RIGHT: R, JUMP: J } = sim.controls;
 const door = { kind: 'door', x: 14, y: 10, h: 7, mark: 1 };
 
+test('dos jugadores en distintos buzones no alternan el punto guardado', () => {
+  const s = sim.create(laboratory([[6, 9, '!'], [12, 9, '!']]), 2);
+  advance(s, 30, R, R);
+  advance(s, 51, R);
+  const last = s.post;
+  assert.equal(s.entities[last].x, 192);
+  for (let i = 0; i < 80; i++) {
+    advance(s, 1);
+    assert.equal(s.post, last);
+    assert.ok(!s.events.some(e => e.kind === 'post'));
+  }
+});
+
 test('un paquete abre el pestillo, el segundo jugador no vuelve a cerrarlo', () => {
   const s = sim.create({ ...laboratory([[5, 9, 'B']]), entities: [
     { kind: 'plate', x: 10, y: 10, mark: 1 }, door

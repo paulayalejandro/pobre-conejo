@@ -9,7 +9,7 @@ const PCStorySim = (() => {
   const LEFT = 1, RIGHT = 2, JUMP = 4, DOWN = 8;
   const RUN = 118, GRAVITY = 1150, JUMP_SPEED = 345;
   const controls = { LEFT, RIGHT, JUMP, DOWN };
-  const cell = (s, x, y) => s.map.rows[y]?.[x];
+  const cell = (s, x, y) => x * 16 + 16 <= s.edge ? '.' : s.map.rows[y]?.[x];
   const wall = c => c === '#' || c === 'X' || c === ':';
   const signal = (s, b, kind) => s.events.push({ kind, player: b.i, x: b.x, y: b.y });
 
@@ -39,6 +39,7 @@ const PCStorySim = (() => {
   }
 
   function pose(s) {
+    s.edge = 0;
     for (const e of s.entities) types[e.kind].pose(s, e);
   }
   function save(s) {
@@ -283,7 +284,12 @@ const PCStorySim = (() => {
     if (b.st === 1 && s.tick % 8 === 0) signal(s, b, 'dust');
   }
 
-  const fx = { hit, launch, moveBox, cell, wall, signal };
+  function blocked(s, rect) {
+    let result = false;
+    contacts(s, rect, null, false, () => { result = true; });
+    return result;
+  }
+  const fx = { hit, launch, moveBox, cell, wall, signal, blocked };
   function step(s, inputs = []) {
     s.events.length = 0;
     if (s.done) return s;
@@ -308,6 +314,7 @@ const PCStorySim = (() => {
     if (s.freeze) return s;
     if (s.nextPost >= 0) {
       s.post = s.nextPost;
+      s.entities[s.post].lit = 1;
       s.saved = save(s);
       E.emitAt(s, 'post', s.entities[s.post]);
     }
