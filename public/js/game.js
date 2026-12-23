@@ -2325,7 +2325,7 @@ function frame(t){runFrame(t);requestAnimationFrame(frame)}
   }
   document.addEventListener('visibilitychange',visibility)
 })();
-if(PCNet.debug)window.__PC={classicFrame,umbra,mkB,applyB,stepRemoteB,get board(){return board},get challenge(){return challenge},get world(){return WD.id},setWorld:id=>setWorld(worldOf(id)),G,get story(){return story.run},get B(){return B},die,addHz,hzPos,hits,restart,get TW(){return TW},get NET(){return NET},get BANK(){return BANK}};
+if(PCNet.debug)window.__PC={storyArt:{CAR,BS},classicFrame,umbra,mkB,applyB,stepRemoteB,get board(){return board},get challenge(){return challenge},get world(){return WD.id},setWorld:id=>setWorld(worldOf(id)),G,get story(){return story.run},get B(){return B},die,addHz,hzPos,hits,restart,get TW(){return TW},get NET(){return NET},get BANK(){return BANK}};
 PCTree.sync().then(()=>{
   ov.classList.toggle('pc-garden',PCTree.total>=100000);
   if(ovState==='arcade'&&PCTree.total>=250000)show('arcade');
