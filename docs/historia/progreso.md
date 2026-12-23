@@ -61,9 +61,13 @@ Segundo mapa con 1313 px de desnivel recorrido y seis giros en la ruta directa. 
 
 Tres rutas por mapa para los tres primeros niveles. Los de abajo tiene una galería segura, dos apartaderos, una habitación lateral y una vuelta bajo las raíces. El salto de salida pasó de 14,12 % a 18,15 % de reserva al bajar la repisa. La salida lateral toma la dirección pulsada. Añadido cielo para no recortar las orejas en el doble salto. 25 comprobaciones de movimiento, red y rutas en verde.
 
+### Mover el correo de Miga por cuatro pisos y exigir márgenes en cada ruta
+
+1-4 se completa con cajas como escudo, contrapeso, escalón y muelle. Una patrulla y un buzón sustituyen el tramo de 163 px, ahora el mayor es de 128 px. Revisada la primera lámina. Se incorporan los instrumentos de medición y dibujo. Pasan 31 pruebas de recorrido, geometría y red sobre cuatro mapas.
+
 ## Siguiente paso exacto
 
-Montar los pisos de carga de 1-4 y probar en ambos sentidos las cajas, el guardián, las placas y la recuperación de una mala maniobra.
+Montar la estafeta de Baya, probar las llaves en los dos órdenes y verificar que los atajos queden abiertos para ambos conejos.
 
 ## Pendiente antes de pedir la revisión del Bosque
 

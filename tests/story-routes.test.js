@@ -27,3 +27,14 @@ for (const level of levels) {
     }
   });
 }
+
+const measure = require('../tools/story-measure.cjs');
+for (const level of levels) {
+  test(level.id + ' · reserva de salto y tramos sin actividad', () => {
+    for (const [name, min] of [['direct', 15], ['seed', 5]]) {
+      const report = measure(level, routes(level)[name]);
+      assert.ok(report.margin >= min, name + ' · margen ' + report.margin);
+      assert.ok(report.gap <= 160, name + ' · tramo de ' + report.gap + ' px');
+    }
+  });
+}
