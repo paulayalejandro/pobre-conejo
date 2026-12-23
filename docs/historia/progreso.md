@@ -13,9 +13,13 @@ Rama [codex/historia-bosque](https://github.com/paulayalejandro/pobre-conejo/tre
 
 Pasan la sintaxis y 68 pruebas de Node, incluidas las cinco del prototipo. La altura real es 48,875 px. La prueba ahora mide milésimas y libera el botón antes de volver a pulsar justo antes del aterrizaje. Se ha conservado la física medida.
 
+### Recordar giros breves al excavar y comprobar los cuatro sentidos
+
+El mando conserva hasta el próximo cruce una dirección recién pulsada. Siete pruebas de movimiento en verde. En el ensayo aislado de Chromium, tanto el teclado como los eventos de los botones táctiles de game.js recorren tres giros y salen a −390 px/s, incluso soltando el botón entre dos imágenes.
+
 ## Siguiente paso exacto
 
-Ensayar anticipación de giros y salida de la veta, incluyendo pulsaciones táctiles breves. Implementar los objetos físicos del Bosque y la restitución de cajas.
+Implementar cajas, placas, llaves, puertas, ramas y troncos, con pruebas de restitución y de reintento.
 
 ## Pendiente antes de pedir la revisión del Bosque
 

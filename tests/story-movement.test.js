@@ -95,3 +95,38 @@ test('la burbuja sigue al compañero, lo recupera y dos caídas vuelven al buzó
   assert.equal(s.deaths, 1);
 });
 
+
+test('un toque de una sola imagen antes del cruce encadena el giro y la salida', () => {
+  const s = sim.create(gallery());
+  const b = advance(s, 24, R);
+  advance(s, 1, D);
+  advance(s, 15, R);
+  advance(s, 1, R | D);
+  advance(s, 2, R);
+  advance(s, 6);
+  assert.deepEqual([b.dig.x, b.dig.y], [8, 11]);
+  advance(s, 6, D);
+  advance(s, 42, R);
+  advance(s, 6, J);
+  advance(s, 3, J);
+  advance(s, 1);
+  advance(s, 1, J);
+  advance(s, 2);
+  assert.equal(b.dig, null);
+  assert.equal(s.events[0].kind, 'emerge');
+});
+
+test('moverse en las cuatro direcciones no permite atravesar una raíz ni una pared', () => {
+  const s = sim.create(gallery());
+  const b = advance(s, 24, R);
+  advance(s, 1, D);
+  advance(s, 18, R);
+  advance(s, 6, D);
+  advance(s, 15, R);
+  assert.deepEqual([b.dig.x, b.dig.y], [8, 11]);
+  advance(s, 6, J);
+  advance(s, 18, L);
+  assert.deepEqual([b.dig.x, b.dig.y], [5, 10]);
+  advance(s, 9, D);
+  assert.equal(b.dig.y, 10);
+});

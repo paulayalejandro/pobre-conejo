@@ -159,21 +159,26 @@ const PCStorySim = (() => {
     const t = b.dig;
     if (pressed) t.turn = pressed;
     if (!t.left) {
-      const side = !!(mask & RIGHT) - !!(mask & LEFT);
-      const vertical = !!(mask & DOWN) - !!(mask & JUMP);
+      // Hasta seis pasos de margen para pulsar antes de una esquina. Una
+      // dirección nueva gana a la que se mantiene y solo se usa una vez.
+      const horizontal = t.turn & (LEFT | RIGHT) || mask;
+      const upDown = t.turn & (JUMP | DOWN) || mask;
+      const side = !!(horizontal & RIGHT) - !!(horizontal & LEFT);
+      const vertical = !!(upDown & DOWN) - !!(upDown & JUMP);
       const preferV = t.turn & (DOWN | JUMP);
       const choices = [[side, 0], [0, vertical]];
-      if (preferV || (mask & JUMP && !t.turn)) choices.reverse();
+      if (preferV || (upDown & JUMP && !t.turn)) choices.reverse();
       t.turn = 0;
       for (const [dx, dy] of choices) {
         if (!dx && !dy) continue;
         const c = cell(s, t.x + dx, t.y + dy);
         if (c === ':') {
+          if ((t.dx || t.dy) && (t.dx !== dx || t.dy !== dy)) signal(s, b, 'turn');
           Object.assign(t, { dx, dy, left: 6 });
           if (dx) b.f = dx;
           break;
         }
-        if (!(mask & JUMP) || !c || wall(c) || dy > 0) continue;
+        if (!(upDown & JUMP) || !c || wall(c) || dy > 0) continue;
         const x = (t.x + dx) * 16 + 8, y = (t.y + dy + 1) * 16;
         if (s.moving.some(e => types[e.kind].solid(s, e) && inside(e, body({ x, y })))) continue;
         Object.assign(b, { x, y, dig: null, vx: (dx || side) * RUN });
