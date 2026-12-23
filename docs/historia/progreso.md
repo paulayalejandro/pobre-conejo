@@ -45,9 +45,13 @@ Formato de red v2, posiciones en centésimas y filas solo para objetos con estad
 
 Dos partituras de 32 compases, dos remates y 35 efectos generados en el navegador. Cinco pruebas de sonido y mezcla escuchada en Chromium. El pico conjunto medido es 0,375. El coordinador activará las partituras y filtrará los efectos por distancia.
 
+### Escribir los nueve rescates y el correo de Remigia
+
+Ensayadas de oído con voz sintetizada en castellano las sesenta réplicas y los nueve comentarios. Se incluyen la entrada, la carta del casco, el desenlace del Bosque y la carta certificada por las nueve semillas. No se descargan voces.
+
 ## Siguiente paso exacto
 
-Preparar reproductor de mandos, robots, medición de apoyos y primera ruta de Otro martes.
+Validar el primer recorrido con el reproductor y los robots, integrar los retratos y avanzar con los otros mapas.
 
 ## Pendiente antes de pedir la revisión del Bosque
 
