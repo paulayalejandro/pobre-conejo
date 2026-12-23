@@ -133,15 +133,27 @@
     check(p, cols, rows, fail) {
       if (p.x >= p.trigger || p.trigger >= p.end || p.end >= cols) fail('recorrido de excavadora inválido');
     },
-    create: p => ({ x: p.x * 16 - 32, y: 0, w: 32, h: p.y * 16, start: -1, dir: 1 }),
-    state: { start: frame }, underground: true,
+    create: p => ({ x: p.x * 16 - 32, y: 0, w: 32, h: p.y * 16, start: -1, dir: 1, front: p.x * 16 }),
+    state: { start: frame, front: pixel }, underground: true,
     pose(s, e) {
       const p = e.spec, t = e.start < 0 ? 0 : s.tick - e.start;
       e.warn = e.start >= 0 && t < p.delay ? (t + 1) / p.delay : 0;
       e.active = t >= p.delay;
-      e.x = Math.min(p.end * 16, p.x * 16 + Math.max(0, t - p.delay) * p.speed / 60) - e.w;
+      e.x = e.front - e.w;
       if (e.active) s.edge = Math.max(s.edge, e.x + e.w);
     },
+    step(s, e) {
+      if (!e.active) return;
+      // Recupera terreno fuera de cámara. En pareja se toma como referencia
+      // al último conejo que sigue en pie. Nunca alcanza de golpe el grupo.
+      let gap = Infinity;
+      for (const b of s.players) if (!b.mode) gap = Math.min(gap, b.x - e.front);
+      const speed = e.spec.speed + clamp((gap - 128) * 2, 0, 70);
+      e.front = Math.min(e.spec.end * 16, e.front + speed / 60);
+      e.x = e.front - e.w;
+      s.edge = Math.max(s.edge, e.front);
+    },
+    draw(s, e, emit) { if (e.start >= 0) emit(e); },
     touch(s, e, b, fx) {
       if (e.start < 0 && b.x >= e.spec.trigger * 16) {
         e.start = s.tick;

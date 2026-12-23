@@ -73,9 +73,13 @@ Tres rutas por mapa para los tres primeros niveles. Los de abajo tiene una galer
 
 El primer cauce presenta la corriente y el hundimiento, el siguiente los combina con peces, un rebote y el regreso contra la corriente. La semilla se alcanza desde un embarcadero lateral, por una rama que cede. 28,70 s de ruta aprendida y 32,97 s con desvío, 122 px de separación máxima.
 
+### Dar dos relevos a la excavadora de Franqueo urgente
+
+La máquina retoma terreno sin saltos al salir de cámara y respeta a quien vaya detrás. En 1-7 hay un descanso vertical, dos pasos subterráneos y una vía alta con vuelta escalonada desde la semilla. Pasan 50 pruebas de recorridos, red y enemigos. Las rutas dejan 22,19 % de margen.
+
 ## Siguiente paso exacto
 
-Probar la excavadora en dos relevos, con un atajo bajo tierra y una vía alta para el desvío de semilla. Verificar los buzones de reintento.
+Encajar la arena en la oficina de Cascarroca con su buzón de inicio y el desvío de semilla. Después diseñar Sin remite.
 
 ## Pendiente antes de pedir la revisión del Bosque
 
