@@ -3,6 +3,7 @@ const PCStoryLevels = (() => {
   'use strict';
   const node = typeof module !== 'undefined';
   const entities = node ? require('./story-entities.js') : PCStoryEntities;
+  if (node) require('./story-mechanisms.js');
   const worlds = [
     node ? require('./story-forest.js') : PCStoryForest
   ];

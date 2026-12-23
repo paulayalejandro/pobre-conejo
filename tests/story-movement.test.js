@@ -1,18 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const sim = require('../public/js/story-sim.js');
+const { sim, laboratory, advance } = require('./story-fixture.js');
 const { RIGHT: R, JUMP: J, DOWN: D, LEFT: L } = sim.controls;
-
-function laboratory(place = []) {
-  const rows = Array.from({ length: 16 }, (_, y) => Array(32).fill(y < 10 ? '.' : '#'));
-  for (const [x, y, glyphs] of [[2, 9, 'S'], [30, 8, 'R'], [30, 9, 'E'], [28, 4, '*'], ...place])
-    rows[y].splice(x, glyphs.length, ...glyphs);
-  return { id: 'ensayo', map: rows.map(row => row.join('')).join('\n') };
-}
-const advance = (s, n, mask = 0, partner = 0) => {
-  for (let i = 0; i < n; i++) sim.step(s, [mask, partner]);
-  return s.players[0];
-};
 
 test('salto mantenido, salto corto, doble y muelle conservan la física de Arcade a 60 Hz', () => {
   function measure(steps, spring) {

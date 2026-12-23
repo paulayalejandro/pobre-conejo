@@ -199,7 +199,7 @@ const PCStorySim = (() => {
   function horizontal(s, b, dx) {
     b.x = clamp(b.x + dx, 3.5, s.width - 3.5);
     for (const box of s.boxes) {
-      if (!dx || !inside(body(b), box)) continue;
+      if (!dx || box.lost || !inside(body(b), box)) continue;
       const push = dx > 0 ? b.x + 3.5 - box.x : b.x - 3.5 - box.x - box.w;
       if (Math.abs(push) > Math.abs(dx) + .1) continue;
       const before = box.x;

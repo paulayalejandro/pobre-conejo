@@ -21,9 +21,13 @@ El mando conserva hasta el próximo cruce una dirección recién pulsada. Siete 
 
 Fondos en capas desde el ocaso a la estafeta, suelo, ramas, piedra, veta y hueco de excavación revisados en Chromium. El índice carga el prototipo en paralelo a Historia antigua, aún sin exponer los mapas nuevos. El empaquetado lee el orden del índice. La comprobación de sintaxis incluye el servidor, todas las pruebas y todos los scripts de juego y herramientas. Pasan 70 pruebas y build:single.
 
+### Dar peso a las cajas y movimiento a las ramas y al río
+
+Cinco pruebas nuevas verifican el paso de los dos jugadores por una puerta ya abierta, la devolución de una caja sin atraparlos, una llave guardada y una zanahoria que no se duplica, el rebote de un paquete y la recuperación de ramas y troncos. Una placa mantiene el pestillo abierto hasta cambiar de intento o recuperar un buzón anterior. Pasan las veinte pruebas de Historia existentes hasta este punto.
+
 ## Siguiente paso exacto
 
-Añadir y probar los mecanismos del Bosque en el registro, empezando por la restitución de cajas perdidas y los pestillos compartidos.
+Preparar los cinco enemigos, disparos que se puedan bloquear y el frente de excavación con pausa de relevo. Comprobar avisos, colisiones y estado tras una caída.
 
 ## Pendiente antes de pedir la revisión del Bosque
 
