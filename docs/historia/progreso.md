@@ -69,9 +69,13 @@ Tres rutas por mapa para los tres primeros niveles. Los de abajo tiene una galer
 
 1-5 tiene dos atajos de vuelta, un hueco de clasificación con salida en ambos sentidos y tres llaves. La ruta directa empieza por el ala izquierda y la de semilla por la derecha. Se ajustaron los descansos del patio y la veta bajo el cierre. Los márgenes mínimos son 22,19 % y 18,15 %.
 
+### Cambiar de orilla y remontar el río de Gota
+
+El primer cauce presenta la corriente y el hundimiento, el siguiente los combina con peces, un rebote y el regreso contra la corriente. La semilla se alcanza desde un embarcadero lateral, por una rama que cede. 28,70 s de ruta aprendida y 32,97 s con desvío, 122 px de separación máxima.
+
 ## Siguiente paso exacto
 
-Cruzar dos cauces opuestos en 1-6, probar los hundimientos y medir los saltos sobre peces. Probar la excavadora en 1-7.
+Probar la excavadora en dos relevos, con un atajo bajo tierra y una vía alta para el desvío de semilla. Verificar los buzones de reintento.
 
 ## Pendiente antes de pedir la revisión del Bosque
 
