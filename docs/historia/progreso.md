@@ -81,9 +81,13 @@ La máquina retoma terreno sin saltos al salir de cámara y respeta a quien vaya
 
 La arena de Cascarroca está integrada en 1-8. El buzón se guarda incluso si se salta por encima. Se puede desviar el primer impulso a las vigas por la semilla. Tras la pelea se rescata a Lino en dos saltos por las estanterías. 66,88 s en solitario, 71,23 con semilla y 66,85 en pareja. Las ocho pruebas de jefe y de nivel pasan.
 
+### Devolver el sobre a Sello por las galerías de Sin remite
+
+Cerrados los nueve planos iniciales y 27 grabaciones. El último circuito empieza junto a tres cierres y regresa al mismo lugar desde abajo. Corregidos descansos, retorno a la última llave y desvío de galería. Reserva mínima 28,43 % en las dos rutas del secreto.
+
 ## Siguiente paso exacto
 
-Diseñar y recorrer el secreto 1-S con aperturas que transforman el recorrido, cerrar el bloque de geometría e integrar el cliente.
+Inspeccionar las láminas, revisar atajos y bloqueos e integrar cliente, controles, cámaras, progresión, sonido y transporte en Historia.
 
 ## Pendiente antes de pedir la revisión del Bosque
 
