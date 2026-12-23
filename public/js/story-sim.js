@@ -169,7 +169,10 @@ const PCStorySim = (() => {
       const vertical = !!(upDown & DOWN) - !!(upDown & JUMP);
       const preferV = t.turn & (DOWN | JUMP);
       const choices = [[side, 0], [0, vertical]];
-      if (preferV || (upDown & JUMP && !t.turn)) choices.reverse();
+      // Si se pulsan salto y dirección hacia una abertura lateral, esa
+      // salida tiene prioridad sobre seguir subiendo por la misma veta.
+      const lateral = side && (upDown & JUMP) && cell(s, t.x + side, t.y) === '.';
+      if (!lateral && (preferV || (upDown & JUMP && !t.turn))) choices.reverse();
       t.turn = 0;
       for (const [dx, dy] of choices) {
         if (!dx && !dy) continue;

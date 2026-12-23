@@ -57,9 +57,13 @@ Primer plano de 1-1 con regreso por arriba y desvío de flor. Ruta directa 16,93
 
 Segundo mapa con 1313 px de desnivel recorrido y seis giros en la ruta directa. Los dos robots fallan. Pasan las tres rutas, incluido el regreso por una rama que ha de volver a brotar. Se recuperó el acceso Git normal y se reunieron las copias con idéntico árbol en la rama del Bosque. Los sprites de depuración quedan accesibles para las láminas.
 
+### Abrir las galerías de Brote y corregir el margen de la salida del río
+
+Tres rutas por mapa para los tres primeros niveles. Los de abajo tiene una galería segura, dos apartaderos, una habitación lateral y una vuelta bajo las raíces. El salto de salida pasó de 14,12 % a 18,15 % de reserva al bajar la repisa. La salida lateral toma la dirección pulsada. Añadido cielo para no recortar las orejas en el doble salto. 25 comprobaciones de movimiento, red y rutas en verde.
+
 ## Siguiente paso exacto
 
-Construir 1-3 con una galería segura, raíces, una bifurcación, topillo y salida con impulso. Verificar los tres recorridos y los robots.
+Montar los pisos de carga de 1-4 y probar en ambos sentidos las cajas, el guardián, las placas y la recuperación de una mala maniobra.
 
 ## Pendiente antes de pedir la revisión del Bosque
 
