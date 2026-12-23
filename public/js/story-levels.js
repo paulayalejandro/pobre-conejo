@@ -5,6 +5,7 @@ const PCStoryLevels = (() => {
   const entities = node ? require('./story-entities.js') : PCStoryEntities;
   if (node) require('./story-mechanisms.js');
   if (node) require('./story-wildlife.js');
+  if (node) require('./story-cascarroca.js');
   const worlds = [
     node ? require('./story-forest.js') : PCStoryForest
   ];

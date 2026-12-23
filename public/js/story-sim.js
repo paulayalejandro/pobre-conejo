@@ -16,7 +16,7 @@ const PCStorySim = (() => {
   function rabbit(i, x, y, input = 0) {
     return {
       i, x, y, f: 1, vx: 0, vy: 0, on: true, air: true, co: 5, buffer: 0, input,
-      platform: -1, pass: false, drop: 0, spring: false, dig: null, inv: 0, mode: 0,
+      platform: -1, pass: false, drop: 0, spring: false, burst: false, dig: null, inv: 0, mode: 0,
       act: 1, st: 0, an: 0, skin: 0, squash: 0, bubbleAge: 0
     };
   }
@@ -72,6 +72,7 @@ const PCStorySim = (() => {
     b.platform = -1;
     b.co = b.buffer = b.drop = 0;
     b.spring = kind === 'spring' || kind === 'emerge';
+    b.burst = kind === 'emerge';
     if (b.spring) b.air = true;
     b.squash = -8;
     signal(s, b, kind);
@@ -227,7 +228,7 @@ const PCStorySim = (() => {
       if (falling && prev <= y + .01 && b.y >= y) {
         b.y = y;
         b.on = b.air = true;
-        b.spring = false;
+        b.burst = b.spring = false;
         b.pass = pass;
         b.platform = index;
       }

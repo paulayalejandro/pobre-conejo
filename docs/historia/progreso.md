@@ -33,9 +33,13 @@ La patrulla del escarabajo, el topillo y el salto del pez no envían coordenadas
 
 El plano de nueve paradas muestra el correo ya entregado, una bandera de buzón y un ramal que nace en la estafeta. Comprobados el lienzo y los botones provisionales entre 490 y 1280 px, sin solapes. La integración con navegación, récords y guardado espera al nuevo coordinador. La campaña anterior sigue operativa mientras tanto.
 
+### Probar las tres fases de Cascarroca en solitario y en pareja
+
+La arena de ensayo se supera en 63,5 s con entradas reales de la simulación. Seis impactos únicos, embestida, piedras dirigidas, ondas de superficie y de madriguera. La grúa cruza la sala entre pases y sostiene el casco. Incluidos los sprites de los mecanismos y avisos. Pasan las 28 pruebas de Historia. Falta aún incorporar esta arena al mapa final.
+
 ## Siguiente paso exacto
 
-Completar la lógica y los ensayos de Cascarroca en las tres fases. Después implementar la red y los instrumentos de ensayo de rutas y márgenes.
+Implementar la serialización validada y las herramientas de recorrido. Diseñar los mapas a partir de los ensayos y generar las rutas.
 
 ## Pendiente antes de pedir la revisión del Bosque
 

@@ -757,5 +757,657 @@ const PCStoryScenery = (() => {
     }
   }
 
-  return { backdrop, terrain, dig };
+  // Mensajería y recogibles. La bandera y el sobre se leen incluso sin movimiento.
+  const coral = '#ff655b', ruby = '#ac374e', gold = '#ffc34f', honey = '#d96832';
+  const blue = '#2f416f', skyBlue = '#67accc', leather = '#8a463b', wood = '#c06e42';
+  function shine(g, x, y, color, size) {
+    rect(g, color, x - size, y, 2 * size + 1);
+    rect(g, color, x, y - size, 1, 2 * size + 1);
+  }
+
+  function seed(g, e, frame) {
+    const dy = [0, -1, 0, 1][frame];
+    g.globalAlpha = .14;
+    oval(g, '#fff56b', 6, 6 + dy, 10 + frame % 2, 10);
+    oval(g, '#fff56b', 6, 6 + dy, 8);
+    g.globalAlpha = 1;
+    pattern(g, 0, dy, [
+      '....ii..iiii', '...iliiigggi', '...igliggii.', '....iiiuii..',
+      '...iuyyygi..', '..iuwwwyygi.', '.iuywwyyyooi', '.iuywyyyoogi',
+      '.iuyyyyyoogi', '..iyyyyoooi.', '...ioooooi..', '....iiiii...'
+    ], { i: '#61283a', y: '#ffdc34', w: cream, o: '#f48e26', u: '#fff685', g: '#d48c1b', l: '#eaf870' });
+    shine(g, 0, 2 + dy, cream, frame % 3 === 0 ? 2 : 1);
+    shine(g, 12, 9 + dy, '#fff77a', frame % 3 === 1 ? 2 : 0);
+  }
+
+  function sprout(g) {
+    pattern(g, 1, 1, [
+      '.....iii.....', '..iiiwwwiii..', '.iwwywwwywwi.', '.iwyoooooywi.',
+      '..iowwyoooi..', '.iwywyyoyywi.', '.iwwywwwywwi.', '..iiiyyyiii..',
+      '.....igi.....', '.iii.igi.iii.', '.ilgiiigilgi.', '.iglgigigggi.',
+      '..idglglgdi..', '...iidgdii...', '.....idi.....'
+    ], { i: coal, w: cream, y: '#ffcf52', o: '#e78232', d: '#195453', g: '#55b970', l: '#c4f666' });
+  }
+
+  function snail(g, e, frame) {
+    const dy = frame === 1 ? -1 : 0;
+    pattern(g, -1, 9, [
+      '...iiiiiiiiiiiii..', '..igggggggggggggi.', '..iggggggggggwwgi.',
+      '.iggggggggwwwwwgi.', 'iggggwwwwwwwwwwwii', 'igwwwwwwwwwwwwwwgi', '.iiiiiiiiiiiiiiii.'
+    ], { i: ink, w: cream, g: '#89ddae' });
+    pattern(g, -2, -1, [
+      '....iiiiii...', '..iihyyyyyii.', '.ihyywwwwyhhi', '.iywwhhhhhyyi',
+      'ihywhyyyyyhyi', 'iywhyyhhywhhi', 'iywhywhhywhhi', 'ihywhyyywhhii',
+      '.ihywwwwhhisi', '.iihhhhhhissi', '..iissssssii.', '....iiiiii...'
+    ], { i: ink, h: wood, w: '#ffda80', y: '#ef9e4e', s: leather });
+    pattern(g, 8, 1 + dy, [
+      '...iiiiiii...', '..ibblllbbi..', '.ibblbwwbbi..', '.ibbbbbbbbiii',
+      'iilllllllllli', 'iiggi.iggi...', 'igwwgiigwwgi.', 'igwigiigwigi.',
+      '.iggi..iggi..', '.iggi..iggi..', '.iggggggggi..', '.igwwiiwwgi..',
+      '..igwwwwwgi..', '...igggggi...'
+    ], { i: ink, w: cream, g: '#89ddae', b: blue, l: skyBlue });
+    if (frame === 3) {
+      rect(g, '#89ddae', 9, 7 + dy, 4, 2);
+      rect(g, '#89ddae', 15, 7 + dy, 4, 2);
+      rect(g, ink, 10, 8 + dy, 2);
+      rect(g, ink, 16, 8 + dy, 2);
+    }
+    pattern(g, -2, 7, [
+      '.iiiiiii.', '.iwrrrwi.', 'iiwwrwwii', 'iityyytii', 'iaaaaaaai', '.iaayaai.', '.iiiiiii.'
+    ], { i: ink, w: cream, r: ruby, y: gold, t: wood, a: leather });
+  }
+
+  function post(g, e) {
+    const face = e.active ? '#318b84' : blue, trim = e.active ? mint : skyBlue;
+    rect(g, ink, 5, 6, 6, 10);
+    rect(g, wood, 6, 7, 3, 8);
+    rect(g, leather, 8, 7, 2, 8);
+    rect(g, ink, 3, 14, 10, 2);
+    rect(g, trim, 4, 14, 8);
+    if (e.active) {
+      envelope(g, 2, -10, ink, cream, ruby);
+      shine(g, 0, -7, mint, 2);
+    }
+    pattern(g, 0, -5, [
+      '...iiiiiiiii....', '.iitttttttttii..', 'itbbbbbbbbbbbi..', 'itbbiiiiiiibbi..',
+      'itbbiwwwwwibbi..', 'itbbiiiiiiibbi..', 'itbbbbbbbbbbbi..', 'itblwwllblbbbi..',
+      'itbblwwwwlbbbi..', 'itbbblwwlbbbbi..', 'itbbbllllbbbbi..', 'ibbbbbbbbbbbbi..',
+      'itttttttttttti..', 'iiiiiiiiiiiiii..'
+    ], { i: ink, w: cream, b: face, t: trim, l: '#acabaf' });
+    const h = e.active ? -11 : 1;
+    rect(g, ink, 12, h, 3, 4 - h);
+    rect(g, e.active ? mint : coral, 13, h + 1, 1, 3 - h);
+    rect(g, ink, 12, h, 7, 6);
+    rect(g, e.active ? mint : coral, 13, h + 1, 5, 4);
+    rect(g, cream, 13, h + 1, 4);
+    rect(g, ink, 11, 2, 5, 5);
+    rect(g, gold, 12, 3, 3, 3);
+    rect(g, cream, 12, 3);
+  }
+
+  function exit(g, e, frame) {
+    pattern(g, -2, 8, [
+      '..iiii..........iiii', '.imtmi..........itmi', '.itlmiiiiiiiiiiimlti',
+      '.iittttttmmttttttii.', '..iiiiiiiiiiiiiiii..', '..ibbbbmmtmmbbbbbi..',
+      '.ittiiibbttbbiiitti.', 'iiiiiiiiiiiiiiiiiiii'
+    ], { i: ink, t: '#4e9e9c', l: cream, b: blue, m: mint });
+    shine(g, -2, 5 - frame, mint, frame % 2 + 1);
+    shine(g, 18, 2 + frame, cream, frame % 2 + 1);
+  }
+
+  // Los bordes de las plataformas coinciden con la línea de apoyo de la simulación.
+  function spike(g) {
+    for (let x = 0; x < 16; x += 8) pattern(g, x, 0, [
+      '...ii...', '..iwwi..', '..iwwi..', '..iwyi..', '.iwwyri.',
+      '.iwyyri.', '.iwyrrri', 'iwyyrrai', 'iyrrraai', 'irraaaai'
+    ], { i: '#5e203c', w: cream, y: '#ffb483', r: coral, a: ruby });
+    rect(g, ink, 0, 9, 16);
+  }
+
+  function spring(g, e) {
+    const dy = e.active ? 2 : 0;
+    rect(g, ink, 0, 6, 16, 2);
+    rect(g, '#4f96b3', 1, 6, 14);
+    for (let j = 0; j < 2; j++) {
+      const x = 2 + j * 7;
+      line(g, ink, x + 3, 3 + dy, x, 5, 2);
+      line(g, mint, x + 4, 3 + dy, x + 1, 5);
+      pattern(g, x - 1, -4 + dy, [
+        '...ii...', '..immi..', '.imwwmi.', 'imwiimwi', 'iwi..iwi'
+      ], { i: ink, m: '#36dba7', w: mint });
+    }
+    rect(g, ink, 0, 1 + dy, 16, 3);
+    rect(g, mint, 1, 1 + dy, 14);
+    rect(g, '#23b78c', 1, 2 + dy, 14);
+  }
+
+  function twig(g, e) {
+    const w = e.w;
+    if (e.active) {
+      g.globalAlpha = .45;
+      for (let x = 3; x < w; x += 6) rect(g, '#eacc9c', x, 1, 3);
+      g.globalAlpha = 1;
+      return;
+    }
+    rect(g, ink, 0, 0, w, 6);
+    rect(g, e.warn ? coral : '#f8d195', 1, 0, w - 2);
+    rect(g, wood, 1, 1, w - 2, 3);
+    rect(g, '#f3a45c', 1, 1, w - 2);
+    rect(g, leather, 1, 4, w - 2);
+    for (let x = 7; x < w - 2; x += 15) {
+      rect(g, '#ffb973', x - 4, 3, 3);
+      line(g, ink, x - 2, 0, x + 1, 2);
+      line(g, ink, x, 3, x + 1, 5);
+      if (e.warn) {
+        line(g, ink, x + 1, 2, x + 4, 1);
+        line(g, ruby, x - 1, 1, x - 3, 4, 2);
+        if (e.warn > .4) rect(g, '#f1b176', x + 1, 7, 2, 1);
+        if (e.warn > .7) rect(g, '#b87d59', x - 3, 10, 2, 2);
+      }
+    }
+  }
+
+  function log(g, e) {
+    const w = e.w;
+    rect(g, ink, 0, 0, w, 7);
+    rect(g, e.active ? '#596387' : leather, 1, 1, w - 2, 5);
+    rect(g, e.warn ? '#ff8763' : '#f6cc78', 2, 0, w - 4, 2);
+    if (!e.active) {
+      rect(g, wood, 2, 2, w - 4, 2);
+      for (let x = 7; x < w - 7; x += 11) {
+        rect(g, '#ee9156', x, 2, 4);
+        rect(g, ink, x - 2, 4, 6);
+      }
+    }
+    for (const x of [3, w - 4]) {
+      oval(g, ink, x, 3, 3);
+      oval(g, '#ffd189', x, 3, 2);
+      rect(g, leather, x - 1, 3, 2);
+    }
+    if (e.warn) {
+      for (const x of [6, w - 10]) {
+        rect(g, mint, x, 4, 5);
+        rect(g, mint, x - 1, 2, 2);
+      }
+    }
+  }
+
+  // Cada cerradura se distingue por el emblema y el número de muescas, además del color.
+  const stamps = [
+    { color: '#67f2eb', glyph: ['..##..', '.####.', '##..##', '##..##', '.####.', '..##..'] },
+    { color: '#ff90c0', glyph: ['..##..', '..##..', '######', '######', '..##..', '..##..'] },
+    { color: '#ffcc50', glyph: ['..##..', '.####.', '.#..#.', '##..##', '#....#', '######'] },
+    { color: '#c7aeff', glyph: ['######', '######', '##..##', '##..##', '######', '######'] }
+  ];
+  function stamp(g, x, y, mark) {
+    const badge = stamps[(mark - 1) % stamps.length];
+    rect(g, ink, x - 1, y - 1, 8, 8);
+    pattern(g, x, y, badge.glyph, { '#': badge.color });
+  }
+
+  function key(g, e, frame) {
+    const m = e.mark || 1, shift = frame === 1 ? -1 : 0;
+    rect(g, ink, 5, 2 + shift, 9, 5);
+    rect(g, gold, 5, 3 + shift, 8, 3);
+    rect(g, cream, 6, 3 + shift, 7);
+    rect(g, ink, 8, 6 + shift, 3, 3);
+    rect(g, gold, 9, 6 + shift, 1, 2);
+    rect(g, ink, 11, 6 + shift, 3, 4);
+    rect(g, gold, 12, 6 + shift, 1, 3);
+    stamp(g, 0, 2 + shift, m);
+    shine(g, 1, -1 + shift, cream, frame % 2);
+  }
+
+  function plate(g, e) {
+    const m = 1 + ((e.mark || 1) - 1) % stamps.length, badge = stamps[(m - 1) % stamps.length];
+    const y = e.active ? 2 : 0;
+    rect(g, ink, 0, y, 16, 4 - y);
+    rect(g, e.active ? mint : badge.color, 1, y, 14);
+    if (!e.active) {
+      rect(g, blue, 1, y + 1, 14, 2);
+      for (let x = 0; x < m; x++) rect(g, badge.color, Math.floor(8.5 - m * 1.5) + x * 3, y + 1, 2, 2);
+      stamp(g, 5, -8, m);
+    }
+  }
+
+  function door(g, e) {
+    const m = 1 + ((e.mark || 1) - 1) % stamps.length, badge = stamps[(m - 1) % stamps.length];
+    if (e.active) {
+      rect(g, ink, 0, 0, 16, 3);
+      rect(g, mint, 1, 1, 14);
+      rect(g, mint, 0, e.h - 1, 3);
+      rect(g, mint, 13, e.h - 1, 3);
+      return;
+    }
+    rect(g, ink, 0, 0, 16, e.h);
+    rect(g, blue, 1, 1, 14, e.h - 2);
+    rect(g, '#546388', 2, 1, 2, e.h - 2);
+    rect(g, badge.color, 12, 1, 2, e.h - 2);
+    for (let y = 2; y < e.h - 4; y += 8) {
+      rect(g, ink, 1, y, 14, 2);
+      rect(g, '#808da6', 3, y, 10);
+      rect(g, cream, 2, y);
+      rect(g, cream, 13, y);
+    }
+    rect(g, ink, 0, e.h - 16, 16, 16);
+    rect(g, badge.color, 1, e.h - 15, 14, 14);
+    rect(g, ink, 2, e.h - 14, 12, 12);
+    stamp(g, 5, e.h - 13, m);
+    for (let x = 0; x < m; x++) rect(g, badge.color, Math.floor(8.5 - m * 1.5) + x * 3, e.h - 5, 2, 2);
+  }
+
+  function box(g, e) {
+    rect(g, ink, 0, 0, 16, 16);
+    rect(g, leather, 1, 1, 14, 14);
+    rect(g, wood, 2, 2, 12, 12);
+    for (let i = 0; i < 2; i++) {
+      rect(g, '#eb9d53', 1, i ? 13 : 1, 14, 2);
+      rect(g, '#f1b263', i ? 13 : 1, 1, 2, 14);
+      rect(g, ink, i ? 13 : 2, 6, 1, 4);
+    }
+    line(g, leather, 3, 11, 11, 3, 2);
+    line(g, '#ffcf76', 3, 10, 10, 3, 2);
+    rect(g, ink, 6, 6, 6, 5);
+    rect(g, cream, 7, 7, 4, 3);
+    rect(g, ruby, 8, 8, 2);
+    if (e.spring) {
+      g.save();
+      g.translate(0, -3);
+      spring(g, e);
+      g.restore();
+    }
+  }
+
+  // Marfil sobre coral delata un peligro. La alerta y la postura se conservan al reducir movimiento.
+  const alertColors = { i: ink, w: cream, r: coral, a: ruby, y: gold, b: blue, s: skyBlue, v: '#766589' };
+  function alert(g, x, y) {
+    pattern(g, x, y, [
+      '.iii.', 'irwri', 'irwri', 'irwri', 'irwri', 'iirii', 'irwri', '.iii.'
+    ], alertColors);
+  }
+
+  function turn(g, y) {
+    pattern(g, 1, y, [
+      '..ii....', '.iwiiiii', 'iwwwwwri', '.iwiiiii', '..ii....'
+    ], alertColors);
+  }
+
+  function beetle(g, e, frame) {
+    const n = frame % 2;
+    for (let x = 1; x < 11; x += 4) {
+      rect(g, ink, x + n, 8, 2, 3);
+      rect(g, ruby, x + n, 10, 2);
+    }
+    pattern(g, 0, e.warn ? 1 : 0, [
+      '...i....i....i..', '..iwi..iwi..iwi.', '..iwi..iwi..iwi.', '.iiyirriyiiiyyi.',
+      '.iwrraarrririaii', 'iwrrraarriiwiiwi', 'irrrraarriiwwiwi', 'irraaraariiiiiri',
+      '.iaaaaaaiirrrri.', '..iiiiiiiiiiii..'
+    ], alertColors);
+    if (e.warn) {
+      turn(g, -4);
+      rect(g, cream, 10, 6, 4, 2);
+      line(g, ink, 10, 6, 13, 5);
+    }
+  }
+
+  function bird(g, e, frame) {
+    const flap = frame % 2;
+    const dy = e.warn ? -2 : 0;
+    rect(g, ink, 4, 13 + dy, 2, 3 - dy);
+    rect(g, ink, 9, 13 + dy, 2, 3 - dy);
+    rect(g, gold, 4, 15, 3);
+    rect(g, gold, 9, 15, 3);
+    pattern(g, -1, dy, [
+      '..iii.iii........', '..irrirriiii.....', '...iirrrrrrai....', '...irrrrriiiri...',
+      '..iarrrriwwwii...', '..iaarrriwwiii...', 'iiiiaarrrwwiiiii.', 'iaaaiaarrriiyyyyi',
+      '.iaaiaarrrawyyyi.', '..iiiaaaawwwwii..', '...iaaaawwwwwi...', '....iaaawwwwi....',
+      '.....iaawwwai....', '......iiiiii.....'
+    ], alertColors);
+    pattern(g, 0, (flap || e.warn ? 4 : 7) + dy, [
+      '.iiiii...', 'ibbbbbi..', '.isbbbbi.', '..iissbi.', '....iii..'
+    ], alertColors);
+    if (e.warn) {
+      const r = 3 + round(e.warn * 2);
+      oval(g, ink, 13, 9 + dy, r, r);
+      oval(g, e.warn > .5 ? coral : gold, 13, 9 + dy, r - 1, r - 1);
+      rect(g, cream, 13, 7 + dy, 3);
+      rect(g, ink, 13 + r - 3, 8 + dy, 3, 3);
+      rect(g, ruby, 13 + r - 2, 9 + dy, 2);
+      alert(g, 10, -11);
+    }
+  }
+
+  function pellet(g, e, frame) {
+    const shift = frame % 2;
+    rect(g, coral, shift - 4, 2, 5);
+    rect(g, gold, -3 - shift, 4, 5);
+    pattern(g, 0, 0, [
+      '...ii...', '..iwwii.', '.iwrwwi.', 'iwrrrrai', 'iwrrraai', '.irraai.', '..iaai..', '...ii...'
+    ], alertColors);
+  }
+
+  function guard(g, e, frame) {
+    const dy = frame < 2 ? -1 : 0;
+    rect(g, ink, 1, 13, 14, 3);
+    rect(g, ruby, 2, 14, 5);
+    rect(g, ruby, 9, 14, 5);
+    pattern(g, 0, dy, [
+      '...iiiiiiiiii...', '..ivvssssssvvi..', '.ivvsvbvvbvsbvi.', '.ivvbbvbbvbbbvi.',
+      'issssssssssssssi', 'ibbbiiiiiiiibbbi', 'iviwwwiiiiwwwivi', 'ibiwwiiiiiwwiibi',
+      '.iiiiiiiiiiiiii.', 'iiirrrryyrrrriii', 'ivaiirryyrriiawi', 'iwwiiiiiiiiiiwwi',
+      'iwwibbvvvvbbiwwi', '.iiibbbbbbbbiii.', '....iiiiiiii....'
+    ], alertColors);
+    if (e.mark) stamp(g, 5, -2 + dy, e.mark);
+  }
+
+  function mole(g, e, frame) {
+    const n = frame % 2;
+    rect(g, ink, 2 + n, 10, 3, 2);
+    rect(g, ink, 7 - n, 10, 3, 2);
+    pattern(g, 0, e.warn ? 1 : 0, [
+      '...iiiiiii...', '..ivvvvvvvi..', '.ivbbbbbbbii.', 'ivbbiiiiiirri',
+      'ibbiwwiwwirwi', 'ibbiwiiwiirri', 'ibbiiiiiiiii.', 'irrbvvvvaawi.',
+      'iwrabbbbrwwi.', '.iiiiiiiirwi.', '.........ii..'
+    ], alertColors);
+    if (e.warn) {
+      turn(g, -3);
+      rect(g, coral, 5, 3, 5);
+    }
+  }
+
+  function fish(g, e, frame) {
+    if (e.warn) {
+      const h = round(e.warn * 4);
+      for (let i = 0; i < 4; i++) {
+        const x = 1 + i * 4, y = 2 - (i % 2 ? 3 : 1) - (i * 3 + h) % 5;
+        oval(g, mint, x, y, 2);
+        oval(g, skyBlue, x, y, 1);
+      }
+      alert(g, 5, -10 - h);
+      return;
+    }
+    pattern(g, 0, 0, [
+      '....i...i....', '...iwi.iwi...', '...iwrirwi...', '..irrriarri..',
+      '..irwwirwri..', '.iirwiiriwri.', 'iariiiiriiiri', 'iarrriwwwwiri',
+      '.iarirwwwaii.', '..iairwwii...', '...iaiaii....', '....iiri.....',
+      '.....ii......'
+    ], alertColors);
+    pattern(g, 2 + frame % 2, 12, [
+      '..iiii..', '.iirrii.', 'iiriiiri', 'ii....ii'
+    ], alertColors);
+  }
+
+  function rock(g, e, frame) {
+    pattern(g, 0, 0, [
+      '.....iiiiii.....', '...iiwwssssii...', '..iwwssvvvvrri..', '.iwwssvvbbvvrri.',
+      '.iwssvvvbbvvvai.', 'ivssbbvvvbbbvvai', 'isvvbbvvbbbbbvai', 'ivvvvbbbbbvvbbai',
+      'ivvvvbbbbvbbbari', 'iavbbbbbbbbbbari', 'iavvvvvbbbvvaari', '.iabbbvbvvvvari.',
+      '.iarrbbbbbaari..', '..iarrbaaarri...', '...iirrrrrii....', '.....iiiii......'
+    ], alertColors);
+    const points = [[3, 8], [7, 3], [11, 6], [8, 10]];
+    const [x, y] = points[frame];
+    rect(g, ruby, x, y, 2, 2);
+    rect(g, coral, x + 1, y);
+  }
+
+  function wave(g, e, frame) {
+    pattern(g, 0, 0, [
+      '..........ii..', '.........iwi..', '.......iiwyi..', '......iwrwyi..',
+      '....iiwrrryyi.', '...iwwrrrywwi.', '..iwyrryywwri.', '.iwyrryywwrryi',
+      'iwrrrywwrrraai', 'iiaaaaaaaaaaii'
+    ], alertColors);
+    rect(g, gold, -2 - frame, 8 - frame, 3);
+    rect(g, coral, -3 + frame, 7, 2);
+  }
+
+  // El caudal y la máquina repiten franjas estrechas, también cuando el nivel ocupa muchas pantallas.
+  let foam;
+  function water(g, e, t) {
+    if (!foam) foam = image(96, 38, b => {
+      rect(b, '#2d65a2', 0, 3, 96, 35);
+      rect(b, '#346dbe', 0, 10, 96, 15);
+      rect(b, '#209bbc', 0, 1, 96, 11);
+      rect(b, '#4bd5ce', 0, 1, 96, 3);
+      rect(b, mint, 0, 1, 96);
+      for (let x = 0; x < 96; x += 3) {
+        const h = rand(x, 11, 3);
+        rect(b, '#4bd5ce', x, 3, 3, h);
+        if (h === 1) rect(b, mint, x, 0, 3, 3);
+        if (h === 2) rect(b, mint, x, 4, 3);
+        rect(b, '#346dbe', x, 10 + h, 3, 2);
+      }
+      for (let y = 0; y < 5; y++) {
+        const x = rand(y, 4, 80);
+        rect(b, '#458dcc', x, 14 + y * 4, 5 + rand(x, y, 11));
+        rect(b, '#76afcc', x - 2, 14 + y * 4, 2);
+      }
+      for (let x = 6; x < 96; x += 48) {
+        rect(b, '#70dbef', x + 23, 8, 10);
+        rect(b, '#bdf4ed', x + 31, 7, 6);
+        for (let k = 0; k < 2; k++) pattern(b, x + k * 5, 6, [
+          'ww....', '.ww...', '..ww..', '.ww...', 'ww....'
+        ], { w: mint });
+      }
+    });
+    g.beginPath();
+    g.rect(0, 0, e.w, e.h);
+    g.clip();
+    if (e.h > foam.height) rect(g, '#225787', 0, foam.height, e.w, e.h - foam.height);
+    for (let x = round(t * 27) % foam.width - foam.width; x < e.w; x += foam.width) g.drawImage(foam, x, 0);
+  }
+
+  let machinery, teeth;
+  function drill(g, e, t) {
+    if (!machinery) {
+      machinery = image(24, 80, b => {
+        rect(b, ink, 0, 0, 24, 80);
+        rect(b, '#413454', 1, 0, 19, 80);
+        rect(b, '#625477', 4, 0, 10, 80);
+        rect(b, '#877394', 10, 0, 3, 80);
+        rect(b, ruby, 15, 0, 7, 80);
+        for (let i = 0; i < 80; i += 10) {
+          line(b, '#ffd056', 15, i, 19, i + 4, 3);
+          rect(b, ink, 1, i, 4, 4);
+          rect(b, skyBlue, 2, i + 1, 2, 2);
+        }
+        rect(b, ink, 0, 28, 19, 26);
+        rect(b, '#ef8b40', 0, 29, 17, 22);
+        rect(b, '#a74645', 0, 39, 17, 12);
+        rect(b, ink, 0, 31, 15, 11);
+        rect(b, blue, 0, 32, 14, 9);
+        rect(b, cream, 1, 34, 4, 5);
+        rect(b, cream, 8, 34, 4, 5);
+        line(b, ink, 0, 32, 11, 35, 2);
+        for (let i = 0; i < 4; i++) rect(b, ink, 1 + i * 4, 45, 2, 4);
+      });
+      teeth = image(10, 36, b => {
+        for (let j = 0; j < 36; j += 12) pattern(b, 0, j, [
+          'ii........', 'iyi.......', 'iwyii.....', 'irwwyiii..', 'irrrwwwwii', 'iarrrrrywi',
+          'iaarrrrii.', 'iaaaaii...', 'iaaai.....', 'iaii......', 'ii........', 'i.........'
+        ], alertColors);
+      });
+    }
+    g.beginPath();
+    g.rect(0, 0, e.w, e.h);
+    g.clip();
+    for (let y = 0; y < e.h; y += machinery.height) g.drawImage(machinery, 0, y);
+    const offset = e.warn ? 0 : round(t * 45) % teeth.height;
+    for (let y = offset - teeth.height; y < e.h; y += teeth.height) g.drawImage(teeth, 22, y);
+    if (e.warn) {
+      for (let y = 13; y < e.h; y += machinery.height) {
+        rect(g, ink, 4, y - 2, 11, 12);
+        rect(g, e.warn < .5 ? gold : coral, 5, y - 1, 9, 10);
+        alert(g, 7, y);
+      }
+    }
+  }
+
+  function warning(g, e) {
+    const { w, h } = e;
+    const c = e.warn > .64 ? '#ffbaa1' : coral;
+    g.globalAlpha = .08 + .1 * (e.warn || 0);
+    rect(g, coral, 0, 0, w, h);
+    g.globalAlpha = 1;
+    for (let x = 0; x < w; x += 6) {
+      const len = Math.min(3, w - x);
+      rect(g, ruby, x, 1, len);
+      rect(g, c, x, 0, len);
+      rect(g, ruby, x, h - 2, len);
+      rect(g, c, x, h - 1, len);
+    }
+    for (let y = 0; y < h; y += 6) {
+      const len = Math.min(3, h - y);
+      rect(g, ruby, 1, y, 1, len);
+      rect(g, c, 0, y, 1, len);
+      rect(g, ruby, w - 2, y, 1, len);
+      rect(g, c, w - 1, y, 1, len);
+    }
+    if (w >= 8 && h >= 12) alert(g, round(w / 2) - 2, h - 11);
+  }
+
+  // Cascarroca. El casco pesa más a cada fase. En la pausa deja a la vista la barriga.
+  function gauntlet(g, x, y, ready) {
+    pattern(g, x, y, [
+      '...iiiiii...', '.iiwwwwwwii.', 'iwwiwwiwwiwi', 'iwwiwwiwwiwi',
+      'ihwhhwhhwhhi', 'iyyyyyhhhhhi', 'iyhhhhhhhahi', '.ihhhhhaahi.',
+      '.iaaaaaaaai.', '..iiiiiiii..'
+    ], { i: ink, w: ready ? cream : '#ffde9e', y: ready ? coral : gold, h: ready ? ruby : wood, a: leather });
+  }
+
+  function helmet(g, phase, ready) {
+    g.save();
+    g.beginPath();
+    g.rect(0, -6, 36, 14);
+    g.clip();
+    oval(g, ink, 18, 5, 15, 9);
+    oval(g, honey, 18, 5, 14, 8);
+    oval(g, gold, 18, 4, 13, 7);
+    rect(g, honey, 15, -3, 4, 8);
+    rect(g, gold, 16, -3, 2, 8);
+    rect(g, '#fff3a7', 9, 0, 4, 2);
+    rect(g, ink, 1, 4, 35, 5);
+    rect(g, honey, 2, 5, 33, 3);
+    rect(g, gold, 2, 5, 32);
+    rect(g, '#fff2a1', 18, 5, 12);
+    if (phase > 0) {
+      line(g, leather, 20, -2, 18, 1);
+      line(g, leather, 18, 1, 21, 2);
+      if (phase === 2) line(g, leather, 20, 2, 19, 5);
+    }
+    oval(g, ink, 26, 2, 5, 5);
+    oval(g, '#87748b', 26, 2, 4);
+    oval(g, ready ? ruby : blue, 26, 2, 3);
+    oval(g, ready ? coral : mint, 26, 2, 2);
+    rect(g, cream, 25, 1, 2, 2);
+    envelope(g, 1, -3 - phase, ink, cream, ruby);
+    rect(g, leather, 6, 3 - phase, 2, 2 + phase);
+    g.restore();
+  }
+
+  function boss(g, e, frame) {
+    if (e.stunned) {
+      for (let i = 0; i < 3; i++) {
+        const a = i * 2.094 + frame * .25;
+        shine(g, 18 + round(21 * Math.cos(a)), -8 + round(3 * Math.sin(a)), gold, 2);
+      }
+    }
+    if (e.dash) {
+      for (let i = 0; i < 3; i++) rect(g, cream, -10 - 2 * i, 8 + 6 * i, 9 + 2 * i, 1);
+    }
+    const phase = e.phase || 0, ready = !!e.warn, open = !!e.active;
+    const lift = open ? 3 : ready ? -1 : frame % 2;
+    const fur = '#393051', muzzle = '#88758a', nose = '#ef8978';
+    for (const x of [6, 21]) {
+      rect(g, ink, x, 22, 10, 6);
+      rect(g, fur, x + 1, 23, 8, 4);
+      for (let j = 0; j < 3; j++) rect(g, cream, x + 2 + j * 3, 25, 2, 2);
+    }
+    oval(g, ink, 18, 15 - lift, 16, 12);
+    oval(g, fur, 18, 15 - lift, 15, 11);
+    oval(g, muzzle, 18, 22 - lift, 9, 4);
+    rect(g, leather, 8, 20 - lift, 21, 4);
+    rect(g, gold, 16, 20 - lift, 5, 4);
+    rect(g, leather, 17, 21 - lift, 3, 2);
+    g.save();
+    g.translate(0, -lift);
+    oval(g, ink, 21, 14, 12, 6);
+    oval(g, muzzle, 21, 15, 11, 5);
+    rect(g, fur, 6, 9, 24, 6);
+    for (const x of [12, 24]) {
+      rect(g, ink, x - 1, 7, 9, 8);
+      rect(g, cream, x, 8, 7, 6);
+      if (!open) {
+        rect(g, ink, x + 4, 10, 2, 4);
+        const slant = phase === 2 || ready ? 3 : 1;
+        line(g, ink, x - 1, 7 + (x === 24 ? slant : 0), x + 6, 7 + (x === 12 ? slant : 0), 2);
+      } else {
+        rect(g, ink, x + 2, 10, 2, 3);
+        rect(g, '#ffffff', x + 2, 10);
+      }
+    }
+    rect(g, ink, 17, 15, 11, open ? 5 : 4);
+    rect(g, cream, 20, 16, 2, 3);
+    rect(g, cream, 23, 16, 2, 3);
+    oval(g, ink, 22, 14, 4, 3);
+    oval(g, nose, 22, 14, 3, 2);
+    rect(g, cream, 20, 13, 3);
+    rect(g, ruby, 23, 15, 2);
+    helmet(g, phase, ready);
+    g.restore();
+    const arm = open ? 7 : ready ? 15 - Math.floor(e.warn * 12) : 14 + frame % 2;
+    gauntlet(g, -2, arm + (ready && !phase ? 6 : 0), ready);
+    gauntlet(g, 27, arm + (phase === 2 && !ready ? -4 : 0), ready);
+    if (ready) alert(g, 16, -13);
+    if (open) {
+      pattern(g, 10, 19, [
+        '......iiii......', '.....imwwmi.....', '....imwwwwmi....', '...imwwmmwwmi...',
+        '..imwwmmmmwwmi..', '.imwwmmiimmwwmi.', 'imwwmmi..immwwmi', '.immmi....immmi.', '..iii......iii..'
+      ], { i: ink, m: '#55ffe0', w: cream });
+      shine(g, 7, 25, mint, 2);
+      shine(g, 28, 25, mint, 2);
+    }
+  }
+
+  // Cuatro poses como máximo por animación. Las posiciones absolutas no entran en la caché.
+  const sprites = new Map(), pad = 14;
+  const painters = {
+    seed, sprout, snail, post, exit, spike, spring, twig, log, key, plate, door, box,
+    beetle, bird, pellet, guard, mole, fish, rock, wave, boss
+  };
+  const animated = new Set(['seed', 'snail', 'exit', 'key', 'beetle', 'bird', 'pellet', 'guard', 'mole', 'fish', 'rock', 'wave', 'boss']);
+  function entity(g, item, time, reduced) {
+    const { kind, w, h } = item;
+    const x = round(item.x), y = round(item.y);
+    const t = reduced ? 0 : time;
+    const flip = item.dir < 0;
+    const dive = kind === 'fish' && flip && !item.warn;
+    g.save();
+    g.translate(x + (flip ? w : 0), y + (dive ? h : 0));
+    if (flip) g.scale(-1, dive ? -1 : 1);
+    if (kind === 'water') water(g, item, t);
+    if (kind === 'drill') drill(g, item, t);
+    if (kind === 'warning') warning(g, item);
+    if (kind === 'boss') {
+    rect(g, ink, 17, -180, 3, 184);
+    rect(g, '#bb8861', 18, -180, 1, 184);
+    }
+    const painter = painters[kind];
+    if (painter) {
+      const rate = kind === 'snail' ? 1.4 : 7;
+      const frame = animated.has(kind) ? Math.floor(t * rate) % 4 : 0;
+      const warn = Math.ceil((item.warn || 0) * 4);
+      const key = [kind, w, h, item.mark, item.phase, !!item.active, !!item.spring, !!item.stunned, !!item.dash, warn, frame].join(':');
+      if (!sprites.has(key)) {
+        if (sprites.size === 192) sprites.delete(sprites.keys().next().value);
+        sprites.set(key, image(w + 2 * pad, h + 2 * pad, b => {
+          b.translate(pad, pad);
+          painter(b, { ...item, warn: warn / 4 }, frame);
+        }));
+      }
+      g.drawImage(sprites.get(key), -pad, -pad);
+    }
+    g.restore();
+  }
+
+  return { backdrop, terrain, entity, dig };
 })();
