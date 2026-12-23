@@ -65,9 +65,13 @@ Tres rutas por mapa para los tres primeros niveles. Los de abajo tiene una galer
 
 1-4 se completa con cajas como escudo, contrapeso, escalón y muelle. Una patrulla y un buzón sustituyen el tramo de 163 px, ahora el mayor es de 128 px. Revisada la primera lámina. Se incorporan los instrumentos de medición y dibujo. Pasan 31 pruebas de recorrido, geometría y red sobre cuatro mapas.
 
+### Abrir las dos alas de la estafeta de Baya en cualquier orden
+
+1-5 tiene dos atajos de vuelta, un hueco de clasificación con salida en ambos sentidos y tres llaves. La ruta directa empieza por el ala izquierda y la de semilla por la derecha. Se ajustaron los descansos del patio y la veta bajo el cierre. Los márgenes mínimos son 22,19 % y 18,15 %.
+
 ## Siguiente paso exacto
 
-Montar la estafeta de Baya, probar las llaves en los dos órdenes y verificar que los atajos queden abiertos para ambos conejos.
+Cruzar dos cauces opuestos en 1-6, probar los hundimientos y medir los saltos sobre peces. Probar la excavadora en 1-7.
 
 ## Pendiente antes de pedir la revisión del Bosque
 
