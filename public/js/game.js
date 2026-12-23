@@ -183,7 +183,7 @@ function sfx(n){if(!sfxOn)return;if(n==='jump')tone('square',380,620,.08,.045);e
   else if(n==='hit')tone('sawtooth',300,50,.4,.09);else if(n==='rev'){tone('triangle',400,800,.1,.07);tone('triangle',600,1200,.12,.07,.1)}else if(n==='warn')tone('square',520,520,.07,.035);else if(n==='bub')tone('sine',300,700,.25,.06);else if(n==='spring')tone('square',260,980,.16,.05);else if(n==='crack')tone('sawtooth',220,110,.12,.05)}
 
 /* ---------- music: public/js/music.js (window.PCMusic): menu theme, songs per world that change with the carrots, danger filter and stings ---------- */
-function music(){const tw=towerOn()&&G.ph!=='menu'&&G.ph!=='lobby';PCMusic.update(AC,musOn,{scene:G.ph==='play'?'play':G.ph==='over'?'over':'menu',n:tw?twFloor():level(),danger:G.ph==='play'&&B.some(b=>present(b)&&b.mode!==0),seed:G.q,
+function music(){const tw=towerOn()&&G.ph!=='menu'&&G.ph!=='lobby';PCMusic.update(AC,musOn,{story:story.active?story.score:'',scene:story.run?.done?'over':G.ph==='play'?'play':G.ph==='over'?'over':'menu',n:tw?twFloor():level(),danger:G.ph==='play'&&B.some(b=>present(b)&&b.mode!==0),seed:G.q,
   world:story.active?'':tw?TW.sec:G.ph==='play'||G.ph==='over'||['arcade','host','wait'].includes(ovState)?(WD.vertical?'':WD.id):''})}
 function sting(rec){PCMusic.end(ac(),musOn,rec)}
 
@@ -2263,12 +2263,12 @@ function netOut(now){
 }
 addEventListener('pagehide',leaveNet);
 
-const story=PCStory({cx,W,H,BK,wearing:ranks.wearing,heroArt:BS[0].r[0],CAR,ARROW,ANCH,LINK,mkB,drawB,drawSaw,blit,ballSpr,
-  pixmap,down,moveB,animateB,hits,clamp,fmtT,esc,store,show,hud,bankAdd,gravity:GR,burst,
+const story=PCStory({cx,wearing:ranks.wearing,CAR,drawB,blit,down,esc,store,show,hud,bankAdd,
   bankRead:()=>[BANK,PEND],bankMerge,
   bankCredit:()=>bankSet(BANK+1),
   bankSync(value){bankSet(value);PEND=0;store.set('pc-pend',0)},
-  clearEffects(){parts=[];pops=[];puffs=[];shake=0},stepEffects,drawEffects,sfx,
+  effect:kind=>PCMusic.storyEffect(AC,sfxOn,kind),
+  ending:boss=>PCMusic.storyEnd(AC,musOn,boss),
   setScene(scene,carrots,local){
     G.ph=scene==='play'?'play':'menu';G.kind='solo';G.sc[0]=carrots;
     const twoPads=local&&scene==='play'&&touchPad.matches;
@@ -2287,7 +2287,7 @@ function runFrame(t,paint=true){const raw=Math.max(0,(t-last)/1000);last=t;try{
   if(story.active){
     const dt=Math.min(.15,raw);
     staticWorld=null;setRenderScale(story.inLevel?arcadeScale:1);
-    story.step(dt,t/1000);music();story.draw();story.drawHud(BANK);
+    story.step(dt,t/1000);if(story.run)G.gt=story.run.time;music();story.draw();story.drawHud(BANK);
     clearScr();
   }else{const span=Math.min(raw,.25),n=Math.max(1,Math.ceil(span*60-.01)),h=span/n,now=t/1000;
     // Process each presence once per frame, even when physics needs multiple steps.

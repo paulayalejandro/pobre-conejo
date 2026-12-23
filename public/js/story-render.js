@@ -131,7 +131,7 @@ function PCStoryRender({ cx: g, drawB, blit, CAR }, divine) {
         g.textAlign = 'center';
         const width = Math.ceil(g.measureText(line).width) + 14;
         const u = clamp(n.x + 8, x + width / 2 + 3, x + w - width / 2 - 3),
-          v = clamp(n.y - 23, y + 4, y + 154);
+          v = clamp(n.y - 41, y + 4, y + 154);
         g.fillStyle = '#241931';
         g.fillRect(u - width / 2, v, width, 17);
         g.fillRect(n.x + 4, v + 17, 5, 3);

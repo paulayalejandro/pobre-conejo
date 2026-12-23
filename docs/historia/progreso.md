@@ -93,13 +93,16 @@ La clave pc-story-reparto-v2 conserva récords en pasos de simulación. Siete re
 
 Recuperados el dibujante y las láminas tras el corte. Se separa la vista al alejarse dos conejos, se fija la arena del jefe y se reduce el movimiento a petición del dispositivo. Pendientes las pruebas en el cliente y la revisión independiente de las imágenes.
 
+### Conectar Último reparto al menú, el lienzo y la sala de dos jugadores
+
+Retirados el modo y los mapas antiguos. El nuevo cliente integra mandos, mapa, diálogos que se pueden saltar, guardado, cámara, WebAudio y el protocolo de la pareja. Se verificaron en Chromium el mapa y la introducción, los tres recorridos del primer nivel y la separación de cámaras táctil. Pasan la suite de fluidez, las diez pruebas de estructura y build:single. Resto de recorridos de navegador en curso.
+
 ## Siguiente paso exacto
 
-Sustituir el coordinador antiguo por el cliente de simulación, conectar mandos, mapa, diálogos, audio y protocolo v2, y probarlo en Chromium.
+Cerrar el acceso accidental al buzón bajo la caja del secreto, guardar su regresión y afinar el resto de avisos de la revisión. Probar las salas y las desconexiones.
 
 ## Pendiente antes de pedir la revisión del Bosque
 
-- Completar los mecanismos, enemigos, puntos de control, serialización, reintentos, herramientas de rutas y validación. Integrar controles, cámaras, progresión, diálogos, mapa, arte y WebAudio.
-- Diseñar y recorrer 1-1 a 1-8 y 1-S. Conservar a los siete conejos, a Cascarroca y el progreso antiguo. Registrar una ruta normal y otra de semilla por nivel.
-- Probar los robots negativos, márgenes y repeticiones, el límite de red, móvil y escritorio, dos mandos y dos navegadores. Inspeccionar todas las láminas y capturas. Revisión externa de niveles y nueva pasada de los que lo necesiten.
+- La campaña se sirve ya en el navegador. Quedan ajustes de cámara, avisos y retorno de los puzles según la crítica. En especial el bloqueo al saltar la primera caja de 1-S, el aviso de la excavadora y la segunda fase del jefe.
+- Terminar la validación en móvil y escritorio, segundo mando y sala de dos navegadores. Sustituir la suite de Historia online antigua. Revisar todas las láminas y capturas. Repetir pruebas y crítica de los niveles ajustados.
 - Actualizar las guías, pasar `npm run check`, `npm test`, `CHROMIUM_PATH=/usr/bin/chromium npm run test:e2e` y `npm run build:single`. Probar la copia independiente. Abrir el PR con evidencias y dejarlo abierto.
