@@ -85,9 +85,13 @@ La arena de Cascarroca está integrada en 1-8. El buzón se guarda incluso si se
 
 Cerrados los nueve planos iniciales y 27 grabaciones. El último circuito empieza junto a tres cierres y regresa al mismo lugar desde abajo. Corregidos descansos, retorno a la última llave y desvío de galería. Reserva mínima 28,43 % en las dos rutas del secreto.
 
+### Migrar el acceso al Bosque sin borrar la partida anterior
+
+La clave pc-story-reparto-v2 conserva récords en pasos de simulación. Siete rescates del juego anterior abren los nueve mapas sin completar ninguno. Una partida nueva requiere ocho semillas para abrir el desvío. Pasan ambas pruebas de persistencia.
+
 ## Siguiente paso exacto
 
-Inspeccionar las láminas, revisar atajos y bloqueos e integrar cliente, controles, cámaras, progresión, sonido y transporte en Historia.
+Integrar la cámara, la interfaz y el modo compartido y comprobar las 27 grabaciones con el cliente real.
 
 ## Pendiente antes de pedir la revisión del Bosque
 
