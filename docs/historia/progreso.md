@@ -17,9 +17,13 @@ Pasan la sintaxis y 68 pruebas de Node, incluidas las cinco del prototipo. La al
 
 El mando conserva hasta el próximo cruce una dirección recién pulsada. Siete pruebas de movimiento en verde. En el ensayo aislado de Chromium, tanto el teclado como los eventos de los botones táctiles de game.js recorren tres giros y salen a −390 px/s, incluso soltando el botón entre dos imágenes.
 
+### Dibujar los nueve paisajes del Bosque e incluir cada módulo en el archivo independiente
+
+Fondos en capas desde el ocaso a la estafeta, suelo, ramas, piedra, veta y hueco de excavación revisados en Chromium. El índice carga el prototipo en paralelo a Historia antigua, aún sin exponer los mapas nuevos. El empaquetado lee el orden del índice. La comprobación de sintaxis incluye el servidor, todas las pruebas y todos los scripts de juego y herramientas. Pasan 70 pruebas y build:single.
+
 ## Siguiente paso exacto
 
-Implementar cajas, placas, llaves, puertas, ramas y troncos, con pruebas de restitución y de reintento.
+Añadir y probar los mecanismos del Bosque en el registro, empezando por la restitución de cajas perdidas y los pestillos compartidos.
 
 ## Pendiente antes de pedir la revisión del Bosque
 

@@ -1,5 +1,5 @@
 /* La geometría estática se comparte entre intentos. El estado mutable pertenece a la simulación. */
-const PCLevels = (() => {
+const PCStoryLevels = (() => {
   'use strict';
   const node = typeof module !== 'undefined';
   const entities = node ? require('./story-entities.js') : PCStoryEntities;
@@ -61,4 +61,4 @@ const PCLevels = (() => {
 
   return { levels, worlds, tileSize, load };
 })();
-if (typeof module !== 'undefined') module.exports = PCLevels;
+if (typeof module !== 'undefined') module.exports = PCStoryLevels;

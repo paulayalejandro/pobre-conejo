@@ -3,7 +3,7 @@
 const PCStorySim = (() => {
   'use strict';
   const node = typeof module !== 'undefined';
-  const levels = node ? require('./story-levels.js') : PCLevels;
+  const levels = node ? require('./story-levels.js') : PCStoryLevels;
   const E = node ? require('./story-entities.js') : PCStoryEntities;
   const { types, clamp, inside, body } = E;
   const LEFT = 1, RIGHT = 2, JUMP = 4, DOWN = 8;

@@ -15,10 +15,12 @@ const css = await readFile(pub('styles.css'), 'utf8');
 const favicon = await readFile(pub('favicon.svg'), 'utf8');
 html = html.replace('<link rel="stylesheet" href="styles.css">', () => `<style>\n${css}</style>`);
 html = html.replace('href="favicon.svg"', () => `href="data:image/svg+xml,${encodeURIComponent(favicon)}"`);
-for (const name of ['aliases.js', 'net.js', 'music.js', 'worlds.js', 'levels.js', 'story-room.js', 'story-map.js', 'story-art.js', 'story.js', 'arcade-world-skins.js', 'arcade-island-skins.js', 'arcade-island-effects.js', 'arcade-ten-islands.js', 'arcade-wardrobe.js', 'tower.js', 'arcade-islands.js', 'arcade-party.js', 'ranks.js', 'eclipse.js', 'umbra.js', 'shop/core.js', 'shop/effects.js', 'shop/pets.js', 'shop/home.js', 'shop/titles.js', 'shop/levels.js', 'shop/emotes.js', 'shop/profile.js', 'shop/mods.js', 'shop/relics.js', 'shop/tree.js', 'shop/grove.js', 'shop/skins.js', 'shop/market.js', 'shop/play.js', 'game.js']) {
+// El orden de los scripts clásicos tiene una sola fuente de verdad.
+for (const [, name] of html.matchAll(/<script src="js\/([\w./-]+\.js)"><\/script>/g)) {
   const js = await readFile(pub('js/' + name), 'utf8');
   html = html.replace(`<script src="js/${name}"></script>`, () => `<script>\n${scriptSafe(js)}</script>`);
 }
+if (/<script [^>]*src=/.test(html)) throw new Error('Queda un script externo en el HTML independiente');
 await mkdir(path.join(root, 'dist'), { recursive: true });
 const out = path.join(root, 'dist', 'pobre-conejo.html');
 await writeFile(out, html);
