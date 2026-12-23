@@ -97,9 +97,13 @@ Recuperados el dibujante y las láminas tras el corte. Se separa la vista al ale
 
 Retirados el modo y los mapas antiguos. El nuevo cliente integra mandos, mapa, diálogos que se pueden saltar, guardado, cámara, WebAudio y el protocolo de la pareja. Se verificaron en Chromium el mapa y la introducción, los tres recorridos del primer nivel y la separación de cámaras táctil. Pasan la suite de fluidez, las diez pruebas de estructura y build:single. Resto de recorridos de navegador en curso.
 
+### Evitar dos bloqueos de buzón y avisar aunque el taladro quede fuera de cámara
+
+Las secuencias de la crítica fallaron antes de corregir. En 1-S se cerró el hueco que permitía caer sin activar la placa. En 1-7 el segundo buzón se guarda antes del arranque incluso al saltarlo y la alerta se ve en las dos cámaras. Pasan ambas regresiones y once comprobaciones de niveles y máquina.
+
 ## Siguiente paso exacto
 
-Cerrar el acceso accidental al buzón bajo la caja del secreto, guardar su regresión y afinar el resto de avisos de la revisión. Probar las salas y las desconexiones.
+Ajustar la segunda fase del casco para que haga falta moverse bajo tierra. Realzar las llaves y el hundimiento del río. Regenerar las láminas y capturas afectadas.
 
 ## Pendiente antes de pedir la revisión del Bosque
 

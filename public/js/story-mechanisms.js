@@ -156,6 +156,10 @@
     draw(s, e, emit) { if (e.start >= 0) emit(e); },
     touch(s, e, b, fx) {
       if (e.start < 0 && b.x >= e.spec.trigger * 16) {
+        // Guarda el descanso aunque se atraviese de un salto. Nunca se
+        // recupera un punto ya alcanzado por este frente.
+        const post = s.entities.find(a => a.kind === 'post' && a.x >= e.spec.x * 16 && a.x < e.spec.trigger * 16);
+        if (post && !post.lit) { s.nextPost = post.i; return; }
         e.start = s.tick;
         emitAt(s, 'drill', e);
       }

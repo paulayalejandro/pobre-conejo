@@ -116,7 +116,24 @@ function PCStoryRender({ cx: g, drawB, blit, CAR }, divine) {
         s.players,
       );
     g.restore();
-    for (const e of s.entities) if (e.kind === 'drill') types.drill.draw(s, e, emit);
+    for (const e of s.entities) {
+      if (e.kind !== 'drill' || e.start < 0) continue;
+      emit(e);
+      if (e.front < x + 24 && e.front < e.spec.end * 16 && e.spec.trigger * 16 < x + w) {
+        // El aviso es visible desde el primer paso aunque la máquina
+        // esté detrás del borde izquierdo de una de las dos cámaras.
+        const u=x+3, v=y+73;
+        g.fillStyle='#241931';g.fillRect(u,v,17,29);
+        g.fillStyle=e.warn?'#ffcd56':'#ff7169';g.fillRect(u+2,v+2,13,25);
+        g.fillStyle='#241931';g.fillRect(u+7,v+5,3,10);g.fillRect(u+7,v+17,3,3);
+        for(let i=0;i<4;i++)g.fillRect(u+5+i,v+23-i,7-2*i,1);
+        for(let i=0;i<3;i++){
+          const a=v+2+9*i;
+          g.fillStyle='#241931';g.fillRect(u+17,a,4,7);
+          g.fillStyle='#fff0cc';g.fillRect(u+17,a+1,2,5);g.fillRect(u+19,a+2,2,3);
+        }
+      }
+    }
     for (const p of dust) {
       g.fillStyle = p.c;
       const r = p.age > 0.18 ? 1 : 2;
