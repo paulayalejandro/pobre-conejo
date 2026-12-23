@@ -37,9 +37,13 @@ El plano de nueve paradas muestra el correo ya entregado, una bandera de buzón 
 
 La arena de ensayo se supera en 63,5 s con entradas reales de la simulación. Seis impactos únicos, embestida, piedras dirigidas, ondas de superficie y de madriguera. La grúa cruza la sala entre pases y sostiene el casco. Incluidos los sprites de los mecanismos y avisos. Pasan las 28 pruebas de Historia. Falta aún incorporar esta arena al mapa final.
 
+### Validar la partida compartida antes de aplicarla
+
+Formato de red v2, posiciones en centésimas y filas solo para objetos con estado. Tres ensayos verifican que los paquetes inválidos no alteran la partida, el mando del invitado y el peso de la presencia completa. La prueba se aplica también a cada mapa al incorporarlo. Queda conectar el coordinador al transporte.
+
 ## Siguiente paso exacto
 
-Implementar la serialización validada y las herramientas de recorrido. Diseñar los mapas a partir de los ensayos y generar las rutas.
+Preparar reproductor de mandos, robots, medición de apoyos y primera ruta de Otro martes.
 
 ## Pendiente antes de pedir la revisión del Bosque
 
