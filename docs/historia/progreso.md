@@ -89,9 +89,13 @@ Cerrados los nueve planos iniciales y 27 grabaciones. El último circuito empiez
 
 La clave pc-story-reparto-v2 conserva récords en pasos de simulación. Siete rescates del juego anterior abren los nueve mapas sin completar ninguno. Una partida nueva requiere ocho semillas para abrir el desvío. Pasan ambas pruebas de persistencia.
 
+### Preparar cámaras compartidas y conservar las nueve láminas
+
+Recuperados el dibujante y las láminas tras el corte. Se separa la vista al alejarse dos conejos, se fija la arena del jefe y se reduce el movimiento a petición del dispositivo. Pendientes las pruebas en el cliente y la revisión independiente de las imágenes.
+
 ## Siguiente paso exacto
 
-Integrar la cámara, la interfaz y el modo compartido y comprobar las 27 grabaciones con el cliente real.
+Sustituir el coordinador antiguo por el cliente de simulación, conectar mandos, mapa, diálogos, audio y protocolo v2, y probarlo en Chromium.
 
 ## Pendiente antes de pedir la revisión del Bosque
 
