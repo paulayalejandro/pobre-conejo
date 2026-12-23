@@ -49,9 +49,13 @@ Dos partituras de 32 compases, dos remates y 35 efectos generados en el navegado
 
 Ensayadas de oído con voz sintetizada en castellano las sesenta réplicas y los nueve comentarios. Se incluyen la entrada, la carta del casco, el desenlace del Bosque y la carta certificada por las nueve semillas. No se descargan voces.
 
+### Recorrer Otro martes y reproducir los mandos de ambos jugadores
+
+Primer plano de 1-1 con regreso por arriba y desvío de flor. Ruta directa 16,93 s, con semilla 21,53 s y en pareja 16,98 s, sin muertes. El reproductor también valida las muestras del invitado a 30 Hz. Incluidos los trece retratos con 39 cuadros comprobados en Chromium. Pendientes las pruebas visuales y las críticas de los recorridos.
+
 ## Siguiente paso exacto
 
-Validar el primer recorrido con el reproductor y los robots, integrar los retratos y avanzar con los otros mapas.
+Subir el árbol por ramas frágiles y muelles en 1-2, luego enseñar la entrada, los giros y la salida de la veta en 1-3. Verificar los tres recorridos y los robots.
 
 ## Pendiente antes de pedir la revisión del Bosque
 
