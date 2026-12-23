@@ -7,11 +7,15 @@ Rama [codex/historia-bosque](https://github.com/paulayalejandro/pobre-conejo/tre
 - Leídos los módulos y la guía de trabajo. Pasaron la sintaxis, 63 pruebas de Node y las diez suites de navegador de partida. Se completaron los 7 mapas antiguos en Chromium con eventos de teclado.
 - [Investigación](investigacion.md) y [diseño](diseno.md) en `5bfe01a`. Hay 36 fichas y 10 jefes documentados por lectura. Los juegos en Poki y los vídeos en YouTube no cargaron en el navegador de Cloud. La configuración publicada del entorno impidió abrir esos dominios. Quedan sin comprobar los detalles indicados en las fichas.
 - Recuperados después del corte el lector nuevo, el registro de entidades, la simulación de 60 pasos por segundo y cinco pruebas de movimiento. El prototipo se mantiene separado de la campaña que sirve la web mientras se completa. El primer boceto del arte permanece en el espacio de trabajo.
-- Tres pruebas del prototipo pasan. Hay que investigar el redondeo de 48,875 px en el salto y la prueba de salto anticipado. La prueba de madriguera ya cruza dos giros y sale con impulso. El reinicio tras dos golpes tarda 12 pasos.
+- Al recuperar la sesión pasaban tres pruebas del prototipo. Quedaba por investigar el redondeo de 48,875 px en el salto y la prueba de salto anticipado. La prueba de madriguera ya cruza dos giros y sale con impulso. El reinicio tras dos golpes tarda 12 pasos.
+
+### Verificar el salto y la pulsación anticipada fotograma a fotograma
+
+Pasan la sintaxis y 68 pruebas de Node, incluidas las cinco del prototipo. La altura real es 48,875 px. La prueba ahora mide milésimas y libera el botón antes de volver a pulsar justo antes del aterrizaje. Se ha conservado la física medida.
 
 ## Siguiente paso exacto
 
-Reproducir `node --test tests/story-movement.test.js`, trazar los controles y ajustar las dos pruebas o la física según la causa. Después ensayar los giros de la madriguera en el navegador.
+Ensayar anticipación de giros y salida de la veta, incluyendo pulsaciones táctiles breves. Implementar los objetos físicos del Bosque y la restitución de cajas.
 
 ## Pendiente antes de pedir la revisión del Bosque
 

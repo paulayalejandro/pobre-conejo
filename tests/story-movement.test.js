@@ -22,12 +22,12 @@ test('salto mantenido, salto corto, doble y muelle conservan la física de Arcad
       const b = advance(s, 1, k);
       min = Math.min(min, b.y);
     }
-    return Math.round((160 - min) * 100) / 100;
+    return Number((160 - min).toFixed(3));
   }
-  assert.equal(measure([[40, J]]), 48.88);
+  assert.equal(measure([[40, J]]), 48.875);
   assert.ok(measure([[3, J], [35, 0]]) < 30);
   assert.equal(measure([[17, J], [1, 0], [36, J]]), 97.75);
-  assert.equal(measure([[50, R]], true), 143.96);
+  assert.equal(measure([[50, R]], true), 143.958);
 });
 
 test('la cornisa admite un salto tardío y se puede pulsar salto antes de aterrizar', () => {
@@ -39,7 +39,8 @@ test('la cornisa admite un salto tardío y se puede pulsar salto antes de aterri
   const a = sim.create(laboratory());
   advance(a, 16, J); advance(a, 1); advance(a, 40, J);
   const p = a.players[0];
-  while (p.y < 139) advance(a, 1);
+  advance(a, 1); // Soltar y volver a pulsar dos pasos antes de tocar el suelo.
+  assert.ok(p.y > 149 && p.y < 151);
   assert.ok(!p.air && !p.on);
   advance(a, 6, J);
   assert.ok(p.air && !p.on && p.vy < 0);
