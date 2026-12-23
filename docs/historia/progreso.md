@@ -29,9 +29,13 @@ Cinco pruebas nuevas verifican el paso de los dos jugadores por una puerta ya ab
 
 La patrulla del escarabajo, el topillo y el salto del pez no envían coordenadas. El pájaro avisa durante 48 pasos, sus disparos se bloquean al encontrar una caja y el guardián necesita una caja que caiga. La excavadora espera al jugador, arranca tras el aviso y elimina el suelo. Corregido el cambio continuo de buzón si los dos jugadores esperan en lugares distintos. Pasan 26 pruebas de Historia.
 
+### Ilustrar los ocho destinos del Bosque y el desvío de Sin remite
+
+El plano de nueve paradas muestra el correo ya entregado, una bandera de buzón y un ramal que nace en la estafeta. Comprobados el lienzo y los botones provisionales entre 490 y 1280 px, sin solapes. La integración con navegación, récords y guardado espera al nuevo coordinador. La campaña anterior sigue operativa mientras tanto.
+
 ## Siguiente paso exacto
 
-Programar la arena en tres fases de Cascarroca, con ataques anunciados al suelo y bajo tierra y ventana para golpear la barriga al salir. Construir antes de los mapas el reproductor, el control de márgenes y la red.
+Completar la lógica y los ensayos de Cascarroca en las tres fases. Después implementar la red y los instrumentos de ensayo de rutas y márgenes.
 
 ## Pendiente antes de pedir la revisión del Bosque
 
