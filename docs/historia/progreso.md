@@ -41,6 +41,10 @@ La arena de ensayo se supera en 63,5 s con entradas reales de la simulación. Se
 
 Formato de red v2, posiciones en centésimas y filas solo para objetos con estado. Tres ensayos verifican que los paquetes inválidos no alteran la partida, el mando del invitado y el peso de la presencia completa. La prueba se aplica también a cada mapa al incorporarlo. Queda conectar el coordinador al transporte.
 
+### Orquestar el turno del Bosque y la batalla con WebAudio
+
+Dos partituras de 32 compases, dos remates y 35 efectos generados en el navegador. Cinco pruebas de sonido y mezcla escuchada en Chromium. El pico conjunto medido es 0,375. El coordinador activará las partituras y filtrará los efectos por distancia.
+
 ## Siguiente paso exacto
 
 Preparar reproductor de mandos, robots, medición de apoyos y primera ruta de Otro martes.
