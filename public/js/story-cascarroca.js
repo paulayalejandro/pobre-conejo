@@ -125,6 +125,10 @@
       if (e.defeated) return;
       if (e.start < 0) {
         if (b.x >= (e.spec.x + 1) * 16) {
+          // Si se saltó por encima del último buzón, registrarlo antes
+          // de arrancar la grúa. El reintento conserva el aviso inicial.
+          const post = s.entities.find(p => p.kind === 'post' && p.x < e.spec.x * 16 && p.x >= (e.spec.x - 4) * 16);
+          if (post && !post.lit) { s.nextPost = post.i; return; }
           e.start = s.tick;
           emitAt(s, 'boss', e);
         }

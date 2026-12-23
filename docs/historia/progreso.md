@@ -77,9 +77,13 @@ El primer cauce presenta la corriente y el hundimiento, el siguiente los combina
 
 La máquina retoma terreno sin saltos al salir de cámara y respeta a quien vaya detrás. En 1-7 hay un descanso vertical, dos pasos subterráneos y una vía alta con vuelta escalonada desde la semilla. Pasan 50 pruebas de recorridos, red y enemigos. Las rutas dejan 22,19 % de margen.
 
+### Rescatar a Lino tras los seis golpes de madriguera
+
+La arena de Cascarroca está integrada en 1-8. El buzón se guarda incluso si se salta por encima. Se puede desviar el primer impulso a las vigas por la semilla. Tras la pelea se rescata a Lino en dos saltos por las estanterías. 66,88 s en solitario, 71,23 con semilla y 66,85 en pareja. Las ocho pruebas de jefe y de nivel pasan.
+
 ## Siguiente paso exacto
 
-Encajar la arena en la oficina de Cascarroca con su buzón de inicio y el desvío de semilla. Después diseñar Sin remite.
+Diseñar y recorrer el secreto 1-S con aperturas que transforman el recorrido, cerrar el bloque de geometría e integrar el cliente.
 
 ## Pendiente antes de pedir la revisión del Bosque
 
