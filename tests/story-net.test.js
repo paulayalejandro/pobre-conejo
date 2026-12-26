@@ -71,6 +71,7 @@ for (const level of [example, ...levels])
       skin: 1000000,
       bank: 1e9,
       merged: false,
+      bonus: false,
       page: 64,
       world,
     };
@@ -81,6 +82,8 @@ for (const level of [example, ...levels])
       { bank: -1 },
       { page: 99 },
       { merged: 1 },
+      { bonus: 1 },
+      { bonus: true },
       { world: null },
     ])
       assert.ok(!net.header({ ...data, ...bad }, 9));

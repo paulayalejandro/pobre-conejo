@@ -43,7 +43,8 @@ async function client(browser, url, host) {
   });
   await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ contentType: 'text/css', body: '' }));
   await page.addInitScript(
-    (completed) => {
+    ({ completed, seeds }) => {
+      if (seeds.length) localStorage.setItem('pc-story-reparto-v2', JSON.stringify({ version: 2, seeds }));
       localStorage.setItem('pc-bank', completed.length ? '12' : '13');
       localStorage.setItem('pc-pend', completed.length ? '2' : '3');
       localStorage.setItem('pc-story-forest', JSON.stringify({ intro: true, completed, seeds: [] }));
@@ -54,7 +55,10 @@ async function client(browser, url, host) {
         return 0;
       };
     },
-    host ? levels.slice(0, 7).map((l) => l.id) : [],
+    {
+      completed: host ? levels.slice(0, 7).map((l) => l.id) : [],
+      seeds: host && process.env.STORY_SHARED_SEED === '1' ? levels.slice(1).map((l) => l.id) : [],
+    },
   );
   await page.goto(url);
   await page.evaluate(async () => {
@@ -168,7 +172,10 @@ async function play(host, guest) {
     for (const page of [host, guest]) {
       const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('pc-story-reparto-v2')));
       assert.ok(saved.completed.includes(level.id));
-      if (end.found) assert.ok(saved.seeds.includes(level.id));
+      if (end.found) {
+        assert.ok(saved.seeds.includes(level.id));
+        assert.equal(saved.seeds.length, page === host ? 9 : 1);
+      }
       assert.equal(await page.evaluate(() => __PC.BANK), balance);
       assert.equal(
         await page.evaluate(() => JSON.parse(localStorage.getItem('pc-story-forest')).completed.length),
@@ -188,6 +195,23 @@ async function play(host, guest) {
       h - first,
       'del mundo por WebSocket',
     );
+    if (end.found) {
+      // La novena semilla del anfitrión es la primera del invitado.
+      const speech = (page) => page.locator('.speech').getAttribute('aria-label');
+      const script = await host.evaluate(() => [...PCStoryDialogue.rescues['1-1'], ...PCStoryDialogue.bonus]);
+      for (const [, line] of script) {
+        for (let i = 0; i < 2; ++i) {
+          await advance(host);
+          await advance(guest);
+        }
+        assert.equal(await speech(host), line);
+        assert.equal(await speech(guest), line);
+        if (line !== script.at(-1)[1]) {
+          await act(host, 'page');
+          if ((await speech(host)) === line) await act(host, 'page');
+        }
+      }
+    }
     await act(host, 'results');
     await act(host, 'map');
   }

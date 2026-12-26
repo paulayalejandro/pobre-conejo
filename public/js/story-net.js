@@ -133,6 +133,8 @@ const PCStoryNet = (() => {
       int(d.skin, 0, 1e6) &&
       int(d.bank, 0, 1e9) &&
       typeof d.merged === 'boolean' &&
+      typeof d.bonus === 'boolean' &&
+      (!d.bonus || d.scene === 'rescue') &&
       int(d.page, 0, 64) &&
       (d.index === -1
         ? d.scene === 'map' && d.world === null

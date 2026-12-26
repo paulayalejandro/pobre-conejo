@@ -117,12 +117,15 @@ Las 27 partidas de Chromium coinciden con la simulación. También se completaro
 
 En Chromium se verificaron los dos mandos, caída al río, rescate, caída conjunta, pausa, reinicio, cambio de nivel y desconexión. Se juegan 1-1 con semilla y 1-5 con llaves online. Otro ensayo comprueba que la primera llegada espera al segundo conejo.
 
+### Dejar leer a Remigia en carrera y compartir el desenlace de la novena semilla
+
+Revisadas las nueve láminas y las treinta capturas. El bocadillo dura al menos 2,2 s en la vista común y deja sitio a los sellos. El invitado recibe el guion de la sala sin heredar semillas ajenas. Comprobado en Chromium con nueve semillas frente a una. Pasan las doce comprobaciones de red, con un máximo de 805 bytes.
+
 ## Siguiente paso exacto
 
-Comprobar el tiempo de lectura de Remigia en carrera y sincronizar las páginas extra de la novena semilla.
+Publicar el informe reproducible de cada recorrido y las dos críticas. Completar las guías de edición y repetir las pruebas generales.
 
 ## Pendiente antes de pedir la revisión del Bosque
 
-- Ya están corregidos los dos bloqueos de buzón, los avisos, las llaves, el río y el patrón de la segunda fase del jefe. Falta la segunda evaluación independiente.
-- Terminar la validación en móvil y escritorio, segundo mando y sala de dos navegadores. Sustituir la suite de Historia online antigua. Revisar todas las láminas y capturas. Repetir pruebas y crítica de los niveles ajustados.
+- Publicar ambas críticas y las mediciones. Terminar de repetir las rutas tras el ajuste del bocadillo y la carta en red.
 - Actualizar las guías, pasar `npm run check`, `npm test`, `CHROMIUM_PATH=/usr/bin/chromium npm run test:e2e` y `npm run build:single`. Probar la copia independiente. Abrir el PR con evidencias y dejarlo abierto.

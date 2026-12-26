@@ -10,6 +10,7 @@ function PCStoryRender({ cx: g, drawB, blit, CAR }, divine) {
     dust = [],
     flags = 0,
     deliveries = [],
+    readUntil = 0,
     oldDeaths = 0;
   function effects(s) {
     if (reduced.matches) return;
@@ -173,20 +174,25 @@ function PCStoryRender({ cx: g, drawB, blit, CAR }, divine) {
       emit({ ...k, x, y });
     }
     for (const b of s.players) rabbit(s, b);
-    if (s.talking) {
+    if (s.talking || s.elapsed < readUntil) {
       const n = s.entities.find((e) => e.kind === 'snail');
       const line = PCStoryDialogue.snail[s.level.id];
-      if (n && line && n.x > x - 20 && n.x < x + w) {
+      const visible = n && n.x > x - 20 && n.x < x + w && n.y > y && n.y < y + 180;
+      if (n && line && (visible || (!split && s.elapsed < readUntil))) {
+        const nearby = visible && !deliveries.length;
         g.font = 'bold 9px sans-serif';
         g.textAlign = 'center';
-        const width = Math.ceil(g.measureText(line).width) + 14;
+        const width = Math.min(w - 6, Math.ceil(g.measureText(line).width) + 14);
         const u = clamp(n.x + 8, x + width / 2 + 3, x + w - width / 2 - 3),
-          v = clamp(n.y - 41, y + 4, y + 154);
+          v = nearby ? clamp(n.y - 41, y + 4, y + 154) : y + 4;
+        // Al saltar por el bocadillo, dejar el conejo y el apoyo a la vista.
+        const clear = s.players.every((b) => Math.abs(b.x - u) > width / 2 + 9 || b.y < v || b.y - 18 > v + 20);
+        const top = clear ? v : v < y + 50 ? y + 158 : y + 4;
         g.fillStyle = '#241931';
-        g.fillRect(u - width / 2, v, width, 17);
-        g.fillRect(n.x + 4, v + 17, 5, 3);
+        g.fillRect(u - width / 2, top, width, 17);
+        if (nearby && clear) g.fillRect(n.x + 4, v + 17, 5, 3);
         g.fillStyle = '#fff5cd';
-        g.fillText(line, u, v + 11);
+        g.fillText(line, u, top + 11, width - 8);
       }
     }
     g.restore();
@@ -202,6 +208,9 @@ function PCStoryRender({ cx: g, drawB, blit, CAR }, divine) {
       flags = 0;
       deliveries = [];
     }
+    // El chiste sigue dos segundos desde el encuentro aunque la cámara avance.
+    if (current !== s || oldDeaths !== s.deaths) readUntil = 0;
+    if (s.talking && !readUntil) readUntil = s.elapsed + 132;
     deliver(s, dt);
     current = s;
     oldDeaths = s.deaths;

@@ -285,7 +285,7 @@ const PCStory = (api) => {
         : next === 'rescue'
           ? text.rescues[level.id].length +
             (level.boss ? text.defeat.length + text.closing.length : 0) +
-            text.bonus.length
+            (data.bonus ? text.bonus.length : 0)
           : 1;
     if (i >= max || (next === 'boss' && !level.boss)) return;
     const fresh = attempt !== data.attempt || run?.level !== level;
@@ -303,8 +303,8 @@ const PCStory = (api) => {
       if (sample.carrots > coins) effect('carrot');
       if (!found && sample.found) effect('seed');
       if (hits !== sample.boss?.hits) effect('boss');
-      if (fresh) bonus = false;
-      if (sample.found && progress.seeds.length === 8 && !progress.seeds.includes(level.id)) bonus = true;
+      // La carta procede del guion del anfitrión. Cada uno conserva sus logros.
+      bonus = data.bonus;
       record(sample);
     }
     run = sample;
@@ -340,6 +340,7 @@ const PCStory = (api) => {
         skin: profiles[0]?.equipped || 0,
         bank: bankRead()[0],
         merged: online.merged,
+        bonus: scene === 'rescue' && bonus,
         world: run ? net.pack(run) : null,
       }));
   }
