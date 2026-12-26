@@ -86,9 +86,11 @@ test('el tronco arrastra, avisa, se hunde y vuelve a flotar', () => {
   assert.ok(b.on && b.x > 48 && b.x < 51);
   advance(s, 52, 0, R);
   const log = s.entities.at(-2);
+  assert.ok(log.x>16 && log.x<32);
   assert.ok(log.active && log.y === 192);
   assert.equal(b.mode, 2);
   advance(s, 112);
   assert.equal(log.active, false);
   assert.equal(log.y, 160);
+  assert.equal(log.x, 16);
 });

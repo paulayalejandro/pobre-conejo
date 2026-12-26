@@ -8,6 +8,8 @@ function PCStoryRender({ cx: g, drawB, blit, CAR }, divine) {
     split = false,
     shake = 0,
     dust = [],
+    flags = 0,
+    deliveries = [],
     oldDeaths = 0;
   function effects(s) {
     if (reduced.matches) return;
@@ -84,6 +86,19 @@ function PCStoryRender({ cx: g, drawB, blit, CAR }, divine) {
       g.fillRect(x - 1, y, 3, 2);
     }
   }
+  // Los sellos comparten la silueta y el color de sus respectivas
+  // cerraduras. También se animan en el invitado al recibir las marcas.
+  function deliver(s, dt) {
+    for (const k of s.entities) {
+      if (k.kind !== 'key' || !(s.flags & ~flags & (1 << k.mark))) continue;
+      for (const d of s.entities) {
+        if (d.kind === 'door' && d.mark === k.mark) deliveries.push({ k, d, age: 0 });
+      }
+    }
+    flags = s.flags;
+    for (const a of deliveries) a.age += dt;
+    deliveries = deliveries.filter((a) => a.age < 1.35);
+  }
   function drawView(s, c, w, left) {
     const x = Math.round(c.x + (shake ? Math.sin(shake * 4) * shake * 0.45 : 0)),
       y = Math.round(c.y);
@@ -122,15 +137,23 @@ function PCStoryRender({ cx: g, drawB, blit, CAR }, divine) {
       if (e.front < x + 24 && e.front < e.spec.end * 16 && e.spec.trigger * 16 < x + w) {
         // El aviso es visible desde el primer paso aunque la máquina
         // esté detrás del borde izquierdo de una de las dos cámaras.
-        const u=x+3, v=y+73;
-        g.fillStyle='#241931';g.fillRect(u,v,17,29);
-        g.fillStyle=e.warn?'#ffcd56':'#ff7169';g.fillRect(u+2,v+2,13,25);
-        g.fillStyle='#241931';g.fillRect(u+7,v+5,3,10);g.fillRect(u+7,v+17,3,3);
-        for(let i=0;i<4;i++)g.fillRect(u+5+i,v+23-i,7-2*i,1);
-        for(let i=0;i<3;i++){
-          const a=v+2+9*i;
-          g.fillStyle='#241931';g.fillRect(u+17,a,4,7);
-          g.fillStyle='#fff0cc';g.fillRect(u+17,a+1,2,5);g.fillRect(u+19,a+2,2,3);
+        const u = x + 3,
+          v = y + 73;
+        g.fillStyle = '#241931';
+        g.fillRect(u, v, 17, 29);
+        g.fillStyle = e.warn ? '#ffcd56' : '#ff7169';
+        g.fillRect(u + 2, v + 2, 13, 25);
+        g.fillStyle = '#241931';
+        g.fillRect(u + 7, v + 5, 3, 10);
+        g.fillRect(u + 7, v + 17, 3, 3);
+        for (let i = 0; i < 4; i++) g.fillRect(u + 5 + i, v + 23 - i, 7 - 2 * i, 1);
+        for (let i = 0; i < 3; i++) {
+          const a = v + 2 + 9 * i;
+          g.fillStyle = '#241931';
+          g.fillRect(u + 17, a, 4, 7);
+          g.fillStyle = '#fff0cc';
+          g.fillRect(u + 17, a + 1, 2, 5);
+          g.fillRect(u + 19, a + 2, 2, 3);
         }
       }
     }
@@ -138,6 +161,16 @@ function PCStoryRender({ cx: g, drawB, blit, CAR }, divine) {
       g.fillStyle = p.c;
       const r = p.age > 0.18 ? 1 : 2;
       g.fillRect(Math.round(p.x), Math.round(p.y), r, r);
+    }
+    for (const { k, d, age } of deliveries) {
+      const f = reduced.matches ? 1 : clamp((age - 0.2) * 1.3, 0, 1);
+      const x = k.x + (d.x + 2 - k.x) * f,
+        y = k.y + (d.y + d.h - 20 - k.y) * f - 32 * Math.sin(Math.PI * f);
+      if (f === 1) {
+        g.fillStyle = '#87ffdf';
+        g.fillRect(d.x, d.y + d.h - 2, d.w, 2);
+      }
+      emit({ ...k, x, y });
     }
     for (const b of s.players) rabbit(s, b);
     if (s.talking) {
@@ -166,7 +199,10 @@ function PCStoryRender({ cx: g, drawB, blit, CAR }, divine) {
     if (current !== s) {
       dust = [];
       shake = 0;
+      flags = 0;
+      deliveries = [];
     }
+    deliver(s, dt);
     current = s;
     oldDeaths = s.deaths;
     split = two;

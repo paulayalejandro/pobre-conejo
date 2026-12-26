@@ -109,7 +109,11 @@
       const t = e.start < 0 ? 0 : s.tick - e.start;
       const { delay, speed, dir, y } = e.spec;
       const sink = f => clamp(Math.min((f - delay) / 35, (delay + 134 - f) / 35), 0, 1) * 32;
-      e.dx = dir * speed / 60;
+      // La corriente mueve el tronco y a su ocupante por igual. Retorna
+      // sumergido, antes de que el siguiente jugador pueda subirse.
+      const drift = f => Math.max(0, Math.min(f, delay, (delay + 95 - f) * delay / 60)) * dir * speed / 60;
+      e.dx = drift(t) - drift(t - 1);
+      e.x = e.spec.x * 16 + drift(t);
       e.dy = sink(t) - sink(t - 1);
       e.warn = clamp(t / delay, 0, 1);
       e.active = t >= delay + 31 && t < delay + 134;

@@ -1405,6 +1405,11 @@ const PCStoryScenery = (() => {
         }));
       }
       g.drawImage(sprites.get(key), -pad, -pad);
+      if (kind === 'log' && !item.active && item.warn > 0) {
+        const remaining = round((w - 8) * (1 - item.warn));
+        rect(g, ink, 3, -5, w - 6, 4);
+        rect(g, item.warn > .7 ? coral : gold, 4, -4, remaining, 2);
+      }
     }
     g.restore();
   }

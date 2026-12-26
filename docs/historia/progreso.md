@@ -105,12 +105,16 @@ Las secuencias de la crítica fallaron antes de corregir. En 1-S se cerró el hu
 
 La segunda fase se podía esperar casi entera sin moverse. Ahora dos caídas perforan la veta mientras el casco barre el suelo. El aviso señala toda la profundidad. Regeneradas y comprobadas las tres grabaciones de 1-8 y la arena de ensayo con uno y dos mandos.
 
+### Llevar los troncos con la corriente y señalar las puertas que abre cada llave
+
+En 1-6 los troncos llevan al conejo hasta el salto, muestran el tiempo antes de hundirse y vuelven bajo el agua. Cambian los apoyos y el ritmo de la vuelta. Las tres rutas y las siete pruebas específicas pasan con reserva de 18,15 %. En 1-5 los sellos viajan hasta las puertas al coger una llave. Se regeneraron las nueve láminas.
+
 ## Siguiente paso exacto
 
-Hacer que los troncos naveguen con el jugador y cambiar la secuencia de apoyos del regreso. Mostrar cuánto falta para que se hundan y la conexión entre llaves y puertas.
+Terminar la validación en Chromium de las 27 grabaciones y las nueve parejas online. Sustituir la suite antigua para probar banco, burbujas, progreso y desconexión. Revisar las imágenes y actualizar la crítica.
 
 ## Pendiente antes de pedir la revisión del Bosque
 
-- La campaña se sirve ya en el navegador. Quedan ajustes de cámara, avisos y retorno de los puzles según la crítica. En especial el bloqueo al saltar la primera caja de 1-S, el aviso de la excavadora y la segunda fase del jefe.
+- Ya están corregidos los dos bloqueos de buzón, los avisos, las llaves, el río y el patrón de la segunda fase del jefe. Falta la segunda evaluación independiente.
 - Terminar la validación en móvil y escritorio, segundo mando y sala de dos navegadores. Sustituir la suite de Historia online antigua. Revisar todas las láminas y capturas. Repetir pruebas y crítica de los niveles ajustados.
 - Actualizar las guías, pasar `npm run check`, `npm test`, `CHROMIUM_PATH=/usr/bin/chromium npm run test:e2e` y `npm run build:single`. Probar la copia independiente. Abrir el PR con evidencias y dejarlo abierto.
