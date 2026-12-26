@@ -1,6 +1,6 @@
 # Último reparto · estado de trabajo
 
-Rama [codex/historia-bosque](https://github.com/paulayalejandro/pobre-conejo/tree/codex/historia-bosque). Base `eae3e0e`. El alcance actual termina al entregar **el Bosque**, con su nivel secreto, para jugarlo y recibir comentarios. No fusionar en `main` ni empezar la Fábrica.
+Rama [codex/historia-bosque](https://github.com/paulayalejandro/pobre-conejo/tree/codex/historia-bosque). Base `eae3e0e`. El alcance actual termina al entregar **el Bosque**, con su nivel secreto, para jugarlo y recibir comentarios. La última instrucción autoriza fusionar en `main` para probar el Bosque. Los mundos siguientes quedan en pausa.
 
 ## Punto de recuperación · 23 de diciembre
 
@@ -121,11 +121,12 @@ En Chromium se verificaron los dos mandos, caída al río, rescate, caída conju
 
 Revisadas las nueve láminas y las treinta capturas. El bocadillo dura al menos 2,2 s en la vista común y deja sitio a los sellos. El invitado recibe el guion de la sala sin heredar semillas ajenas. Comprobado en Chromium con nueve semillas frente a una. Pasan las doce comprobaciones de red, con un máximo de 805 bytes.
 
+### Cierre del Bosque para jugar en producción
+
+[Medidas, grabaciones y capturas](recorridos.md) · [Primera crítica](primera-critica.md) · [Segunda crítica](critica.md). La revisión independiente alcanza un mínimo de 8 en las siete dimensiones de los nueve planos. Ocho rutas superan dos pantallas de desnivel y ninguno de los dos robots llega al rescate.
+
+Pasan la sintaxis, las pruebas de Node, la generación del HTML, la suite de Historia y las pruebas propias de los nueve niveles en Chromium y en pareja con el relé. Se pidió publicar ya, sin esperar una nueva pasada conjunta de las diez suites de extremo a extremo. El móvil se emuló en Chromium. Queda por contrastar la duración de una primera partida con personas.
+
 ## Siguiente paso exacto
 
-Publicar el informe reproducible de cada recorrido y las dos críticas. Completar las guías de edición y repetir las pruebas generales.
-
-## Pendiente antes de pedir la revisión del Bosque
-
-- Publicar ambas críticas y las mediciones. Terminar de repetir las rutas tras el ajuste del bocadillo y la carta en red.
-- Actualizar las guías, pasar `npm run check`, `npm test`, `CHROMIUM_PATH=/usr/bin/chromium npm run test:e2e` y `npm run build:single`. Probar la copia independiente. Abrir el PR con evidencias y dejarlo abierto.
+Fusionar esta entrega para jugarla en Render y detener el desarrollo. Esperar las impresiones de quien juega antes de plantear cambios. No iniciar la Fábrica.

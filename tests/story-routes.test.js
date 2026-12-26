@@ -29,10 +29,15 @@ for (const level of levels) {
 }
 
 const measure = require('../tools/story-measure.cjs');
+const direct = levels.map(level => measure(level, routes(level).direct));
+test('el desnivel se recorre de verdad y como máximo una ruta avanza sin giros', () => {
+  assert.ok(direct.filter(r => r.span > 360).length >= Math.ceil(levels.length / 2));
+  assert.ok(direct.filter(r => !r.turns).length <= 1);
+});
 for (const level of levels) {
   test(level.id + ' · reserva de salto y tramos sin actividad', () => {
     for (const [name, min] of [['direct', 15], ['seed', 5]]) {
-      const report = measure(level, routes(level)[name]);
+      const report = name === 'direct' ? direct[levels.indexOf(level)] : measure(level, routes(level)[name]);
       assert.ok(report.margin >= min, name + ' · margen ' + report.margin);
       assert.ok(report.gap <= 160, name + ' · tramo de ' + report.gap + ' px');
     }
