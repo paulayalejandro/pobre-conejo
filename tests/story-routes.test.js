@@ -38,3 +38,17 @@ for (const level of levels) {
     }
   });
 }
+
+test('la primera llegada espera al compañero y juntos abren la burbuja', () => {
+  const { step } = require('../public/js/story-sim.js');
+  const { frames } = require('../tools/story-replay.cjs');
+  const s = create(levels[0], 2);
+  const route = routes(levels[0]).direct;
+  for (const [a] of frames(route)) step(s, [a, 0]);
+  const first = s.players[0];
+  assert.ok(Math.hypot(first.x - s.bubble.x, first.y - s.bubble.y) < 20);
+  assert.equal(s.done, false);
+  for (const [a] of frames(route)) step(s, [0, a]);
+  assert.ok(s.done);
+  assert.equal(s.deaths, 0);
+});

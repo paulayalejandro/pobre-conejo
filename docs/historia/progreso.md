@@ -113,9 +113,13 @@ En 1-6 los troncos llevan al conejo hasta el salto, muestran el tiempo antes de 
 
 Las 27 partidas de Chromium coinciden con la simulación. También se completaron las nueve rutas de pareja online más 1-1 con semilla, comprobando saldo, progreso y récords en los dos clientes. Incluidas 30 capturas de mapa, partidas, rescates y fases del jefe.
 
+### Probar caídas, rescates y rompecabezas sin mover al jugador desde las pruebas
+
+En Chromium se verificaron los dos mandos, caída al río, rescate, caída conjunta, pausa, reinicio, cambio de nivel y desconexión. Se juegan 1-1 con semilla y 1-5 con llaves online. Otro ensayo comprueba que la primera llegada espera al segundo conejo.
+
 ## Siguiente paso exacto
 
-Sustituir la suite de Historia antigua con entradas reales, prolongar el chiste inicial y comprobar la carta extra entre dos partidas con progresos distintos.
+Comprobar el tiempo de lectura de Remigia en carrera y sincronizar las páginas extra de la novena semilla.
 
 ## Pendiente antes de pedir la revisión del Bosque
 
