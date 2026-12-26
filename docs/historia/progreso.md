@@ -109,9 +109,13 @@ La segunda fase se podía esperar casi entera sin moverse. Ahora dos caídas per
 
 En 1-6 los troncos llevan al conejo hasta el salto, muestran el tiempo antes de hundirse y vuelven bajo el agua. Cambian los apoyos y el ritmo de la vuelta. Las tres rutas y las siete pruebas específicas pasan con reserva de 18,15 %. En 1-5 los sellos viajan hasta las puertas al coger una llave. Se regeneraron las nueve láminas.
 
+### Reproducir el Bosque en teclado, táctil y dos navegadores con el relé real
+
+Las 27 partidas de Chromium coinciden con la simulación. También se completaron las nueve rutas de pareja online más 1-1 con semilla, comprobando saldo, progreso y récords en los dos clientes. Incluidas 30 capturas de mapa, partidas, rescates y fases del jefe.
+
 ## Siguiente paso exacto
 
-Terminar la validación en Chromium de las 27 grabaciones y las nueve parejas online. Sustituir la suite antigua para probar banco, burbujas, progreso y desconexión. Revisar las imágenes y actualizar la crítica.
+Sustituir la suite de Historia antigua con entradas reales, prolongar el chiste inicial y comprobar la carta extra entre dos partidas con progresos distintos.
 
 ## Pendiente antes de pedir la revisión del Bosque
 
